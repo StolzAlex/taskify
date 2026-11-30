@@ -4,11 +4,12 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-sm-8 col-md-5 col-lg-4">
-    <div class="card shadow-sm mt-4">
+    <div class="text-center mt-4 mb-4">
+      <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="56" height="56" class="mb-3">
+      <h1 class="h3 mb-0">{{ _('Login') }}</h1>
+    </div>
+    <div class="card shadow-sm">
       <div class="card-body p-4">
-        <h4 class="card-title mb-4 text-center">
-          <i class="bi bi-person-lock me-1"></i>{{ _('Login') }}
-        </h4>
         <form method="post" novalidate>
           <div class="mb-3">
             <label for="email" class="form-label">{{ _('Email') }}</label>

@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-  <h1 class="h3 mb-0"><i class="bi bi-ticket me-1"></i>{{ _('My Tickets') }}</h1>
+  <h1 class="h3 mb-0">{{ _('My Tickets') }}</h1>
   <a href="{{ url_for('submit') }}" class="btn btn-primary">
     <i class="bi bi-plus-lg me-1"></i>{{ _('New Ticket') }}
   </a>
@@ -14,9 +14,12 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='all', status='open') }}" class="text-decoration-none">
       <div class="card stat-card shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' }}">
-        <div class="card-body p-3 d-flex flex-column-reverse justify-content-end gap-1">
-          <span class="stat-value text-warning">{{ stats.open }}</span>
-          <span class="small text-muted">{{ _('Open') }}</span>
+        <div class="card-body p-3 d-flex align-items-start justify-content-between gap-2">
+          <div class="d-flex flex-column-reverse gap-1">
+            <span class="stat-value text-warning">{{ stats.open }}</span>
+            <span class="small text-muted">{{ _('Open') }}</span>
+          </div>
+          <span class="stat-icon text-bg-tone-warning" aria-hidden="true"><i class="bi bi-inbox"></i></span>
         </div>
       </div>
     </a>
@@ -24,9 +27,12 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='all', status='in_progress') }}" class="text-decoration-none">
       <div class="card stat-card shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' }}">
-        <div class="card-body p-3 d-flex flex-column-reverse justify-content-end gap-1">
-          <span class="stat-value text-primary">{{ stats.in_progress }}</span>
-          <span class="small text-muted">{{ _('In Progress') }}</span>
+        <div class="card-body p-3 d-flex align-items-start justify-content-between gap-2">
+          <div class="d-flex flex-column-reverse gap-1">
+            <span class="stat-value text-primary">{{ stats.in_progress }}</span>
+            <span class="small text-muted">{{ _('In Progress') }}</span>
+          </div>
+          <span class="stat-icon text-bg-tone-primary" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
         </div>
       </div>
     </a>
@@ -34,9 +40,12 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='awaiting') }}" class="text-decoration-none">
       <div class="card stat-card shadow-sm h-100 {{ 'border-warning border-2' if view == 'awaiting' }}">
-        <div class="card-body p-3 d-flex flex-column-reverse justify-content-end gap-1">
-          <span class="stat-value {{ 'text-warning' if stats.awaiting_reply else 'text-muted' }}">{{ stats.awaiting_reply }}</span>
-          <span class="small text-muted">{{ _('Awaiting reply') }}</span>
+        <div class="card-body p-3 d-flex align-items-start justify-content-between gap-2">
+          <div class="d-flex flex-column-reverse gap-1">
+            <span class="stat-value {{ 'text-warning' if stats.awaiting_reply else 'text-muted' }}">{{ stats.awaiting_reply }}</span>
+            <span class="small text-muted">{{ _('Awaiting reply') }}</span>
+          </div>
+          <span class="stat-icon text-bg-tone-warning" aria-hidden="true"><i class="bi bi-chat-dots"></i></span>
         </div>
       </div>
     </a>
@@ -44,9 +53,12 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='closed') }}" class="text-decoration-none">
       <div class="card stat-card shadow-sm h-100 {{ 'border-success border-2' if view == 'closed' }}">
-        <div class="card-body p-3 d-flex flex-column-reverse justify-content-end gap-1">
-          <span class="stat-value text-success">{{ stats.closed }}</span>
-          <span class="small text-muted">{{ _('Resolved / Closed') }}</span>
+        <div class="card-body p-3 d-flex align-items-start justify-content-between gap-2">
+          <div class="d-flex flex-column-reverse gap-1">
+            <span class="stat-value text-success">{{ stats.closed }}</span>
+            <span class="small text-muted">{{ _('Resolved / Closed') }}</span>
+          </div>
+          <span class="stat-icon text-bg-tone-success" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
         </div>
       </div>
     </a>
@@ -169,17 +181,9 @@
             <tr>
               <td class="text-muted small ps-3">{{ ticket.id }}</td>
               <td>
-                {% if ticket.group %}
-                <div class="small text-nowrap mb-1">
-                  <a href="{{ url_for('customer_dashboard', view='groups', q=q or None) }}"
-                     class="text-decoration-none text-muted">
-                    <i class="bi bi-folder-fill me-1 text-primary opacity-75"></i>{{ ticket.group.name }}
-                  </a>
-                </div>
-                {% endif %}
                 <div class="d-flex align-items-center flex-wrap gap-1">
                   <a href="{{ url_for('ticket_status', token=ticket.token) }}"
-                     class="text-decoration-none fw-semibold {{ 'text-muted' if ticket.status in ('resolved', 'closed') }}">
+                     class="ticket-subject text-decoration-none fw-semibold {{ 'text-muted' if ticket.status in ('resolved', 'closed') }}">
                     {{ ticket.subject }}
                   </a>
                   {% if meta.has_attachment %}
@@ -197,6 +201,14 @@
                   <i class="bi bi-person me-1"></i>
                   {% if _name %}<strong>{{ _name }}</strong> &lt;{{ ticket.submitter_email }}&gt;
                   {% else %}{{ ticket.submitter_email }}{% endif %}
+                </div>
+                {% endif %}
+                {% if ticket.group %}
+                <div class="small text-nowrap mt-1">
+                  <a href="{{ url_for('customer_dashboard', view='groups', q=q or None) }}"
+                     class="text-decoration-none text-muted">
+                    <i class="bi bi-folder me-1"></i>{{ ticket.group.name }}
+                  </a>
                 </div>
                 {% endif %}
               </td>
