@@ -33,8 +33,8 @@ The dashboard shows all tickets in the system.
 | Tab | Shows |
 |-----|-------|
 | **All** | Every ticket |
-| **Mine** | Tickets assigned to you |
-| **Watched** | Tickets you are watching |
+| **Mine** | Tickets assigned to you and unassigned tickets of the projects you are responsible for |
+| **Watched** | Your own tickets, tickets you watch and all tickets of your projects |
 
 The badge on each tab shows how many active tickets it contains.
 
@@ -52,11 +52,11 @@ The four cards at the top count tickets in the current view. Click a card to fil
 ### Filters
 
 - **Search box** — searches subject, description, messages, and submitter email.
-- **Status dropdown** — show only one status at a time.
-- **Project dropdown** — filter by project (appears when projects exist).
+- **Status drop-down** — shows *Open & In Progress* by default; *All Statuses* includes resolved and closed tickets. This choice is remembered. Or filter by a single status.
+- **Project list** (left of the tickets, appears when projects exist) — click to filter by project or by *No project*. The number shows how many tickets of that project match the other filters; projects with none are listed under *Without matches*.
 - **Clear** — removes all active filters.
 
-Closed tickets are hidden by default. Click *Closed hidden* to show them.
+Resolved and closed tickets are hidden by default. Choose *All Statuses* to show them.
 
 ### Reply pending badge
 
@@ -115,6 +115,16 @@ Use the *Assignee* panel in the sidebar. Select an employee and click **Assign**
 
 ---
 
+### Project responsibility
+
+An administrator can make you **responsible for projects** when creating or editing your account:
+
+- Unassigned tickets of those projects appear under *Mine* (marked *via project*). Once somebody is assigned, you find the ticket under *Watched*.
+- You receive an e-mail when a new ticket without assignee is submitted in, or moved to, one of your projects. Tickets received by e-mail get a project automatically if the sender is a customer with exactly one project; somebody has to assign all others.
+- The ticket page lists who is *Responsible*.
+- **Take over** (on the ticket page, or in the list next to *via project*) makes you the assignee with one click.
+- When a customer replies to a ticket without assignee, the e-mail goes to the responsible employees, or to all employees if there are none.
+
 ## 7. Watching Tickets
 
 Click **Watch** in the sidebar to receive email updates for tickets not assigned to you. Click **Unwatch** to stop receiving them. The button is hidden when you are already the assignee, since you receive all notifications automatically.
@@ -134,7 +144,7 @@ You can filter by any combination of: keyword, status, assignee, date range, and
 | Event | Who receives an email |
 |-------|-----------------------|
 | Ticket assigned to you | You |
-| Customer replies | Assignee (or all active employees if unassigned) |
+| Customer replies | Assignee; if unassigned, the employees responsible for the project; if there are none, all active employees |
 | Watched ticket updated | You |
 | Status changed / message sent to customer | Submitter |
 

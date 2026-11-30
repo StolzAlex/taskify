@@ -17,6 +17,54 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+msgid "Open & In Progress"
+msgstr "Offen & in Bearbeitung"
+
+msgid "This ticket has just been assigned to somebody else."
+msgstr "Dieses Ticket wurde gerade jemand anderem zugewiesen."
+
+#, python-format
+msgid "This ticket is already assigned to %(name)s."
+msgstr "Dieses Ticket ist bereits %(name)s zugewiesen."
+
+#, python-format
+msgid "You have taken over ticket #%(id)s."
+msgstr "Sie haben Ticket #%(id)s übernommen."
+
+#, python-format
+msgid "Take over ticket #%(id)s"
+msgstr "Ticket #%(id)s übernehmen"
+
+msgid "Take over"
+msgstr "Übernehmen"
+
+msgid "Your own tickets, tickets you watch and all tickets of your projects."
+msgstr "Ihre eigenen Tickets, beobachtete Tickets und alle Tickets Ihrer Projekte."
+
+msgid "Tickets assigned to you and unassigned tickets of your projects."
+msgstr "Ihnen zugewiesene Tickets und nicht zugewiesene Tickets Ihrer Projekte."
+
+msgid "Unassigned: you are responsible for this project."
+msgstr "Nicht zugewiesen: Sie sind für dieses Projekt verantwortlich."
+
+msgid "Unassigned tickets of these projects count as theirs. Hold Ctrl/Cmd to select several."
+msgstr "Noch nicht zugewiesene Tickets dieser Projekte zählen als deren eigene. Für mehrere Strg/Cmd gedrückt halten."
+
+msgid "via project"
+msgstr "über Projekt"
+
+msgid "Responsible"
+msgstr "Verantwortlich"
+
+msgid "Responsible for projects"
+msgstr "Verantwortlich für Projekte"
+
+msgid "Without matches"
+msgstr "Ohne Treffer"
+
+msgid "AI error"
+msgstr "KI-Fehler"
+
 #: app.py:71
 #, fuzzy
 msgid "Please log in to access this page."
@@ -779,9 +827,8 @@ msgid "All Projects"
 msgstr "Alle Projekte"
 
 #: templates/dashboard.html:233
-#, fuzzy
 msgid "All Assignees"
-msgstr "Bearbeiter"
+msgstr "Alle Bearbeiter"
 
 #: templates/dashboard.html:245
 msgid "Remove date filter"
@@ -1317,14 +1364,12 @@ msgid "No watchers yet."
 msgstr "Noch keine Kunden."
 
 #: templates/ticket.html:513
-#, fuzzy
 msgid "Add watcher…"
-msgstr "Beobachtet"
+msgstr "Beobachter hinzufügen…"
 
 #: templates/ticket.html:531
-#, fuzzy
 msgid "Add Watcher"
-msgstr "Beobachtet"
+msgstr "Beobachter hinzufügen"
 
 #: templates/ticket.html:545
 msgid ""

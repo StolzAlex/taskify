@@ -39,6 +39,18 @@
                  data-bs-title="{{ _('Can manage customers (including creating projects inline), and edit staff employees. Cannot access system settings.') }}"></i>
             </label>
           </div>
+          {% if all_groups %}
+          <div class="mb-3">
+            <label for="group_ids" class="form-label small fw-semibold">{{ _('Responsible for projects') }}</label>
+            <select class="form-select form-select-sm" id="group_ids" name="group_ids" multiple
+                    size="{{ [all_groups|length, 6]|min if all_groups|length > 1 else 2 }}">
+              {% for g in all_groups %}
+              <option value="{{ g.id }}">{{ g.name }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">{{ _('Unassigned tickets of these projects count as theirs. Hold Ctrl/Cmd to select several.') }}</div>
+          </div>
+          {% endif %}
           <button type="submit" class="btn btn-primary btn-sm w-100">
             <i class="bi bi-person-plus me-1"></i>{{ _('Create') }}
           </button>
@@ -79,7 +91,13 @@
                        onchange="updateBulkBtn('chkEmployee', 'btnDeleteEmployees')">
                 {% endif %}
               </td>
-              <td class="fw-semibold">{{ emp.username }}</td>
+              <td><span class="emp-name fw-semibold">{{ emp.username }}</span>
+                {% if emp.responsible_projects %}
+                <div class="small text-muted" title="{{ _('Responsible for projects') }}">
+                  <i class="bi bi-person-badge me-1"></i>{{ emp.responsible_projects|map(attribute='name')|sort|join(', ') }}
+                </div>
+                {% endif %}
+              </td>
               <td class="text-muted small">{{ emp.email }}</td>
               <td>
                 {% if emp.is_admin %}
@@ -129,7 +147,7 @@
                   {# Own row: admins and managers can edit themselves #}
                   {% if current_user.is_admin or current_user.is_manager %}
                   <button type="button" class="btn btn-sm btn-outline-secondary ms-1"
-                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', {{ emp.username|js_attr }}, {{ emp.email|js_attr }}, {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, true)"
+                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', {{ emp.username|js_attr }}, {{ emp.email|js_attr }}, {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, true, {{ emp.responsible_projects|map(attribute='id')|list|tojson }})"
                           aria-label="{{ _('Edit %(name)s', name=emp.username) }}"
                           title="{{ _('Edit') }}">
                     <i class="bi bi-pencil"></i>
@@ -147,7 +165,7 @@
                   {% endif %}
                   {% if can_edit %}
                   <button type="button" class="btn btn-sm btn-outline-secondary ms-1"
-                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', {{ emp.username|js_attr }}, {{ emp.email|js_attr }}, {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, false)"
+                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', {{ emp.username|js_attr }}, {{ emp.email|js_attr }}, {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, false, {{ emp.responsible_projects|map(attribute='id')|list|tojson }})"
                           aria-label="{{ _('Edit %(name)s', name=emp.username) }}"
                           title="{{ _('Edit') }}">
                     <i class="bi bi-pencil"></i>
@@ -270,6 +288,19 @@
             </div>
           </div>
           {% endif %}
+          {% if all_groups %}
+          <div class="mt-3">
+            <label for="editProjects" class="form-label small fw-semibold">{{ _('Responsible for projects') }}</label>
+            <input type="hidden" name="projects_present" value="1">
+            <select class="form-select form-select-sm" id="editProjects" name="group_ids" multiple
+                    size="{{ [all_groups|length, 8]|min if all_groups|length > 1 else 2 }}">
+              {% for g in all_groups %}
+              <option value="{{ g.id }}">{{ g.name }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">{{ _('Unassigned tickets of these projects count as theirs. Hold Ctrl/Cmd to select several.') }}</div>
+          </div>
+          {% endif %}
         </div>
       </form>
       <form id="resetPwForm" method="post"></form>
@@ -310,7 +341,7 @@ document.getElementById('bulkDeleteEmployeeModal').addEventListener('show.bs.mod
   inputs.innerHTML = '';
   document.querySelectorAll('.chkEmployee:checked').forEach(function(cb) {
     var row  = cb.closest('tr');
-    var name = row.cells[1].textContent.trim();
+    var name = row.querySelector('.emp-name').textContent.trim();
     var li   = document.createElement('li'); li.textContent = name; list.appendChild(li);
     var inp  = document.createElement('input');
     inp.type = 'hidden'; inp.name = 'ids'; inp.value = cb.value;
@@ -318,7 +349,10 @@ document.getElementById('bulkDeleteEmployeeModal').addEventListener('show.bs.mod
   });
 });
 
-function openEditUser(action, resetAction, username, email, isAdmin, isManager, isSelf) {
+function openEditUser(action, resetAction, username, email, isAdmin, isManager, isSelf, projectIds) {
+  document.querySelectorAll('#editProjects option').forEach(function (o) {
+    o.selected = projectIds.indexOf(Number(o.value)) !== -1;
+  });
   var modalEl = document.getElementById('editUserModal');
   document.getElementById('editUserForm').action = action;
   document.getElementById('resetPwForm').action = resetAction;

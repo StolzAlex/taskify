@@ -2,7 +2,7 @@
 {% block title %}{{ _('Ticket #%(id)s', id=ticket.id) }} – {{ app_name }}{% endblock %}
 
 {% block head %}
-<link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
+<link href="{{ url_for('static', filename='vendor/quill/quill.snow.css') }}" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -432,6 +432,14 @@
 
         <hr class="my-0 mb-3">
 
+        {% if not ticket.assignee %}
+        <form method="post" action="{{ url_for('take_ticket', ticket_id=ticket.id) }}" class="mb-3">
+          <button type="submit" class="btn btn-primary btn-sm w-100">
+            <i class="bi bi-person-check me-1"></i>{{ _('Take over') }}
+          </button>
+        </form>
+        {% endif %}
+
         <!-- Assignee -->
         <form method="post" action="{{ url_for('assign_ticket', ticket_id=ticket.id) }}"
               class="{{ 'mb-3' if not (ticket.assignee and ticket.assignee.id == current_user.id) else 'mb-0' }}">
@@ -453,6 +461,11 @@
             <i class="bi bi-person-plus me-1"></i>{{ _('Assign') }}
           </button>
         </form>
+        {% if responsible %}
+        <div class="small mt-2">
+          <span class="text-muted">{{ _('Responsible') }}:</span> {{ responsible|join(', ') }}
+        </div>
+        {% endif %}
 
         {# Watch — hidden when current user is the assignee (they already receive all notifications) #}
         {% if not (ticket.assignee and ticket.assignee.id == current_user.id) %}
@@ -751,7 +764,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+<script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
 <script>
   // ── Mention blot (must be registered before any Quill instance is created) ─
   // Stores the canonical username in data-mention so the backend can extract it

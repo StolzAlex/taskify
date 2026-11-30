@@ -8,6 +8,14 @@ from werkzeug.security import generate_password_hash, check_password_hash
 db = SQLAlchemy()
 
 
+# Projects an employee is responsible for: their unassigned tickets count as "Mine"
+employee_groups = db.Table(
+    'employee_groups',
+    db.Column('employee_id', db.Integer, db.ForeignKey('employees.id'), primary_key=True),
+    db.Column('group_id',    db.Integer, db.ForeignKey('groups.id'),    primary_key=True),
+)
+
+
 class Employee(UserMixin, db.Model):
     __tablename__ = 'employees'
 
@@ -28,6 +36,8 @@ class Employee(UserMixin, db.Model):
 
     messages = db.relationship('Message', backref='author', lazy='dynamic')
     assignments = db.relationship('Assignment', backref='employee', lazy='dynamic')
+    responsible_projects = db.relationship('Group', secondary=employee_groups,
+                                           backref='responsible_employees')
 
     def get_pref(self, key, default=None):
         try:

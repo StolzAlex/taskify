@@ -363,7 +363,9 @@ taskify/
 │   └── manager/
 │       └── customers.html      # Manager: create and manage customer accounts
 ├── static/
-│   └── style.css
+│   ├── style.css
+│   ├── favicon.svg
+│   └── vendor/                 # Bootstrap, icons, Inter font, Quill (served locally)
 └── uploads/                    # Uploaded attachments (gitignored)
 ```
 

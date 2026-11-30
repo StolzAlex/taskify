@@ -33,8 +33,8 @@ Das Dashboard zeigt alle Tickets im System.
 | Reiter | Zeigt |
 |--------|-------|
 | **Alle** | Jedes Ticket |
-| **Meine** | Ihnen zugewiesene Tickets |
-| **Beobachtet** | Von Ihnen beobachtete Tickets |
+| **Meine** | Ihnen zugewiesene Tickets und nicht zugewiesene Tickets der Projekte, für die Sie verantwortlich sind |
+| **Beobachtet** | Ihre eigenen Tickets, von Ihnen beobachtete und alle Tickets Ihrer Projekte |
 
 Das Badge auf jedem Reiter zeigt die Anzahl der aktiven Tickets.
 
@@ -52,11 +52,11 @@ Die vier Karten oben zählen Tickets in der aktuellen Ansicht. Klicken Sie auf e
 ### Filter
 
 - **Suchfeld** — durchsucht Betreff, Beschreibung, Nachrichten und Absender-E-Mail.
-- **Status-Dropdown** — zeigt nur einen Status gleichzeitig.
-- **Projekt-Dropdown** — filtert nach Projekt (erscheint wenn Projekte vorhanden).
+- **Status-Auswahl** — zeigt standardmäßig *Offen & in Bearbeitung*; *Alle Status* schließt gelöste und geschlossene Tickets ein. Diese Wahl wird gespeichert. Alternativ filtern Sie nach einem einzelnen Status.
+- **Projektliste** (links neben den Tickets, erscheint wenn Projekte vorhanden) — ein Klick filtert nach Projekt oder nach *Kein Projekt*. Die Zahl zeigt, wie viele Tickets mit den übrigen Filtern zum Projekt gehören; Projekte ohne Treffer stehen unter *Ohne Treffer*.
 - **Zurücksetzen** — entfernt alle aktiven Filter.
 
-Geschlossene Tickets sind standardmäßig ausgeblendet. Klicken Sie auf *Geschlossene ausgeblendet*, um sie anzuzeigen.
+Gelöste und geschlossene Tickets sind standardmäßig ausgeblendet. Wählen Sie *Alle Status*, um sie anzuzeigen.
 
 ### Badge „Antwort ausstehend"
 
@@ -115,6 +115,16 @@ Verwenden Sie das Panel *Bearbeiter* in der Seitenleiste. Wählen Sie einen Mita
 
 ---
 
+### Projektverantwortung
+
+Ein Administrator kann Sie beim Anlegen oder Bearbeiten Ihres Kontos als **verantwortlich für Projekte** eintragen:
+
+- Nicht zugewiesene Tickets dieser Projekte stehen unter *Meine* (Markierung *über Projekt*). Sobald jemand als Bearbeiter eingetragen ist, finden Sie das Ticket unter *Beobachtet*.
+- Sie erhalten eine E-Mail, wenn ein neues Ticket ohne Bearbeiter in einem Ihrer Projekte eingereicht oder einem Ihrer Projekte zugeordnet wird. Per E-Mail eingegangene Tickets erhalten automatisch das Projekt, wenn der Absender ein Kunde mit genau einem Projekt ist; alle anderen muss jemand zuordnen.
+- Die Ticketseite zeigt unter *Verantwortlich*, wer zuständig ist.
+- Mit **Übernehmen** (auf der Ticketseite oder in der Liste neben *über Projekt*) tragen Sie sich mit einem Klick als Bearbeiter ein.
+- Antwortet ein Kunde auf ein Ticket ohne Bearbeiter, geht die E-Mail an die Verantwortlichen; gibt es keine, an alle Mitarbeiter.
+
 ## 7. Tickets beobachten
 
 Klicken Sie in der Seitenleiste auf **Beobachten**, um E-Mail-Updates für Tickets zu erhalten, die Ihnen nicht zugewiesen sind. Klicken Sie auf **Nicht mehr beobachten**, um diese zu stoppen. Die Schaltfläche wird ausgeblendet, wenn Sie bereits der Bearbeiter sind, da Sie automatisch alle Benachrichtigungen erhalten.
@@ -134,7 +144,7 @@ Sie können nach beliebigen Kombinationen filtern: Stichwort, Status, Bearbeiter
 | Ereignis | Wer erhält eine E-Mail |
 |----------|------------------------|
 | Ticket Ihnen zugewiesen | Sie |
-| Kunde antwortet | Bearbeiter (oder alle aktiven Mitarbeiter, wenn nicht zugewiesen) |
+| Kunde antwortet | Bearbeiter; ohne Bearbeiter die Verantwortlichen des Projekts; gibt es keine, alle aktiven Mitarbeiter |
 | Beobachtetes Ticket aktualisiert | Sie |
 | Status geändert / Nachricht an Kunden gesendet | Einreicher |
 

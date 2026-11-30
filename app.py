@@ -41,6 +41,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
 from config import Config
+from sqlalchemy.exc import IntegrityError
 from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch
 
 app = Flask(__name__)
@@ -475,13 +476,43 @@ def notify_assignee_customer_reply(ticket):
     if ticket.assignee:
         recipients = [ticket.assignee.email]
     else:
-        recipients = [e.email for e in Employee.query.filter_by(is_active=True).all()]
+        responsible = ticket.group.responsible_employees if ticket.group else []
+        recipients = ([e.email for e in responsible if e.is_active]
+                      or [e.email for e in Employee.query.filter_by(is_active=True).all()])
     if recipients:
         send_email(
             subject=f"[{app.config['APP_NAME']}] Customer replied – Ticket #{ticket.id}",
             recipients=recipients,
             body_text=body,
             silent=True,   # customer is the actor here — don't flash employee emails to them
+        )
+
+
+def notify_responsible_new_ticket(ticket, exclude_employee_id=None):
+    """Tell the project's responsible employees about a ticket nobody works on yet."""
+    if not ticket.group or ticket.assignee or ticket.status not in ('open', 'in_progress'):
+        return
+    submitter = ticket.submitter_email.lower()
+    recipients = [e for e in ticket.group.responsible_employees
+                  if e.is_active and e.id != exclude_employee_id
+                  and e.email.lower() != submitter]
+    if not recipients:
+        return
+    detail_url = url_for('ticket_detail', ticket_id=ticket.id, _external=True)
+    body = (
+        f"There is a new unassigned ticket in a project you are responsible for.\n\n"
+        f"Project: {ticket.group.name}\n"
+        f"Subject: {ticket.subject}\n"
+        f"Ticket ID: #{ticket.id}\n"
+        f"Submitted by: {ticket.submitter_email}\n\n"
+        f"View ticket: {detail_url}"
+    )
+    for emp in recipients:
+        send_email(
+            subject=f"[{app.config['APP_NAME']}] New ticket in {ticket.group.name} \u2013 #{ticket.id}: {ticket.subject}",
+            recipients=[emp.email],
+            body_text=body,
+            silent=True,
         )
 
 
@@ -753,6 +784,8 @@ def submit():
         log_event(ticket, 'ticket_created', to_value=submitter_display)
         db.session.commit()
         notify_submitter_confirmation(ticket)
+        notify_responsible_new_ticket(
+            ticket, current_user.id if current_user.is_authenticated else None)
         flash(
             Markup(_('Your ticket has been submitted! Track it at'
                      ' <a href="%(url)s">/status/%(token)s\u2026</a>',
@@ -1010,6 +1043,11 @@ def customer_dashboard():
         session['customer_show_closed'] = show_closed
     else:
         show_closed = session.get('customer_show_closed', False)
+    if status_filter in ('active', 'all'):
+        show_closed = status_filter == 'all'
+        status_filter = ''
+        if request.args.get('remember') == '1':
+            session['customer_show_closed'] = show_closed
     q             = request.args.get('q', '').strip()
     project_id    = request.args.get('project_id', type=int)
 
@@ -1204,6 +1242,7 @@ def _delete_employee_record(emp):
     Message.query.filter_by(employee_id=emp.id).update({'employee_id': None})
     TicketEvent.query.filter_by(employee_id=emp.id).update({'employee_id': None})
     TicketWatch.query.filter_by(employee_id=emp.id).delete()
+    emp.responsible_projects.clear()
     Assignment.query.filter_by(employee_id=emp.id).delete()
     Customer.query.filter_by(created_by_id=emp.id).update({'created_by_id': None})
     db.session.delete(emp)
@@ -1344,6 +1383,10 @@ def toggle_heatmap():
     return redirect(url_for('dashboard'))
 
 
+# Value of the dashboard's "group" parameter for tickets without a project
+NO_PROJECT = '__none__'
+
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -1368,6 +1411,15 @@ def dashboard():
             db.session.commit()
     else:
         show_closed = current_user.get_pref('show_closed', False)
+    # "active" and "all" are the two summary choices of the status drop-down
+    status_choice        = status_filter if status_filter in ('active', 'all') else ''
+    if status_choice:
+        status_filter = ''
+        show_closed = status_choice == 'all'
+        # Remember it only when picked in the drop-down, not on every search
+        if request.args.get('remember') == '1' and show_closed != current_user.get_pref('show_closed', False):
+            current_user.set_pref('show_closed', show_closed)
+            db.session.commit()
     q                    = request.args.get('q', '').strip()
     date_filter          = request.args.get('date', '').strip()
     # Validate date format; discard silently if malformed
@@ -1379,7 +1431,8 @@ def dashboard():
 
     query = Ticket.query
     # Hide closed and resolved tickets by default unless explicitly requested
-    hide_closed = not status_filter and not show_closed and not unassigned_filter and not resolved_week_filter and not date_filter
+    hide_closed = (not status_filter and not show_closed and not unassigned_filter
+                   and not resolved_week_filter and (not date_filter or status_choice == 'active'))
     if status_filter:
         query = query.filter(Ticket.status == status_filter)
     elif hide_closed:
@@ -1405,17 +1458,27 @@ def dashboard():
             Ticket.status.in_(['resolved', 'closed']),
             Ticket.updated_at >= week_ago_filter
         )
-    if group_filter:
-        grp = Group.query.filter_by(name=group_filter).first()
-        if grp:
-            query = query.filter(Ticket.group_id == grp.id)
     if assignee_filter:
         query = query.filter(Ticket.id.in_(
             db.session.query(Assignment.ticket_id).filter(Assignment.employee_id == assignee_filter)
         ))
     if date_filter:
         query = query.filter(db.func.date(Ticket.created_at) == date_filter)
-    watched_ids = {w.ticket_id for w in TicketWatch.query.filter_by(employee_id=current_user.id).all()}
+    # "Mine": assigned to me, plus unassigned tickets of the projects I am responsible for.
+    # "Watched": all of those, individually watched ones and every ticket of those projects.
+    responsible_ids = [g.id for g in current_user.responsible_projects]
+    assigned_to_me = Ticket.id.in_(
+        db.session.query(Assignment.ticket_id).filter(Assignment.employee_id == current_user.id))
+    mine = db.or_(assigned_to_me, db.and_(
+        Ticket.group_id.in_(responsible_ids),
+        ~Ticket.id.in_(db.session.query(Assignment.ticket_id))))
+    explicit_ids = db.session.query(TicketWatch.ticket_id).filter(
+        TicketWatch.employee_id == current_user.id)
+    watch_conditions = [Ticket.id.in_(explicit_ids), Ticket.group_id.in_(responsible_ids)]
+    followed = db.or_(*watch_conditions, assigned_to_me)
+    # Rows marked with the eye icon (being the assignee alone does not count)
+    watched_ids = {row[0] for row in
+                   db.session.query(Ticket.id).filter(db.or_(*watch_conditions)).all()}
 
     # Tickets where the most recent message is a customer reply (needs a response)
     latest_msg_sq = (
@@ -1434,9 +1497,20 @@ def dashboard():
     }
 
     if view == 'mine':
-        query = query.join(Assignment).filter(Assignment.employee_id == current_user.id)
+        query = query.filter(mine)
     elif view == 'watched':
-        query = query.filter(Ticket.id.in_(watched_ids))
+        query = query.filter(followed)
+
+    # Tickets per project with every other filter applied, so that each number in
+    # the project list equals the length of the list a click on it shows
+    project_counts = dict(query.with_entities(Ticket.group_id, db.func.count(Ticket.id))
+                               .group_by(Ticket.group_id).all())
+    if group_filter == NO_PROJECT:
+        query = query.filter(Ticket.group_id.is_(None))
+    elif group_filter:
+        grp = Group.query.filter_by(name=group_filter).first()
+        if grp:
+            query = query.filter(Ticket.group_id == grp.id)
 
     page     = request.args.get('page', 1, type=int)
     per_page = 25
@@ -1468,16 +1542,15 @@ def dashboard():
     assignable_employees = Employee.query.filter_by(is_active=True).order_by(Employee.username).all()
 
     if view == 'mine':
-        my_ticket_ids = db.session.query(Assignment.ticket_id).filter(
-            Assignment.employee_id == current_user.id
-        )
+        my_ticket_ids = db.session.query(Ticket.id).filter(mine)
         recent_events = (TicketEvent.query
                          .filter(TicketEvent.ticket_id.in_(my_ticket_ids))
                          .order_by(TicketEvent.created_at.desc())
                          .limit(20).all())
     elif view == 'watched':
         recent_events = (TicketEvent.query
-                         .filter(TicketEvent.ticket_id.in_(watched_ids))
+                         .filter(TicketEvent.ticket_id.in_(
+                             db.session.query(Ticket.id).filter(followed)))
                          .order_by(TicketEvent.created_at.desc())
                          .limit(20).all())
     else:
@@ -1505,27 +1578,31 @@ def dashboard():
     # Scope stat queries to the active tab so the cards reflect what the user sees.
     def _stats_base():
         if view == 'mine':
-            return Ticket.query.join(Assignment).filter(Assignment.employee_id == current_user.id)
+            return Ticket.query.filter(mine)
         if view == 'watched':
-            return Ticket.query.filter(Ticket.id.in_(watched_ids))
+            return Ticket.query.filter(followed)
         return Ticket.query
+
+    # Ratings in "Mine" are personal: only tickets the user was assigned to
+    def _rating_base():
+        return Ticket.query.filter(assigned_to_me) if view == 'mine' else _stats_base()
 
     stats = {
         'open':          _stats_base().filter(Ticket.status == 'open').count(),
         'in_progress':   _stats_base().filter(Ticket.status == 'in_progress').count(),
-        # Unassigned is meaningless for 'mine' (those are by definition assigned)
+        # In 'mine' only project responsibility can contribute unassigned tickets
         'unassigned':    _stats_base().filter(
                              Ticket.status.in_(active_statuses),
                              ~Ticket.id.in_(db.session.query(Assignment.ticket_id))
-                         ).count() if view != 'mine' else 0,
+                         ).count() if view != 'mine' or responsible_ids else 0,
         'resolved_week': _stats_base().filter(
                              Ticket.status.in_(['resolved', 'closed']),
                              Ticket.updated_at >= week_ago
                          ).count(),
-        'avg_rating':    _stats_base().with_entities(
+        'avg_rating':    _rating_base().with_entities(
                              db.func.avg(Ticket.satisfaction_rating)
                          ).filter(Ticket.satisfaction_rating.isnot(None)).scalar(),
-        'rating_count':  _stats_base().filter(
+        'rating_count':  _rating_base().filter(
                              Ticket.satisfaction_rating.isnot(None)
                          ).count(),
         'team_avg_rating': Ticket.query.with_entities(
@@ -1535,11 +1612,12 @@ def dashboard():
                              Ticket.satisfaction_rating.isnot(None)
                          ).count(),
         # Tab badge counts are always global so they don't zero out when active
-        'mine':          Ticket.query.join(Assignment).filter(
-                             Assignment.employee_id == current_user.id,
-                             Ticket.status.in_(active_statuses)
+        'mine':          Ticket.query.filter(
+                             mine, Ticket.status.in_(active_statuses)
                          ).count(),
-        'watched':       TicketWatch.query.filter_by(employee_id=current_user.id).count(),
+        'watched':       Ticket.query.filter(
+                             followed, Ticket.status.in_(active_statuses)
+                         ).count(),
     }
 
     # ── Activity heatmap (52-week calendar, scoped to the active view) ──────
@@ -1589,6 +1667,8 @@ def dashboard():
                            resolved_week_filter=resolved_week_filter,
                            group_filter=group_filter,
                            groups=groups,
+                           project_counts=project_counts, no_project=NO_PROJECT,
+                           responsible_ids=responsible_ids,
                            assignee_filter=assignee_filter,
                            assignable_employees=assignable_employees,
                            show_closed=show_closed,
@@ -1789,7 +1869,10 @@ def ticket_detail(ticket_id):
         addable_customers.sort(key=lambda c: c.name)
     else:
         addable_customers = []
-    return render_template('ticket.html', ticket=ticket, employees=employees,
+    responsible = sorted((e.username for e in ticket.group.responsible_employees if e.is_active),
+                         key=str.lower) if ticket.group else []
+    return render_template('ticket.html', responsible=responsible,
+                           ticket=ticket, employees=employees,
                            status_choices=Ticket.STATUS_CHOICES, events=events,
                            is_watching=is_watching,
                            submitter_customer=submitter_customer,
@@ -1963,6 +2046,31 @@ def assign_ticket(ticket_id):
     return redirect(url_for('ticket_detail', ticket_id=ticket_id))
 
 
+@app.route('/tickets/<int:ticket_id>/take', methods=['POST'])
+@login_required
+def take_ticket(ticket_id):
+    """Assign an unassigned ticket to the current employee with one click."""
+    ticket = db.session.get(Ticket, ticket_id) or abort(404)
+    back = _safe_next(url_for('ticket_detail', ticket_id=ticket_id))
+    # Never take a ticket away from somebody else, e.g. from an outdated page
+    if ticket.assignee:
+        if ticket.assignee.id != current_user.id:
+            flash(_('This ticket is already assigned to %(name)s.',
+                    name=ticket.assignee.username), 'warning')
+        return redirect(back)
+    db.session.add(Assignment(ticket_id=ticket.id, employee_id=current_user.id))
+    log_event(ticket, 'assignment', to_value=current_user.username, actor_id=current_user.id)
+    ticket.updated_at = datetime.utcnow()
+    try:
+        db.session.commit()
+    except IntegrityError:   # somebody else was faster
+        db.session.rollback()
+        flash(_('This ticket has just been assigned to somebody else.'), 'warning')
+        return redirect(back)
+    flash(_('You have taken over ticket #%(id)s.', id=ticket.id), 'success')
+    return redirect(back)
+
+
 @app.route('/tickets/<int:ticket_id>/group', methods=['POST'])
 @login_required
 def set_ticket_group(ticket_id):
@@ -1989,6 +2097,8 @@ def set_ticket_group(ticket_id):
     log_event(ticket, 'group', from_value=old_group, to_value=new_group,
               actor_id=current_user.id)
     db.session.commit()
+    if new_group and new_group != old_group:
+        notify_responsible_new_ticket(ticket, current_user.id)
     flash(_('Project updated.'), 'success')
     return redirect(url_for('ticket_detail', ticket_id=ticket_id))
 
@@ -2523,6 +2633,8 @@ def admin_employees():
                            is_admin=is_admin, is_manager=is_manager, is_active=True)
             emp.set_password(secrets.token_hex(32))
             db.session.add(emp)
+            emp.responsible_projects = _resolve_groups(
+                request.form.getlist('group_ids', type=int), '')
             db.session.commit()
             token = _make_setup_token(emp)
             setup_url = url_for('setup_password', token=token, _external=True)
@@ -2530,7 +2642,8 @@ def admin_employees():
             flash(_('A setup link has been sent to %(email)s.', email=email), 'success')
         return redirect(url_for('admin_employees'))
     employees = Employee.query.order_by(Employee.created_at.desc()).all()
-    return render_template('admin/employees.html', employees=employees)
+    return render_template('admin/employees.html', employees=employees,
+                           all_groups=Group.query.order_by(Group.name).all())
 
 
 @app.route('/admin/employees/<int:emp_id>/toggle', methods=['POST'])
@@ -2632,6 +2745,10 @@ def edit_employee(emp_id):
         return redirect(back)
     emp.username = username
     emp.email    = email
+    # Only forms that offer the project selection may change it
+    if 'projects_present' in request.form:
+        emp.responsible_projects = _resolve_groups(
+            request.form.getlist('group_ids', type=int), '')
     if current_user.is_admin and emp.id != current_user.id:
         new_is_admin   = 'is_admin'   in request.form
         new_is_manager = 'is_manager' in request.form and not new_is_admin
@@ -5340,8 +5457,19 @@ def _extract_email_body(msg):
     return '<p>' + safe.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
 
 
+def _apply_sender_project(ticket):
+    """Put a mailed-in ticket into the sender's project if there is exactly one."""
+    customer = Customer.query.filter(
+        db.func.lower(Customer.email) == ticket.submitter_email.lower()).first()
+    if ticket.group_id or not customer or not customer.is_active or len(customer.groups) != 1:
+        return
+    ticket.group = customer.groups[0]
+    log_event(ticket, 'group', to_value=ticket.group.name)
+    db.session.commit()
+
+
 def _confirm_inbound_ticket(ticket):
-    """Send the confirmation for a mailed-in ticket.
+    """Assign the project of a mailed-in ticket and send the notifications.
 
     The pollers run outside any web request, so the public address needed for
     the status link has to come from APP_BASE_URL.
@@ -5350,8 +5478,10 @@ def _confirm_inbound_ticket(ticket):
     if not base_url:
         base_url = 'http://localhost:5000'
         app.logger.warning('APP_BASE_URL is not set; e-mail links will point to %s', base_url)
+    _apply_sender_project(ticket)
     with app.test_request_context(base_url=base_url):
         notify_submitter_confirmation(ticket)
+        notify_responsible_new_ticket(ticket)
 
 
 def _process_imap_inbox():

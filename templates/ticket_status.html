@@ -2,7 +2,7 @@
 {% block title %}{{ _('Ticket #%(id)s Status', id=ticket.id) }} – {{ app_name }}{% endblock %}
 
 {% block head %}
-<link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
+<link href="{{ url_for('static', filename='vendor/quill/quill.snow.css') }}" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -211,7 +211,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+<script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
 <script>
   // Quill only exists on open/in-progress tickets
   var replyQuill = null;

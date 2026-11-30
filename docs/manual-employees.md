@@ -35,7 +35,7 @@ The dashboard is the main ticket overview. It is divided into a ticket list (lef
 |-----|-------|
 | **All** | Every ticket in the system |
 | **Mine** | Tickets assigned to you |
-| **Watched** | Tickets you are watching |
+| **Watched** | Your own tickets, tickets you watch and all tickets of your projects |
 
 The badge next to *Mine* and *Watched* shows the count of active tickets in that view.
 
@@ -55,10 +55,9 @@ Click a card to apply the corresponding status filter instantly.
 ### Filters
 
 - **Search box** — matches subject, body, message content, and submitter e-mail.
-- **Status dropdown** — filter by a single status.
-- **Group dropdown** — show only tickets from customers belonging to a specific group (only shown when groups exist).
+- **Status drop-down** — *Open & In Progress* (default), *All Statuses* including resolved and closed (the choice is remembered), or a single status.
+- **Project list** — filter by project or *No project* (shown when projects exist).
 - **Clear** button — resets all filters.
-- *Closed hidden* link — closed tickets are hidden by default; click to show them.
 
 ### Awaiting Reply badge
 
@@ -177,7 +176,7 @@ Results are paginated. All filter values are preserved in the URL and can be boo
 |-------|-----------|
 | Ticket submitted | Submitter (confirmation) |
 | Ticket assigned | Assigned employee |
-| Customer replies | Assignee (or all active employees if unassigned) |
+| Customer replies | Assignee; if unassigned, the employees responsible for the project; if there are none, all active employees |
 | Status updated / message sent to customer | Submitter |
 | Watched ticket updated | Watchers (except the assignee) |
 

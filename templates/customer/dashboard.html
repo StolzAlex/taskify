@@ -10,55 +10,51 @@
 </div>
 
 <!-- Stats row -->
-<div class="row g-3 mb-4">
+<div class="row stat-strip mb-4">
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='all', status='open') }}" class="text-decoration-none">
-      <div class="card stat-card shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' }}">
-        <div class="card-body p-3 d-flex align-items-start justify-content-between gap-2">
+      <div data-tone="warning" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' }}">
+        <div class="card-body px-3 py-3">
           <div class="d-flex flex-column-reverse gap-1">
             <span class="stat-value text-warning">{{ stats.open }}</span>
             <span class="small text-muted">{{ _('Open') }}</span>
           </div>
-          <span class="stat-icon text-bg-tone-warning" aria-hidden="true"><i class="bi bi-inbox"></i></span>
         </div>
       </div>
     </a>
   </div>
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='all', status='in_progress') }}" class="text-decoration-none">
-      <div class="card stat-card shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' }}">
-        <div class="card-body p-3 d-flex align-items-start justify-content-between gap-2">
+      <div data-tone="primary" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' }}">
+        <div class="card-body px-3 py-3">
           <div class="d-flex flex-column-reverse gap-1">
             <span class="stat-value text-primary">{{ stats.in_progress }}</span>
             <span class="small text-muted">{{ _('In Progress') }}</span>
           </div>
-          <span class="stat-icon text-bg-tone-primary" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
         </div>
       </div>
     </a>
   </div>
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='awaiting') }}" class="text-decoration-none">
-      <div class="card stat-card shadow-sm h-100 {{ 'border-warning border-2' if view == 'awaiting' }}">
-        <div class="card-body p-3 d-flex align-items-start justify-content-between gap-2">
+      <div data-tone="danger" class="card stat-card {{ 'is-zero' if not stats.awaiting_reply }} shadow-sm h-100 {{ 'border-warning border-2' if view == 'awaiting' }}">
+        <div class="card-body px-3 py-3">
           <div class="d-flex flex-column-reverse gap-1">
             <span class="stat-value {{ 'text-warning' if stats.awaiting_reply else 'text-muted' }}">{{ stats.awaiting_reply }}</span>
             <span class="small text-muted">{{ _('Awaiting reply') }}</span>
           </div>
-          <span class="stat-icon text-bg-tone-warning" aria-hidden="true"><i class="bi bi-chat-dots"></i></span>
         </div>
       </div>
     </a>
   </div>
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='closed') }}" class="text-decoration-none">
-      <div class="card stat-card shadow-sm h-100 {{ 'border-success border-2' if view == 'closed' }}">
-        <div class="card-body p-3 d-flex align-items-start justify-content-between gap-2">
+      <div data-tone="success" class="card stat-card {{ 'is-zero' if not stats.closed }} shadow-sm h-100 {{ 'border-success border-2' if view == 'closed' }}">
+        <div class="card-body px-3 py-3">
           <div class="d-flex flex-column-reverse gap-1">
             <span class="stat-value text-success">{{ stats.closed }}</span>
             <span class="small text-muted">{{ _('Resolved / Closed') }}</span>
           </div>
-          <span class="stat-icon text-bg-tone-success" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
         </div>
       </div>
     </a>
@@ -138,9 +134,16 @@
           {% endif %}
 
           {% if view != 'awaiting' %}
-          <select name="status" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+          <input type="hidden" name="remember" value="">
+          <select name="status" class="form-select form-select-sm w-auto" aria-label="{{ _('Status') }}"
+                  onchange="this.form.elements.remember.value = '1'; this.form.submit()">
+            {% if view == 'closed' %}
             <option value="">{{ _('All Statuses') }}</option>
-            {% for s in status_choices %}
+            {% else %}
+            <option value="active" {{ 'selected' if not status_filter and hide_closed }}>{{ _('Open & In Progress') }}</option>
+            <option value="all" {{ 'selected' if not status_filter and not hide_closed }}>{{ _('All Statuses') }}</option>
+            {% endif %}
+            {% for s in status_choices if view != 'closed' or s in ('resolved', 'closed') %}
             <option value="{{ s }}" {{ 'selected' if status_filter == s }}>{{ status_label(s) }}</option>
             {% endfor %}
           </select>
@@ -152,20 +155,12 @@
           </a>
           {% endif %}
 
-          {% if view != 'closed' and not status_filter %}
-          <a href="{{ url_for('customer_dashboard', view=view, q=q or None, project_id=project_id or None, show_closed='1' if hide_closed else '0') }}"
-             class="ms-auto btn btn-link btn-sm p-0 text-muted"
-             data-bs-toggle="tooltip"
-             data-bs-title="{{ _('Resolved & closed hidden — click to show') if hide_closed else _('All statuses shown — click to hide resolved & closed') }}">
-            <i class="bi {{ 'bi-eye-slash' if hide_closed else 'bi-eye' }}"></i>
-          </a>
-          {% endif %}
         </form>
       </div>
 
       {% if tickets %}
       <div class="table-responsive">
-        <table class="table table-hover table-sm align-middle mb-0">
+        <table class="table table-hover table-sm align-middle mb-0 ticket-table">
           <thead class="table-light">
             <tr>
               <th class="ps-3" style="width:3rem">#</th>
@@ -218,7 +213,7 @@
               <td class="text-center text-muted small">{{ meta.reply_count }}</td>
               <td class="text-nowrap small"
                   title="{{ _('Updated') }}: {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}&#10;{{ _('Created') }}: {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}">
-                <span class="{{ ticket.updated_at | age_class }}">● {{ ticket.updated_at | age_label }}</span>
+                <span class="age">{% if ticket.status not in ('resolved', 'closed') %}<span class="{{ ticket.updated_at | age_class }}">●</span> {% endif %}{{ ticket.updated_at | age_label }}</span>
               </td>
             </tr>
             {% endfor %}
@@ -298,7 +293,7 @@
         <h6 class="mb-0"><i class="bi bi-clock-history me-1"></i>{{ _('Recent Activity') }}</h6>
       </div>
       {% if recent_events %}
-      <ul class="list-group list-group-flush small">
+      <ul class="list-group list-group-flush small activity-feed">
         {% for ev in recent_events %}
         <li class="list-group-item py-2 px-3">
           <div class="d-flex align-items-start gap-2">
@@ -361,9 +356,11 @@
                   {% endif %}
                 {% elif ev.event_type == 'rating' %}
                   {{ _('You rated this ticket') }}
+                  <span class="text-nowrap">
                   {% for i in range(1, 6) %}
                   <i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }}" style="font-size:.8rem;"></i>
                   {% endfor %}
+                  </span>
                 {% endif %}
               </div>
               <div class="text-muted d-flex justify-content-between mt-1">
