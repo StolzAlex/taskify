@@ -702,10 +702,19 @@
           </div>
         </div>
 
+        {% if config.AI_ENABLED and github_org %}
+        <div class="mb-3">
+          <button type="button" id="aiGhBtn" class="btn btn-outline-secondary btn-sm w-100">
+            <i class="bi bi-stars me-1"></i>{{ _('Find matching issue/PR') }}
+          </button>
+          <div id="aiGhResult" class="small mt-2" role="status"></div>
+        </div>
+        {% endif %}
+
         {% if github_token_configured and github_org %}
         <hr class="my-0 mb-3">
         <div class="form-label small fw-semibold text-muted mb-1">{{ _('Create New Issue') }}</div>
-        <form method="post" action="{{ url_for('github_create_issue', ticket_id=ticket.id) }}">
+        <form method="post" action="{{ url_for('github_create_issue', ticket_id=ticket.id) }}" id="ghCreateForm">
           <div class="mb-2">
             <select name="repo" id="ghRepoSelect" class="form-select form-select-sm" required>
               <option value="">{{ _('Loading repos\u2026') }}</option>
@@ -968,6 +977,60 @@
       note.textContent = '{{ _("No clearly fitting project found.") }}';
     }
     note.classList.remove('d-none');
+  }));
+
+  // Existing issue or PR for this ticket; otherwise a place for a new one
+  const matchBtn = document.getElementById('aiGhBtn');
+  if (matchBtn) matchBtn.addEventListener('click', () => aiRun(matchBtn, async signal => {
+    const box = document.getElementById('aiGhResult');
+    box.replaceChildren();
+    const resp = await fetch('{{ url_for("ai_suggest_github_link", ticket_id=ticket.id) }}', { method: 'POST', signal });
+    const data = await resp.json().catch(() => ({ error: resp.statusText }));
+    if (!resp.ok || data.error) throw new Error(data.error || resp.statusText);
+    const el = (tag, cls, text) => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      if (text) node.textContent = text;   // GitHub and AI text is never treated as markup
+      return node;
+    };
+    const action = (label, run) => {
+      const b = el('button', 'btn btn-outline-primary btn-sm mt-1', label);
+      b.type = 'button';
+      b.addEventListener('click', run);
+      return b;
+    };
+    data.items.forEach(item => {
+      const entry = el('div', 'border rounded p-2 mb-2');
+      const link = el('a', 'fw-semibold d-block text-break', item.title);
+      link.href = item.url; link.target = '_blank'; link.rel = 'noopener';
+      entry.append(link, el('div', 'text-muted',
+        (item.is_pr ? 'PR' : 'Issue') + ' · ' + item.repo + '#' + item.number + ' · ' + item.state));
+      if (item.reason) entry.append(el('div', '', item.reason));
+      entry.append(action('{{ _("Link") }}', () => ghSelect(item.url, item.title)));
+      box.append(entry);
+    });
+    if (data.items.length) return;
+    box.append(el('div', 'text-muted', '{{ _("No matching issue or pull request found.") }}'));
+    const proposal = data.new_issue;
+    const form = document.getElementById('ghCreateForm');
+    if (!proposal) return;
+    const entry = el('div', 'border rounded p-2 mt-2');
+    entry.append(el('div', 'fw-semibold', '{{ _("Suggestion: open a new issue in") }} ' + proposal.name));
+    if (proposal.reason) entry.append(el('div', '', proposal.reason));
+    if (form) {
+      const select = document.getElementById('ghRepoSelect');
+      const choose = () => {
+        if (![...select.options].some(o => o.value === proposal.repo)) select.add(new Option(proposal.name, proposal.repo));
+        select.value = proposal.repo;
+      };
+      choose();
+      entry.append(action('{{ _("Create Issue") }}', () => {
+        if (!confirm('{{ _("Create a new issue in this repository?") }}\n' + proposal.repo)) return;
+        choose();
+        form.requestSubmit();
+      }));
+    }
+    box.append(entry);
   }));
 
   // Internal title suggestion

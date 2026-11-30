@@ -137,6 +137,10 @@ If a customer belongs to **exactly one** project, their tickets get it automatic
 
 If the AI features are enabled, a field for an optional **direction** sits below the reply editor. **Suggest reply** writes a new answer; **Revise draft** improves the text already in the editor while keeping its content and commitments. **Restore previous text** brings your own text back; the revised version loses formatting. The **briefing** and the **title suggestion** take hints too. Check every suggestion before sending it. **Internal notes** are not given to the AI for reply suggestions and revisions; the briefing still uses them.
 
+Under **AI instructions** in the user menu you can set your own system prompt for replies, for example greeting, form of address, length or signature. It applies to *Suggest reply* and *Revise draft*, only to you. Without an entry the default applies.
+
+**Find matching issue/PR** (in the *GitHub* panel) lets the AI form search terms, searches your GitHub organisation and shows up to three matching issues or pull requests with a reason; **Link** applies one. If nothing fits, a repository for a new issue is suggested, which you create with **Create Issue**.
+
 **Suggest repository** (in the *GitHub* panel, before creating an issue) picks the fitting repository from the subject, description, project and the repositories used earlier in that project. The issue is only created when you click **Create Issue**.
 
 ## 7. Watching Tickets

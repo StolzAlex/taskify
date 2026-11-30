@@ -17,6 +17,61 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+msgid "Create a new issue in this repository?"
+msgstr "Neues Issue in diesem Repository anlegen?"
+
+msgid "Suggestion: open a new issue in"
+msgstr "Vorschlag: neues Issue anlegen in"
+
+msgid "No matching issue or pull request found."
+msgstr "Kein passendes Issue oder Pull Request gefunden."
+
+msgid "Find matching issue/PR"
+msgstr "Passendes Issue/PR suchen"
+
+msgid "The default applies again."
+msgstr "Es gilt wieder der Standard."
+
+msgid "Your AI instructions have been saved."
+msgstr "Ihre KI-Vorgaben wurden gespeichert."
+
+#, python-format
+msgid "The prompt is too long (at most %(n)d characters)."
+msgstr "Der Prompt ist zu lang (höchstens %(n)d Zeichen)."
+
+msgid "Replace your text with the default?"
+msgstr "Eigenen Text durch den Standard ersetzen?"
+
+msgid "Show default"
+msgstr "Standard anzeigen"
+
+msgid "Back to default"
+msgstr "Zurück zum Standard"
+
+msgid "Use default as starting point"
+msgstr "Standard als Vorlage übernehmen"
+
+msgid "Say how replies should read, for example greeting, form of address, length or signature. The app always adds the ticket, your direction and draft, and the chosen tone. Internal notes are never passed on."
+msgstr "Beschreiben Sie, wie Antworten klingen sollen, etwa Begrüßung, Anrede, Länge oder Signatur. Ticket, Richtung, Entwurf und gewählter Tonfall werden immer ergänzt. Interne Notizen werden nie weitergegeben."
+
+msgid "Leave empty to use the default."
+msgstr "Leer lassen, um den Standard zu verwenden."
+
+msgid "Default"
+msgstr "Standard"
+
+msgid "Your own"
+msgstr "Eigener"
+
+msgid "System prompt"
+msgstr "Systemprompt"
+
+msgid "Your personal system prompt for answering messages. It applies to \"Suggest reply\" and \"Revise draft\", and only to you."
+msgstr "Ihr persönlicher Systemprompt für die Beantwortung von Nachrichten. Er gilt für „Antwort vorschlagen“ und „Entwurf überarbeiten“, und nur für Sie."
+
+msgid "AI instructions"
+msgstr "KI-Vorgaben"
+
 msgid "No clearly fitting project found."
 msgstr "Kein eindeutig passendes Projekt gefunden."
 
@@ -1507,7 +1562,6 @@ msgstr "Neues Issue erstellen"
 msgid "Loading repos…"
 msgstr "Repos werden geladen…"
 
-#: templates/ticket.html:661
 msgid "Create Issue"
 msgstr "Issue erstellen"
 
@@ -1742,7 +1796,6 @@ msgstr ""
 "OAuth anmelden kann.GitHub-Konto des Mitarbeiters verknüpfen, damit er "
 "sich per GitHub OAuth anmelden kann."
 
-#: templates/admin/employees.html:114
 msgid "Link"
 msgstr "Verknüpfen"
 

@@ -137,6 +137,10 @@ Gehört ein Kunde **genau einem** Projekt an, erhalten seine Tickets dieses Proj
 
 Sind die KI-Funktionen eingeschaltet, finden Sie unter dem Antwort-Editor ein Feld für die **Richtung** (optional). **Antwort vorschlagen** schreibt eine neue Antwort, **Entwurf überarbeiten** verbessert den Text, der schon im Editor steht, und behält Inhalt und Zusagen bei. Mit **Vorherigen Text wiederherstellen** holen Sie Ihren Text zurück; Formatierungen gehen in der überarbeiteten Fassung verloren. Auch beim **Briefing** und beim **Titelvorschlag** können Sie Hinweise mitgeben. Prüfen Sie jeden Vorschlag, bevor Sie ihn senden. **Interne Notizen** werden für Antwortvorschläge und Überarbeitungen nicht an die KI übergeben; das Briefing nutzt sie weiterhin.
 
+Unter **KI-Vorgaben** im Benutzermenü hinterlegen Sie Ihren eigenen Systemprompt für Antworten, etwa zu Begrüßung, Anrede, Länge oder Signatur. Er gilt für *Antwort vorschlagen* und *Entwurf überarbeiten*, nur für Sie. Ohne Eintrag gilt der Standard.
+
+**Passendes Issue/PR suchen** (im Bereich *GitHub*) lässt die KI Suchbegriffe bilden, durchsucht Ihre GitHub-Organisation und zeigt bis zu drei passende Issues oder Pull Requests mit Begründung; **Verknüpfen** übernimmt einen davon. Passt nichts, wird ein Repository für ein neues Issue vorgeschlagen, das Sie mit **Issue erstellen** anlegen.
+
 **Repo vorschlagen** (im Bereich *GitHub*, vor dem Anlegen eines Issues) wählt anhand von Betreff, Beschreibung, Projekt und den bisher im Projekt verwendeten Repositories das passende aus. Das Issue wird erst mit **Issue erstellen** angelegt.
 
 ## 7. Tickets beobachten
