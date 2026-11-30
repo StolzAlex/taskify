@@ -86,7 +86,15 @@
         <hr>
         {% if config.AI_ENABLED %}
         <div id="aiSummaryPanel" class="d-none mb-3">
-          <div class="alert alert-info py-2 px-3 mb-0 small" id="aiSummaryContent"></div>
+          <div class="alert alert-info py-2 px-3 mb-2 small" id="aiSummaryContent"></div>
+          <div class="d-flex gap-2 align-items-start">
+            <textarea id="aiSummaryHint" class="form-control form-control-sm" rows="1" maxlength="2000"
+                      aria-label="{{ _('Context for the AI') }}"
+                      placeholder="{{ _('What should the briefing focus on? (optional)') }}"></textarea>
+            <button type="button" id="aiSummaryAgain" class="btn btn-outline-secondary btn-sm text-nowrap">
+              <i class="bi bi-arrow-repeat me-1"></i>{{ _('Create again') }}
+            </button>
+          </div>
         </div>
         {% endif %}
         <div class="ticket-body">{{ ticket.body|clean_html }}</div>
@@ -345,7 +353,13 @@
               id="msgForm" enctype="multipart/form-data">
           <div id="quill-editor" style="min-height: 120px;" class="mb-2"></div>
           {% if config.AI_ENABLED %}
+          <textarea id="aiHint" class="form-control form-control-sm mb-2" rows="2" maxlength="2000"
+                    aria-label="{{ _('Context for the AI') }}"
+                    placeholder="{{ _('Direction for the AI (optional), e.g. offer an appointment on Friday') }}"></textarea>
           <div class="mb-2 d-flex align-items-center justify-content-end gap-2 flex-wrap">
+            <button type="button" id="aiUndoBtn" class="btn btn-link btn-sm me-auto p-0 d-none">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>{{ _('Restore previous text') }}
+            </button>
             <div class="btn-group btn-group-sm" role="group" aria-label="{{ _('Reply tone') }}">
               <input type="radio" class="btn-check" name="aiTone" id="toneFormal" value="formal" autocomplete="off" checked>
               <label class="btn btn-outline-secondary" for="toneFormal">{{ _('Formal') }}</label>
@@ -354,6 +368,10 @@
               <input type="radio" class="btn-check" name="aiTone" id="toneSteps" value="steps" autocomplete="off">
               <label class="btn btn-outline-secondary" for="toneSteps">{{ _('Steps') }}</label>
             </div>
+            <button type="button" id="aiReviseBtn" class="btn btn-outline-secondary btn-sm" disabled
+                    title="{{ _('Rework the text in the editor') }}">
+              <i class="bi bi-pencil-square me-1"></i>{{ _('Revise draft') }}
+            </button>
             <button type="button" id="aiSuggestBtn" class="btn btn-outline-secondary btn-sm">
               <i class="bi bi-stars me-1"></i>{{ _('Suggest reply') }}
             </button>
@@ -568,7 +586,7 @@
       </div>
       <div class="card-body">
         <form method="post" action="{{ url_for('set_ticket_group', ticket_id=ticket.id) }}">
-          <select name="group_id" class="form-select form-select-sm mb-2">
+          <select name="group_id" id="projectSelect" class="form-select form-select-sm mb-2">
             <option value="">— {{ _('No project') }} —</option>
             {% for grp in groups %}
             <option value="{{ grp.id }}" {{ 'selected' if ticket.group_id == grp.id }}>
@@ -576,6 +594,12 @@
             </option>
             {% endfor %}
           </select>
+          {% if config.AI_ENABLED and not ticket.group and groups %}
+          <button type="button" id="aiProjectBtn" class="btn btn-outline-secondary btn-sm w-100 mb-2">
+            <i class="bi bi-stars me-1"></i>{{ _('Suggest project') }}
+          </button>
+          <div id="aiProjectNote" class="small text-muted mb-2 d-none" role="status"></div>
+          {% endif %}
           <button type="submit" class="btn btn-outline-primary btn-sm w-100">
             <i class="bi bi-folder-check me-1"></i>{{ _('Save') }}
           </button>
@@ -602,6 +626,9 @@
                  placeholder="{{ _('Optional \u2014 used as GitHub issue title') }}"
                  value="{{ ticket.internal_title or '' }}" maxlength="200">
           {% if config.AI_ENABLED %}
+          <textarea id="aiTitleHint" class="form-control form-control-sm mb-2" rows="1" maxlength="500"
+                    aria-label="{{ _('Context for the AI') }}"
+                    placeholder="{{ _('Direction for the AI (optional)') }}"></textarea>
           <button type="button" id="aiTitleBtn" class="btn btn-outline-secondary btn-sm w-100 mb-2">
             <i class="bi bi-stars me-1"></i>{{ _('Suggest title') }}
           </button>
@@ -684,6 +711,12 @@
               <option value="">{{ _('Loading repos\u2026') }}</option>
             </select>
           </div>
+          {% if config.AI_ENABLED %}
+          <button type="button" id="aiRepoBtn" class="btn btn-outline-secondary btn-sm w-100 mb-2">
+            <i class="bi bi-stars me-1"></i>{{ _('Suggest repository') }}
+          </button>
+          <div id="aiRepoReason" class="small text-muted mb-2 d-none" role="status"></div>
+          {% endif %}
           <button type="submit" class="btn btn-dark btn-sm w-100">
             <i class="bi bi-plus-circle me-1"></i>{{ _('Create Issue') }}
           </button>
@@ -785,15 +818,19 @@
   });
 
   {% if config.AI_ENABLED %}
-  function aiBtnSpinner(btn, label) {
+  // Runs one AI request per button; a second click on the same button stops it
+  const aiRunning = new Map();
+  async function aiRun(btn, task) {
+    if (aiRunning.has(btn)) { aiRunning.get(btn).abort(); return; }
     const orig = btn.innerHTML;
     const controller = new AbortController();
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>' + label + ' <i class="bi bi-stop-circle ms-1"></i>';
-    const abortHandler = () => controller.abort();
-    btn.addEventListener('click', abortHandler, { once: true });
-    const restore = () => { btn.removeEventListener('click', abortHandler); btn.innerHTML = orig; };
-    return { signal: controller.signal, restore };
+    aiRunning.set(btn, controller);
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>{{ _("Thinking…") }} <i class="bi bi-stop-circle ms-1"></i>';
+    try { await task(controller.signal); }
+    catch (e) { if (e.name !== 'AbortError') alert('{{ _("AI error") }}: ' + e.message); }
+    finally { aiRunning.delete(btn); btn.innerHTML = orig; }
   }
+  const aiHintOf = id => document.getElementById(id).value.trim();
 
   async function aiStream(url, body, onChunk, signal) {
     const resp = await fetch(url, {
@@ -823,63 +860,126 @@
     }
   }
 
-  // Reply suggestion with tone
-  document.getElementById('aiSuggestBtn').addEventListener('click', async function () {
-    const { signal, restore } = aiBtnSpinner(this, '{{ _("Thinking…") }}');
-    const tone = (document.querySelector('input[name="aiTone"]:checked') || {}).value || 'formal';
-    let text = '';
-    quill.setContents([]);
-    try {
-      await aiStream(
-        '{{ url_for("ai_suggest_reply", ticket_id=ticket.id) }}',
-        { tone },
-        chunk => { text += chunk; quill.setContents([{ insert: text + '\n' }]); },
-        signal
-      );
-      quill.setSelection(text.length);
-    } catch (e) { if (e.name !== 'AbortError') alert('{{ _("AI error") }}: ' + e.message); }
-    finally { restore(); }
+  // Reply: a new suggestion, or a rework of the text already in the editor
+  const suggestBtn = document.getElementById('aiSuggestBtn');
+  const reviseBtn  = document.getElementById('aiReviseBtn');
+  const undoBtn    = document.getElementById('aiUndoBtn');
+  let previousReply = null;
+  const hasDraft = () => quill.getText().trim().length > 0;
+  quill.on('text-change', () => { if (!aiRunning.size) reviseBtn.disabled = !hasDraft(); });
+
+  function aiReply(btn, revise) {
+    const other = revise ? suggestBtn : reviseBtn;
+    aiRun(btn, async signal => {
+      const before = quill.getContents();
+      const hadText = hasDraft();
+      const body = {
+        tone: (document.querySelector('input[name="aiTone"]:checked') || {}).value || 'formal',
+        instruction: aiHintOf('aiHint'),
+      };
+      if (revise) body.draft = quill.getText().trim();
+      let text = '';
+      let complete = false;
+      other.disabled = true;
+      quill.disable();
+      try {
+        // The editor keeps its text until the first piece of the answer arrives
+        await aiStream('{{ url_for("ai_suggest_reply", ticket_id=ticket.id) }}', body,
+          chunk => { text += chunk; quill.setContents([{ insert: text + '\n' }]); }, signal);
+        complete = true;
+      } finally {
+        // Never leave half a rework behind in place of the original draft
+        if (!complete && revise) quill.setContents(before);
+        if (hadText && text && (complete || !revise)) {
+          previousReply = before;
+          undoBtn.classList.remove('d-none');
+        }
+        quill.enable();
+        suggestBtn.disabled = false;
+        reviseBtn.disabled = !hasDraft();
+      }
+      quill.setSelection(quill.getLength());
+    });
+  }
+  suggestBtn.addEventListener('click', () => aiReply(suggestBtn, false));
+  reviseBtn.addEventListener('click', () => aiReply(reviseBtn, true));
+  undoBtn.addEventListener('click', () => {
+    quill.setContents(previousReply);
+    undoBtn.classList.add('d-none');
   });
 
   // Thread briefing
-  document.getElementById('aiSummaryBtn').addEventListener('click', async function () {
-    const { signal, restore } = aiBtnSpinner(this, '{{ _("Thinking…") }}');
-    const panel   = document.getElementById('aiSummaryPanel');
-    const content = document.getElementById('aiSummaryContent');
-    let text = '';
-    panel.classList.remove('d-none');
-    content.innerHTML = '<i class="bi bi-lightbulb-fill me-2 text-info"></i><span id="aiSummaryStream"></span>';
-    const el = document.getElementById('aiSummaryStream');
-    try {
-      await aiStream(
-        '{{ url_for("ai_summarize_ticket", ticket_id=ticket.id) }}',
-        null,
-        chunk => {
-          text += chunk;
-          el.innerHTML = esc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
-        },
-        signal
-      );
-    } catch (e) { if (e.name !== 'AbortError') { alert('{{ _("AI error") }}: ' + e.message); panel.classList.add('d-none'); } }
-    finally { restore(); }
-  });
+  const summaryBtn   = document.getElementById('aiSummaryBtn');
+  const summaryAgain = document.getElementById('aiSummaryAgain');
+  function aiBriefing(btn) {
+    const other = btn === summaryBtn ? summaryAgain : summaryBtn;
+    aiRun(btn, async signal => {
+      const panel   = document.getElementById('aiSummaryPanel');
+      const content = document.getElementById('aiSummaryContent');
+      let text = '';
+      other.disabled = true;
+      panel.classList.remove('d-none');
+      content.innerHTML = '<i class="bi bi-lightbulb-fill me-2 text-info"></i><span id="aiSummaryStream"></span>';
+      const el = document.getElementById('aiSummaryStream');
+      try {
+        await aiStream('{{ url_for("ai_summarize_ticket", ticket_id=ticket.id) }}',
+          { instruction: aiHintOf('aiSummaryHint') },
+          chunk => {
+            text += chunk;
+            el.innerHTML = esc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+          }, signal);
+      } finally { other.disabled = false; }
+    });
+  }
+  summaryBtn.addEventListener('click', () => aiBriefing(summaryBtn));
+  summaryAgain.addEventListener('click', () => aiBriefing(summaryAgain));
+
+  // Repository suggestion for a new GitHub issue: preselects, never creates
+  const repoBtn = document.getElementById('aiRepoBtn');
+  if (repoBtn) repoBtn.addEventListener('click', () => aiRun(repoBtn, async signal => {
+    const note   = document.getElementById('aiRepoReason');
+    const select = document.getElementById('ghRepoSelect');
+    note.classList.add('d-none');
+    const resp = await fetch('{{ url_for("ai_suggest_repo", ticket_id=ticket.id) }}', { method: 'POST', signal });
+    const data = await resp.json().catch(() => ({ error: resp.statusText }));
+    if (!resp.ok || data.error) throw new Error(data.error || resp.statusText);
+    if (data.repo) {
+      // the list may still be loading
+      if (![...select.options].some(o => o.value === data.repo)) select.add(new Option(data.name, data.repo));
+      select.value = data.repo;
+      note.textContent = '{{ _("Suggestion") }}: ' + data.name + (data.reason ? ' – ' + data.reason : '');
+    } else {
+      note.textContent = '{{ _("No clearly fitting repository found. Please choose one yourself.") }}';
+    }
+    note.classList.remove('d-none');
+  }));
+
+  // Project suggestion: preselects, saving stays a deliberate step
+  const projectBtn = document.getElementById('aiProjectBtn');
+  if (projectBtn) projectBtn.addEventListener('click', () => aiRun(projectBtn, async signal => {
+    const resp = await fetch('{{ url_for("ai_suggest_project", ticket_id=ticket.id) }}', { method: 'POST', signal });
+    const data = await resp.json().catch(() => ({ error: resp.statusText }));
+    if (!resp.ok || data.error) throw new Error(data.error || resp.statusText);
+    const note = document.getElementById('aiProjectNote');
+    if (data.group_id) {
+      document.getElementById('projectSelect').value = data.group_id;
+      note.textContent = '{{ _("Suggestion") }}: ' + data.name + ' – {{ _("please save to apply.") }}';
+    } else {
+      note.textContent = '{{ _("No clearly fitting project found.") }}';
+    }
+    note.classList.remove('d-none');
+  }));
 
   // Internal title suggestion
-  document.getElementById('aiTitleBtn').addEventListener('click', async function () {
-    const { signal, restore } = aiBtnSpinner(this, '{{ _("Thinking…") }}');
+  const titleBtn = document.getElementById('aiTitleBtn');
+  titleBtn.addEventListener('click', () => aiRun(titleBtn, async signal => {
     const inp = document.getElementById('internalTitleInput');
     let text = '';
-    try {
-      await aiStream(
-        '{{ url_for("ai_suggest_title", ticket_id=ticket.id) }}',
-        null,
-        chunk => { text += chunk; inp.value = text.replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 200); },
-        signal
-      );
-      inp.focus(); inp.select();
-    } catch (e) { if (e.name !== 'AbortError') alert('{{ _("AI error") }}: ' + e.message); }
-    finally { restore(); }
-  });
+    await aiStream('{{ url_for("ai_suggest_title", ticket_id=ticket.id) }}',
+      { instruction: aiHintOf('aiTitleHint') },
+      chunk => { text += chunk; inp.value = text.replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 200); }, signal);
+    inp.focus(); inp.select();
+  }));
   {% endif %}
 
   // Per-message inline edit editors
@@ -1103,6 +1203,8 @@
           ghRepoSelect.innerHTML = `<option value="">${esc(data.error)}</option>`;
           return;
         }
+        const chosen = ghRepoSelect.value;
+        setTimeout(() => { if (chosen) ghRepoSelect.value = chosen; });
         ghRepoSelect.innerHTML =
           `<option value="">— {{ _('Select repo') }} —</option>` +
           data.repos.map(r => `<option value="${esc(r.full_name)}">${esc(r.name)}</option>`).join('');

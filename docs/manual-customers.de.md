@@ -10,7 +10,7 @@ Rufen Sie die vom Support-Team bereitgestellte Portal-URL auf und klicken Sie au
 
 1. Klicken Sie auf Ihrem Dashboard auf **Neues Ticket** (oder füllen Sie das Formular auf der Startseite aus, wenn Sie kein Konto haben).
 2. Geben Sie einen **Betreff** ein und beschreiben Sie Ihr Anliegen.
-3. Gehören Sie mehreren Projekten an, wählen Sie das zutreffende **Projekt** aus der Auswahlliste.
+3. Ihr Projekt wird, soweit möglich, automatisch zugeordnet.
 4. Klicken Sie auf **Absenden**.
 
 Sie erhalten eine Bestätigungs-E-Mail mit einem Link zur Nachverfolgung Ihres Tickets.

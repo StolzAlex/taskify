@@ -17,6 +17,72 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+msgid "No clearly fitting project found."
+msgstr "Kein eindeutig passendes Projekt gefunden."
+
+msgid "please save to apply."
+msgstr "zum Übernehmen speichern."
+
+msgid "Suggest project"
+msgstr "Projekt vorschlagen"
+
+msgid "No clearly fitting repository found. Please choose one yourself."
+msgstr "Kein eindeutig passendes Repository gefunden. Bitte selbst auswählen."
+
+msgid "Suggestion"
+msgstr "Vorschlag"
+
+msgid "Suggest repository"
+msgstr "Repo vorschlagen"
+
+msgid "Briefing"
+msgstr "Briefing"
+
+msgid "Steps"
+msgstr "Schritte"
+
+msgid "Friendly"
+msgstr "Freundlich"
+
+msgid "Formal"
+msgstr "Förmlich"
+
+msgid "Reply tone"
+msgstr "Tonfall"
+
+msgid "Thinking…"
+msgstr "Denkt nach…"
+
+msgid "Suggest title"
+msgstr "Titel vorschlagen"
+
+msgid "Suggest reply"
+msgstr "Antwort vorschlagen"
+
+msgid "Revise draft"
+msgstr "Entwurf überarbeiten"
+
+msgid "Rework the text in the editor"
+msgstr "Den Text im Editor überarbeiten"
+
+msgid "Restore previous text"
+msgstr "Vorherigen Text wiederherstellen"
+
+msgid "Direction for the AI (optional)"
+msgstr "Richtung für die KI (optional)"
+
+msgid "Direction for the AI (optional), e.g. offer an appointment on Friday"
+msgstr "Richtung für die KI (optional), z. B. einen Termin am Freitag anbieten"
+
+msgid "Create again"
+msgstr "Neu erstellen"
+
+msgid "What should the briefing focus on? (optional)"
+msgstr "Worauf soll das Briefing achten? (optional)"
+
+msgid "Context for the AI"
+msgstr "Kontext für die KI"
+
 msgid "Open & In Progress"
 msgstr "Offen & in Bearbeitung"
 

@@ -35,18 +35,6 @@
               {% endfor %}
             </select>
           </div>
-          {% elif customer_projects|length > 1 %}
-          <div class="col-md-5">
-            <label for="group_id" class="form-label fw-semibold">{{ _('Project') }}</label>
-            <select class="form-select" id="group_id" name="group_id">
-              <option value="">— {{ _('No project') }} —</option>
-              {% for grp in customer_projects %}
-              <option value="{{ grp.id }}" {{ 'selected' if request.form.group_id == grp.id|string }}>
-                {{ grp.name }}
-              </option>
-              {% endfor %}
-            </select>
-          </div>
           {% endif %}
           </div>
           <div class="mb-3">

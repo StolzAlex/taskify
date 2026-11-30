@@ -120,10 +120,30 @@ Verwenden Sie das Panel *Bearbeiter* in der Seitenleiste. Wählen Sie einen Mita
 Ein Administrator kann Sie beim Anlegen oder Bearbeiten Ihres Kontos als **verantwortlich für Projekte** eintragen:
 
 - Nicht zugewiesene Tickets dieser Projekte stehen unter *Meine* (Markierung *über Projekt*). Sobald jemand als Bearbeiter eingetragen ist, finden Sie das Ticket unter *Beobachtet*.
-- Sie erhalten eine E-Mail, wenn ein neues Ticket ohne Bearbeiter in einem Ihrer Projekte eingereicht oder einem Ihrer Projekte zugeordnet wird. Per E-Mail eingegangene Tickets erhalten automatisch das Projekt, wenn der Absender ein Kunde mit genau einem Projekt ist; alle anderen muss jemand zuordnen.
+- Sie erhalten eine E-Mail, wenn ein neues Ticket ohne Bearbeiter in einem Ihrer Projekte eingereicht oder einem Ihrer Projekte zugeordnet wird. Siehe *Automatische Projektzuordnung*.
 - Die Ticketseite zeigt unter *Verantwortlich*, wer zuständig ist.
 - Mit **Übernehmen** (auf der Ticketseite oder in der Liste neben *über Projekt*) tragen Sie sich mit einem Klick als Bearbeiter ein.
 - Antwortet ein Kunde auf ein Ticket ohne Bearbeiter, geht die E-Mail an die Verantwortlichen; gibt es keine, an alle Mitarbeiter.
+
+### Antworten per E-Mail
+
+Antwortet der Einsender auf eine E-Mail von Taskify, landet die Antwort als Kundenantwort **im bestehenden Ticket**, ohne das zitierte Verlaufsmaterial. Voraussetzung: Der Betreff enthält noch die Kennung mit Ticketnummer (z. B. `[Taskify] Ticket #12`) und die Mail kommt von der Adresse des Einsenders. Ein gelöstes Ticket wird dadurch wieder geöffnet. Bei geschlossenen Tickets und in allen anderen Fällen entsteht wie bisher ein neues Ticket. Automatische Antworten (z. B. Abwesenheitsnotizen) auf ein Ticket werden ignoriert. Anhänge werden nicht übernommen.
+
+### Automatische Projektzuordnung
+
+Neue Tickets angemeldeter Kunden und per E-Mail eingegangene Tickets erhalten möglichst selbst ein Projekt:
+
+1. **Kunde mit einem Projekt:** dieses Projekt.
+2. **Kunde mit mehreren Projekten:** das Projekt seiner früheren Tickets, wenn es immer dasselbe war; sonst wählt die KI unter *seinen* Projekten (falls eingeschaltet).
+3. **Unbekannter Absender per E-Mail:** das Projekt seiner früheren Tickets, sonst das eine Projekt aller Kunden derselben Firmen-Domain.
+
+In unklaren Fällen bleibt das Ticket ohne Projekt. Auf der Ticketseite hilft **Projekt vorschlagen**; übernommen wird erst mit **Speichern**. Tickets von Gästen über das Webformular werden nie automatisch zugeordnet.
+
+### KI-Hilfen
+
+Sind die KI-Funktionen eingeschaltet, finden Sie unter dem Antwort-Editor ein Feld für die **Richtung** (optional). **Antwort vorschlagen** schreibt eine neue Antwort, **Entwurf überarbeiten** verbessert den Text, der schon im Editor steht, und behält Inhalt und Zusagen bei. Mit **Vorherigen Text wiederherstellen** holen Sie Ihren Text zurück; Formatierungen gehen in der überarbeiteten Fassung verloren. Auch beim **Briefing** und beim **Titelvorschlag** können Sie Hinweise mitgeben. Prüfen Sie jeden Vorschlag, bevor Sie ihn senden. **Interne Notizen** werden für Antwortvorschläge und Überarbeitungen nicht an die KI übergeben; das Briefing nutzt sie weiterhin.
+
+**Repo vorschlagen** (im Bereich *GitHub*, vor dem Anlegen eines Issues) wählt anhand von Betreff, Beschreibung, Projekt und den bisher im Projekt verwendeten Repositories das passende aus. Das Issue wird erst mit **Issue erstellen** angelegt.
 
 ## 7. Tickets beobachten
 
