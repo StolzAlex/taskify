@@ -49,6 +49,42 @@ The server starts on **http://localhost:5000**.
 
 On a fresh database, visit **http://localhost:5000/setup** to create the first admin account. The setup page is automatically disabled once any employee account exists.
 
+### AI features with AWS Bedrock
+
+The AI buttons (briefing, suggest reply, suggest title) run on a local Ollama model by default, or on any Amazon Bedrock model that supports the Converse API with streaming and system prompts.
+
+1. Make sure the model is available to your account in the chosen region (Bedrock console). Copy its model ID, or the ID of an inference profile if the model requires one.
+2. Add to `.env` and restart the app:
+
+```ini
+AI_ENABLED=true
+AI_PROVIDER=bedrock
+BEDROCK_REGION=eu-central-1
+BEDROCK_MODEL_ID=eu.anthropic.claude-haiku-5-5
+```
+
+**Claude 5.5 in Frankfurt:** use an inference profile such as `eu.anthropic.claude-haiku-5-5` or `eu.anthropic.claude-opus-5-5`; the bare model ID does not work in `eu-central-1`. The EU profile routes requests between regions inside the EU, `global.…` worldwide. Leave `BEDROCK_TEMPERATURE` unset. Optionally, `BEDROCK_EFFORT` (`low` to `max`) controls how much the model reasons; `low` is faster and cheaper. `BEDROCK_MAX_TOKENS` (default 16000) limits reasoning and answer together. Set `AI_TIMEOUT=110`.
+
+3. Give the app credentials. On EC2, attach an IAM role to the instance; alternatively set `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, or a Bedrock API key in `AWS_BEARER_TOKEN_BEDROCK`. A minimal policy:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "bedrock:InvokeModelWithResponseStream",
+    "Resource": [
+      "arn:aws:bedrock:*::foundation-model/*",
+      "arn:aws:bedrock:*:*:inference-profile/*"
+    ]
+  }]
+}
+```
+
+Narrow the resources to the models you actually use.
+
+If a button reports an error, the details are in the server log (`journalctl -u taskify`). Ticket subjects, descriptions and messages, **including internal notes**, are sent to AWS. An inference profile may process them in other regions than the one configured.
+
 ### Email in development
 
 Start a local debug SMTP server in a separate terminal — it prints every outgoing email to the console without delivering it:

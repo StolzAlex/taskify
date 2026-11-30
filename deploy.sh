@@ -41,6 +41,10 @@ rm -f "$REMOTE_DIR"/*.html
 echo "  Updating Python packages …"
 "$VENV/bin/pip" install -q --upgrade -r "$REMOTE_DIR/requirements.txt"
 
+if grep -qiE '^AI_PROVIDER=[[:space:][:punct:]]*bedrock' "$REMOTE_DIR/.env"; then
+echo "  AI provider is AWS Bedrock: skipping Ollama, keeping the AI settings."
+else
+
 # ── Ollama ────────────────────────────────────────────────────────────────────
 # ── Swap (Ollama braucht mind. 1.1 GB) ───────────────────────────────────────
 if [ ! -f /swapfile ]; then
@@ -90,6 +94,8 @@ AI_TIMEOUT=60
 ENV
 echo "  .env updated."
 
+fi
+
 # ── Gunicorn timeout (AI needs > 30 s) ───────────────────────────────────────
 SERVICE=/etc/systemd/system/taskify.service
 if ! grep -q -- '--timeout' "$SERVICE"; then
@@ -113,5 +119,4 @@ HTTP=$(ssh "$HOST" "curl -sf -o /dev/null -w '%{http_code}' http://127.0.0.1:800
 ok "App is up (HTTP 200 on /login)."
 
 echo -e "\n${BOLD}${GREEN}Deploy complete.${NC}"
-echo "  AI model : gemma3:270m"
 echo "  App URL  : http://aws-wt-mantis:8000  (or via reverse proxy)"

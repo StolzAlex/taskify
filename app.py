@@ -2504,6 +2504,73 @@ def _ollama_stream(system_prompt, user_content):
         yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
 
+def _bedrock_stream(system_prompt, user_content):
+    """Generator: yields SSE lines from the Amazon Bedrock Converse API."""
+    stream = None
+    try:
+        model_id = app.config['BEDROCK_MODEL_ID']
+        region = app.config['BEDROCK_REGION']
+        if not model_id or not region:
+            raise ValueError('BEDROCK_MODEL_ID and BEDROCK_REGION must be set')
+
+        import boto3   # only needed with this provider
+        from botocore.config import Config as BotoConfig
+
+        client = boto3.client(
+            'bedrock-runtime', region_name=region,
+            config=BotoConfig(connect_timeout=10, read_timeout=app.config['AI_TIMEOUT'],
+                              retries={'max_attempts': 2, 'mode': 'standard'}))
+        inference = {'maxTokens': app.config['BEDROCK_MAX_TOKENS']}
+        # Some models reject sampling parameters, so only send what was configured
+        if app.config['BEDROCK_TEMPERATURE']:
+            inference['temperature'] = float(app.config['BEDROCK_TEMPERATURE'])
+        extra = {}
+        if app.config['BEDROCK_EFFORT']:
+            extra['additionalModelRequestFields'] = {
+                'output_config': {'effort': app.config['BEDROCK_EFFORT']}}
+        stream = client.converse_stream(
+            modelId=model_id,
+            system=[{'text': system_prompt}],
+            messages=[{'role': 'user', 'content': [{'text': user_content}]}],
+            inferenceConfig=inference,
+            **extra,
+        )['stream']
+        stop_reason = None
+        for event in stream:
+            chunk = event.get('contentBlockDelta', {}).get('delta', {}).get('text', '')
+            if chunk:
+                yield f"data: {json.dumps({'chunk': chunk})}\n\n"
+            if 'messageStop' in event:
+                stop_reason = event['messageStop'].get('stopReason', '')
+        if stop_reason is None:
+            raise RuntimeError('stream ended before the answer was complete')
+        if stop_reason not in ('end_turn', 'stop_sequence'):
+            # e.g. max_tokens (cut off) or a refusal: do not pass it off as complete
+            app.logger.warning(f'Bedrock answer incomplete: stopReason={stop_reason}')
+            yield f"data: {json.dumps({'error': f'Bedrock: answer incomplete ({stop_reason})'})}\n\n"
+            return
+        yield "data: [DONE]\n\n"
+    except Exception as e:
+        app.logger.error(f'Bedrock stream error: {e}')
+        # AWS messages can name accounts and roles: the browser only gets the error type
+        code = getattr(e, 'response', {}).get('Error', {}).get('Code') or type(e).__name__
+        yield f"data: {json.dumps({'error': f'Bedrock: {code} (see server log)'})}\n\n"
+    finally:
+        if stream is not None and hasattr(stream, 'close'):
+            stream.close()   # also when the user aborts
+
+
+def _ai_stream(system_prompt, user_content):
+    """Stream an answer from the configured AI provider."""
+    provider = app.config.get('AI_PROVIDER', 'ollama')
+    if provider == 'bedrock':
+        return _bedrock_stream(system_prompt, user_content)
+    if provider == 'ollama':
+        return _ollama_stream(system_prompt, user_content)
+    app.logger.error(f'Unknown AI_PROVIDER: {provider!r}')
+    return iter([f"data: {json.dumps({'error': 'Unknown AI_PROVIDER (see server log)'})}\n\n"])
+
+
 def _sse(gen):
     return Response(
         stream_with_context(gen),
@@ -2534,7 +2601,7 @@ def ai_suggest_reply(ticket_id):
         f"Only use information explicitly present in the ticket. Do not invent names, solutions, or details not mentioned. "
         f"Output only the message body — no greeting, no signature, no subject line."
     )
-    return _sse(_ollama_stream(system_prompt, _ticket_thread(ticket)))
+    return _sse(_ai_stream(system_prompt, _ticket_thread(ticket)))
 
 
 @app.route('/tickets/<int:ticket_id>/ai/summary', methods=['POST'])
@@ -2555,7 +2622,7 @@ def ai_summarize_ticket(ticket_id):
         f"Only use information explicitly present in the ticket. Do not invent or assume anything. "
         f"Output only these three lines — no extra text."
     )
-    return _sse(_ollama_stream(system_prompt, _ticket_thread(ticket)))
+    return _sse(_ai_stream(system_prompt, _ticket_thread(ticket)))
 
 
 @app.route('/tickets/<int:ticket_id>/ai/title', methods=['POST'])
@@ -2573,7 +2640,7 @@ def ai_suggest_title(ticket_id):
         "The title must be useful for internal triage. Only use information present in the text. "
         "Output ONLY the title text — no quotes, no trailing punctuation, no explanation."
     )
-    return _sse(_ollama_stream(system_prompt, context))
+    return _sse(_ai_stream(system_prompt, context))
 
 
 # ---------------------------------------------------------------------------

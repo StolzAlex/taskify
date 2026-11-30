@@ -59,8 +59,19 @@ class Config:
     MANTIS_TABLE_PREFIX = os.environ.get('MANTIS_TABLE_PREFIX', 'mantis_')
     MANTIS_UPLOAD_PATH  = os.environ.get('MANTIS_UPLOAD_PATH', '')
 
-    # ── Local AI (Ollama) ─────────────────────────────────────────────────────
+    # ── AI features ───────────────────────────────────────────────────────────
     AI_ENABLED      = os.environ.get('AI_ENABLED', 'false').lower() == 'true'
+    AI_PROVIDER     = os.environ.get('AI_PROVIDER', 'ollama').strip().lower()  # ollama | bedrock
+
+    # AWS Bedrock; credentials come from the usual AWS chain (IAM role, env, API key)
+    BEDROCK_REGION      = os.environ.get('BEDROCK_REGION') or os.environ.get('AWS_REGION', '')
+    BEDROCK_MODEL_ID    = os.environ.get('BEDROCK_MODEL_ID', '')
+    # Upper limit for reasoning plus answer: Claude 5.x thinks before it answers
+    BEDROCK_MAX_TOKENS  = int(os.environ.get('BEDROCK_MAX_TOKENS', 16000))
+    BEDROCK_EFFORT      = os.environ.get('BEDROCK_EFFORT', '')  # Claude: low…max; empty: model default
+    BEDROCK_TEMPERATURE = os.environ.get('BEDROCK_TEMPERATURE', '')  # empty: model default
+
+    # Local models via Ollama
     AI_BASE_URL     = os.environ.get('AI_BASE_URL', 'http://localhost:11434')
     AI_MODEL        = os.environ.get('AI_MODEL', 'gemma3:270m')
     AI_TIMEOUT      = int(os.environ.get('AI_TIMEOUT', 300))

@@ -297,3 +297,41 @@ Führen Sie `restore.sh` ohne Argumente aus, um ein interaktives Auswahlmenü zu
 ### Anhänge bereinigen
 
 Hochgeladene Dateien werden in `UPLOAD_FOLDER/<ticket_id>/` gespeichert. Beim Löschen eines Tickets über die Admin-Oberfläche wird der zugehörige Upload-Ordner automatisch entfernt. Um Speicherplatz durch anderweitig verwaiste Ordner freizugeben, löschen Sie diese manuell, nachdem Sie bestätigt haben, dass die entsprechenden Tickets nicht mehr existieren.
+
+---
+
+## KI-Funktionen mit AWS Bedrock
+
+Die KI-Knöpfe (Briefing, Antwortvorschlag, Titelvorschlag) nutzen standardmäßig ein lokales Ollama-Modell, alternativ jedes Amazon-Bedrock-Modell, das die Converse-API mit Streaming und System-Prompts unterstützt.
+
+1. Stellen Sie sicher, dass das Modell für Ihr Konto in der gewählten Region verfügbar ist (Bedrock-Konsole). Kopieren Sie die Modell-ID bzw. die ID eines Inference-Profils, falls das Modell eines verlangt.
+2. Ergänzen Sie die `.env` und starten Sie die App neu:
+
+```ini
+AI_ENABLED=true
+AI_PROVIDER=bedrock
+BEDROCK_REGION=eu-central-1
+BEDROCK_MODEL_ID=eu.anthropic.claude-haiku-5-5
+```
+
+**Claude 5.5 in Frankfurt:** Verwenden Sie ein Inference-Profil, etwa `eu.anthropic.claude-haiku-5-5` oder `eu.anthropic.claude-opus-5-5`; die reine Modell-ID funktioniert in `eu-central-1` nicht. Das EU-Profil verteilt Anfragen auf Regionen innerhalb der EU, `global.…` weltweit. Lassen Sie `BEDROCK_TEMPERATURE` leer. Optional steuert `BEDROCK_EFFORT` (`low` bis `max`), wie ausgiebig das Modell nachdenkt; `low` antwortet schneller und günstiger. `BEDROCK_MAX_TOKENS` (Standard 16000) begrenzt Nachdenken und Antwort zusammen. Setzen Sie `AI_TIMEOUT=110`.
+
+3. Geben Sie der App Zugangsdaten. Auf EC2 hängen Sie der Instanz eine IAM-Rolle an; alternativ setzen Sie `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` oder einen Bedrock-API-Schlüssel in `AWS_BEARER_TOKEN_BEDROCK`. Eine minimale Richtlinie:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "bedrock:InvokeModelWithResponseStream",
+    "Resource": [
+      "arn:aws:bedrock:*::foundation-model/*",
+      "arn:aws:bedrock:*:*:inference-profile/*"
+    ]
+  }]
+}
+```
+
+Schränken Sie die Ressourcen auf die tatsächlich genutzten Modelle ein.
+
+Meldet ein Knopf einen Fehler, stehen die Einzelheiten im Server-Log (`journalctl -u taskify`). Betreff, Beschreibung und Nachrichten eines Tickets, **auch interne Notizen**, werden an AWS gesendet. Ein Inference-Profil kann sie in anderen Regionen als der eingestellten verarbeiten.
