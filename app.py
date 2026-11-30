@@ -734,46 +734,8 @@ def robots_txt():
 
 
 # ---------------------------------------------------------------------------
-# Automatic project assignment
+# Project suggestion (only a person ever assigns a project)
 # ---------------------------------------------------------------------------
-
-# Addresses at these domains say nothing about the sender's organisation
-_PUBLIC_MAIL_DOMAINS = frozenset("""
-    gmail.com googlemail.com outlook.com outlook.de hotmail.com hotmail.de live.com live.de
-    msn.com yahoo.com yahoo.de icloud.com me.com mac.com aol.com gmx.de gmx.net gmx.at gmx.ch
-    web.de t-online.de freenet.de arcor.de online.de posteo.de mailbox.org proton.me
-    protonmail.com mail.de email.de vodafone.de vodafonemail.de kabelmail.de unitybox.de
-    o2online.de bluewin.ch aon.at chello.at mail.com
-""".split())
-
-
-def _single_project_of_history(email, allowed_ids=None):
-    """The project all earlier tickets of this address belong to, if there is just one."""
-    rows = (db.session.query(Ticket.group_id)
-            .filter(db.func.lower(Ticket.submitter_email) == email, Ticket.group_id.isnot(None))
-            .distinct().all())
-    ids = {r[0] for r in rows if allowed_ids is None or r[0] in allowed_ids}
-    return db.session.get(Group, ids.pop()) if len(ids) == 1 else None
-
-
-def _single_project_of_domain(email):
-    """The one project shared by all customers of the sender's organisation."""
-    domain = email.rpartition('@')[2]
-    if not domain or domain in _PUBLIC_MAIL_DOMAINS:
-        return None
-    suffix = '@' + domain
-    # Staff domains host people of all projects
-    if Employee.query.filter(db.func.lower(Employee.email).endswith(suffix, autoescape=True)).first():
-        return None
-    customers = Customer.query.filter(
-        db.func.lower(Customer.email).endswith(suffix, autoescape=True),
-        Customer.is_active.is_(True)).all()
-    memberships = {frozenset(g.id for g in c.groups) for c in customers}
-    if len(memberships) != 1:
-        return None
-    ids = memberships.pop()
-    return db.session.get(Group, next(iter(ids))) if len(ids) == 1 else None
-
 
 def _ai_pick_project(ticket, candidates):
     """Ask the AI which of the candidate projects a ticket belongs to, or None."""
@@ -809,54 +771,14 @@ def _ai_pick_project(ticket, candidates):
             app.logger.warning('AI project choice failed: %s', exc)
         failed.append(True)
 
-    # Submitting a ticket must not hang on a slow model
+    # The suggestion must not hang on a slow model
     worker = threading.Thread(target=ask, daemon=True)
     worker.start()
-    worker.join(app.config['AI_PROJECT_ASSIGN_TIMEOUT'])
+    worker.join(app.config['AI_TIMEOUT'])
     if worker.is_alive() or failed:
         return None
     answer = ''.join(chunks).strip().strip('`*"\'. ').lower()
     return next((g for g in candidates if g.name.lower() == answer), None)
-
-
-def _choose_project(ticket):
-    """Decide the project of a new ticket, or None if that is not safe.
-
-    Everybody in a project can see its tickets, so a customer's ticket only goes
-    into one of their own projects, and the AI only chooses between those.
-    """
-    email = ticket.submitter_email.strip().lower()
-    customer = Customer.query.filter(db.func.lower(Customer.email) == email).first()
-    if customer:
-        projects = sorted(customer.groups, key=lambda g: g.name)
-        if not customer.is_active or not projects:
-            return None
-        if len(projects) == 1:
-            return projects[0]
-        known = _single_project_of_history(email, {g.id for g in projects})
-        if known:
-            return known
-        if app.config['AI_ENABLED'] and app.config['AI_PROJECT_ASSIGN']:
-            return _ai_pick_project(ticket, projects)
-        return None
-    if Employee.query.filter(db.func.lower(Employee.email) == email).first():
-        return None
-    return _single_project_of_history(email) or _single_project_of_domain(email)
-
-
-def assign_project(ticket):
-    """Give a new ticket without project one, as far as that can be decided."""
-    if ticket.group_id:
-        return
-    try:
-        project = _choose_project(ticket)
-        if project:
-            ticket.group = project
-            log_event(ticket, 'group', to_value=project.name)
-            db.session.commit()
-    except Exception:
-        db.session.rollback()
-        app.logger.exception('Automatic project assignment failed for ticket %s', ticket.id)
 
 
 @app.route('/', methods=['GET', 'POST'])
@@ -864,10 +786,9 @@ def submit():
     customer = get_current_customer()
     if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
         return redirect(url_for('login'))
-    is_privileged = current_user.is_authenticated and (
-        current_user.is_admin or current_user.is_manager
-    )
-    if is_privileged:
+    # An admin previewing a customer must see exactly the customer's form
+    is_staff = current_user.is_authenticated and not customer
+    if is_staff:
         all_projects = Group.query.order_by(Group.name).all()
     else:
         all_projects = None
@@ -886,10 +807,10 @@ def submit():
             return render_template('submit.html', customer=customer,
                                    customer_projects=customer_projects,
                                    all_projects=all_projects)
-        # Only managers and admins may choose a project; otherwise it is assigned below
+        # Projects are only ever assigned by staff
         group_id = None
         raw = request.form.get('group_id', '').strip()
-        if is_privileged and raw.isdecimal():
+        if is_staff and raw.isdecimal():
             group_id = int(raw)
         ticket = Ticket(submitter_email=email, subject=subject, body=body,
                         locale=session.get('lang', 'en'), group_id=group_id)
@@ -903,9 +824,6 @@ def submit():
             submitter_display = email
         log_event(ticket, 'ticket_created', to_value=submitter_display)
         db.session.commit()
-        # Guests are left out: anybody could type a customer's address into the form
-        if customer and not current_user.is_authenticated:
-            assign_project(ticket)
         notify_submitter_confirmation(ticket)
         notify_responsible_new_ticket(
             ticket, current_user.id if current_user.is_authenticated else None)
@@ -5915,7 +5833,7 @@ def _add_inbound_reply(ticket, body_html):
 
 
 def _confirm_inbound_ticket(ticket):
-    """Assign the project of a mailed-in ticket and send the notifications.
+    """Send the confirmation for a mailed-in ticket.
 
     The pollers run outside any web request, so the public address needed for
     the status link has to come from APP_BASE_URL.
@@ -5924,10 +5842,8 @@ def _confirm_inbound_ticket(ticket):
     if not base_url:
         base_url = 'http://localhost:5000'
         app.logger.warning('APP_BASE_URL is not set; e-mail links will point to %s', base_url)
-    assign_project(ticket)
     with app.test_request_context(base_url=base_url):
         notify_submitter_confirmation(ticket)
-        notify_responsible_new_ticket(ticket)
 
 
 def _process_imap_inbox():

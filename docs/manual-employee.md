@@ -120,7 +120,7 @@ Use the *Assignee* panel in the sidebar. Select an employee and click **Assign**
 An administrator can make you **responsible for projects** when creating or editing your account:
 
 - Unassigned tickets of those projects appear under *Mine* (marked *via project*). Once somebody is assigned, you find the ticket under *Watched*.
-- You receive an e-mail when a new ticket without assignee is submitted in, or moved to, one of your projects. See *Automatic project assignment*.
+- You receive an e-mail when a new ticket without assignee is submitted in, or moved to, one of your projects. See *Assigning projects*.
 - The ticket page lists who is *Responsible*.
 - **Take over** (on the ticket page, or in the list next to *via project*) makes you the assignee with one click.
 - When a customer replies to a ticket without assignee, the e-mail goes to the responsible employees, or to all employees if there are none.
@@ -129,15 +129,9 @@ An administrator can make you **responsible for projects** when creating or edit
 
 When the submitter answers an e-mail from Taskify, the answer is added **to the existing ticket** as a customer reply, without the quoted history. The subject must still carry the tag with the ticket number (e.g. `[Taskify] Ticket #12`) and the mail must come from the submitter's address. A resolved ticket is reopened. Replies about closed tickets, and all other mail, create a new ticket as before. Automatic replies (such as out-of-office notices) about a ticket are ignored. Attachments are not imported.
 
-### Automatic project assignment
+### Assigning projects
 
-New tickets of logged-in customers and tickets received by e-mail get a project by themselves where possible:
-
-1. **Customer with one project:** that project.
-2. **Customer with several projects:** the project of their earlier tickets, if it was always the same; otherwise the AI chooses among *their* projects (if enabled).
-3. **Unknown e-mail sender:** the project of their earlier tickets, otherwise the one project shared by all customers of the same company domain.
-
-Unclear cases stay without project. On the ticket page, **Suggest project** helps; it only applies when you **Save**. Tickets of guests using the web form are never assigned automatically.
+A project is **only ever assigned by staff**, never automatically: on the ticket page in the *Project* panel with **Save** or already when creating a ticket. Employees, managers and admins may do this. New tickets from customers, guests and e-mail therefore have no project at first; find them under *No project* in the project list. Only after the assignment do the project's customers see the ticket and are the responsible employees notified. **Suggest project** (using AI) only preselects; it applies when you **Save**.
 
 ### AI assistance
 

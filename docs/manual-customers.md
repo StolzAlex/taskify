@@ -10,7 +10,7 @@ Go to the portal URL provided by your support team and click **Customer Login**.
 
 1. Click **New Ticket** on your dashboard (or fill in the form on the home page if you don't have an account).
 2. Enter a **Subject** and describe your issue.
-3. Your project is assigned automatically where possible.
+3. Our team assigns the project.
 4. Click **Submit**.
 
 You'll receive a confirmation email with a link to track your ticket.

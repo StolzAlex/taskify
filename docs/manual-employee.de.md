@@ -120,7 +120,7 @@ Verwenden Sie das Panel *Bearbeiter* in der Seitenleiste. Wählen Sie einen Mita
 Ein Administrator kann Sie beim Anlegen oder Bearbeiten Ihres Kontos als **verantwortlich für Projekte** eintragen:
 
 - Nicht zugewiesene Tickets dieser Projekte stehen unter *Meine* (Markierung *über Projekt*). Sobald jemand als Bearbeiter eingetragen ist, finden Sie das Ticket unter *Beobachtet*.
-- Sie erhalten eine E-Mail, wenn ein neues Ticket ohne Bearbeiter in einem Ihrer Projekte eingereicht oder einem Ihrer Projekte zugeordnet wird. Siehe *Automatische Projektzuordnung*.
+- Sie erhalten eine E-Mail, wenn ein neues Ticket ohne Bearbeiter in einem Ihrer Projekte eingereicht oder einem Ihrer Projekte zugeordnet wird. Siehe *Projekte zuordnen*.
 - Die Ticketseite zeigt unter *Verantwortlich*, wer zuständig ist.
 - Mit **Übernehmen** (auf der Ticketseite oder in der Liste neben *über Projekt*) tragen Sie sich mit einem Klick als Bearbeiter ein.
 - Antwortet ein Kunde auf ein Ticket ohne Bearbeiter, geht die E-Mail an die Verantwortlichen; gibt es keine, an alle Mitarbeiter.
@@ -129,15 +129,9 @@ Ein Administrator kann Sie beim Anlegen oder Bearbeiten Ihres Kontos als **veran
 
 Antwortet der Einsender auf eine E-Mail von Taskify, landet die Antwort als Kundenantwort **im bestehenden Ticket**, ohne das zitierte Verlaufsmaterial. Voraussetzung: Der Betreff enthält noch die Kennung mit Ticketnummer (z. B. `[Taskify] Ticket #12`) und die Mail kommt von der Adresse des Einsenders. Ein gelöstes Ticket wird dadurch wieder geöffnet. Bei geschlossenen Tickets und in allen anderen Fällen entsteht wie bisher ein neues Ticket. Automatische Antworten (z. B. Abwesenheitsnotizen) auf ein Ticket werden ignoriert. Anhänge werden nicht übernommen.
 
-### Automatische Projektzuordnung
+### Projekte zuordnen
 
-Neue Tickets angemeldeter Kunden und per E-Mail eingegangene Tickets erhalten möglichst selbst ein Projekt:
-
-1. **Kunde mit einem Projekt:** dieses Projekt.
-2. **Kunde mit mehreren Projekten:** das Projekt seiner früheren Tickets, wenn es immer dasselbe war; sonst wählt die KI unter *seinen* Projekten (falls eingeschaltet).
-3. **Unbekannter Absender per E-Mail:** das Projekt seiner früheren Tickets, sonst das eine Projekt aller Kunden derselben Firmen-Domain.
-
-In unklaren Fällen bleibt das Ticket ohne Projekt. Auf der Ticketseite hilft **Projekt vorschlagen**; übernommen wird erst mit **Speichern**. Tickets von Gästen über das Webformular werden nie automatisch zugeordnet.
+Ein Projekt wird **nur von Mitarbeitern** zugeordnet, nie automatisch: auf der Ticketseite im Bereich *Projekt* mit **Speichern** oder schon beim Anlegen eines Tickets. Das dürfen Mitarbeiter, Manager und Admins. Neue Tickets von Kunden, Gästen und per E-Mail haben deshalb zunächst kein Projekt; Sie finden sie in der Projektliste unter *Kein Projekt*. Erst nach der Zuordnung sehen die Kunden des Projekts das Ticket und die Verantwortlichen werden benachrichtigt. **Projekt vorschlagen** (mit KI) wählt nur vor; übernommen wird erst mit **Speichern**.
 
 ### KI-Hilfen
 

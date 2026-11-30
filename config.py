@@ -62,12 +62,6 @@ class Config:
     # ── AI features ───────────────────────────────────────────────────────────
     AI_ENABLED      = os.environ.get('AI_ENABLED', 'false').lower() == 'true'
     AI_PROVIDER     = os.environ.get('AI_PROVIDER', 'ollama').strip().lower()  # ollama | bedrock
-    # Let the AI choose between several possible projects of a new ticket.
-    # On by default with Bedrock; small local models are too unreliable and slow.
-    AI_PROJECT_ASSIGN = os.environ.get(
-        'AI_PROJECT_ASSIGN', 'true' if AI_PROVIDER == 'bedrock' else 'false').lower() == 'true'
-    AI_PROJECT_ASSIGN_TIMEOUT = int(os.environ.get('AI_PROJECT_ASSIGN_TIMEOUT', 15))
-
     # AWS Bedrock; credentials come from the usual AWS chain (IAM role, env, API key)
     BEDROCK_REGION      = os.environ.get('BEDROCK_REGION') or os.environ.get('AWS_REGION', '')
     BEDROCK_MODEL_ID    = os.environ.get('BEDROCK_MODEL_ID', '')
