@@ -807,11 +807,14 @@ def submit():
             return render_template('submit.html', customer=customer,
                                    customer_projects=customer_projects,
                                    all_projects=all_projects)
-        # Projects are only ever assigned by staff
+        # Staff choose the project; a customer's only project follows from the
+        # membership that staff set up. Nothing else assigns one.
         group_id = None
         raw = request.form.get('group_id', '').strip()
         if is_staff and raw.isdecimal():
             group_id = int(raw)
+        elif customer and not current_user.is_authenticated and len(customer_projects) == 1:
+            group_id = customer_projects[0].id
         ticket = Ticket(submitter_email=email, subject=subject, body=body,
                         locale=session.get('lang', 'en'), group_id=group_id)
         db.session.add(ticket)
@@ -5832,8 +5835,19 @@ def _add_inbound_reply(ticket, body_html):
         )
 
 
+def _apply_sender_project(ticket):
+    """Put a mailed-in ticket into the project of a customer who has exactly one."""
+    customer = Customer.query.filter(
+        db.func.lower(Customer.email) == ticket.submitter_email.lower()).first()
+    if ticket.group_id or not customer or not customer.is_active or len(customer.groups) != 1:
+        return
+    ticket.group = customer.groups[0]
+    log_event(ticket, 'group', to_value=ticket.group.name)
+    db.session.commit()
+
+
 def _confirm_inbound_ticket(ticket):
-    """Send the confirmation for a mailed-in ticket.
+    """Assign the project of a mailed-in ticket and send the notifications.
 
     The pollers run outside any web request, so the public address needed for
     the status link has to come from APP_BASE_URL.
@@ -5842,8 +5856,10 @@ def _confirm_inbound_ticket(ticket):
     if not base_url:
         base_url = 'http://localhost:5000'
         app.logger.warning('APP_BASE_URL is not set; e-mail links will point to %s', base_url)
+    _apply_sender_project(ticket)
     with app.test_request_context(base_url=base_url):
         notify_submitter_confirmation(ticket)
+        notify_responsible_new_ticket(ticket)
 
 
 def _process_imap_inbox():

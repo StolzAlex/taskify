@@ -131,7 +131,7 @@ Antwortet der Einsender auf eine E-Mail von Taskify, landet die Antwort als Kund
 
 ### Projekte zuordnen
 
-Ein Projekt wird **nur von Mitarbeitern** zugeordnet, nie automatisch: auf der Ticketseite im Bereich *Projekt* mit **Speichern** oder schon beim Anlegen eines Tickets. Das dürfen Mitarbeiter, Manager und Admins. Neue Tickets von Kunden, Gästen und per E-Mail haben deshalb zunächst kein Projekt; Sie finden sie in der Projektliste unter *Kein Projekt*. Erst nach der Zuordnung sehen die Kunden des Projekts das Ticket und die Verantwortlichen werden benachrichtigt. **Projekt vorschlagen** (mit KI) wählt nur vor; übernommen wird erst mit **Speichern**.
+Gehört ein Kunde **genau einem** Projekt an, erhalten seine Tickets dieses Projekt automatisch, wenn er angemeldet ist oder von seiner Adresse eine E-Mail schickt. Alle anderen Projekte ordnen **nur Mitarbeiter, Manager oder Admins** zu: auf der Ticketseite im Bereich *Projekt* mit **Speichern** oder beim Anlegen eines Tickets. Das betrifft Kunden mit mehreren Projekten, Gäste und unbekannte Absender; ihre Tickets stehen in der Projektliste unter *Kein Projekt*. Sobald ein Ticket ein Projekt hat, sehen dessen Kunden es und die Verantwortlichen werden benachrichtigt. **Projekt vorschlagen** (mit KI) wählt nur vor; übernommen wird erst mit **Speichern**. Absenderadressen von E-Mails sind fälschbar.
 
 ### KI-Hilfen
 

@@ -131,7 +131,7 @@ When the submitter answers an e-mail from Taskify, the answer is added **to the 
 
 ### Assigning projects
 
-A project is **only ever assigned by staff**, never automatically: on the ticket page in the *Project* panel with **Save** or already when creating a ticket. Employees, managers and admins may do this. New tickets from customers, guests and e-mail therefore have no project at first; find them under *No project* in the project list. Only after the assignment do the project's customers see the ticket and are the responsible employees notified. **Suggest project** (using AI) only preselects; it applies when you **Save**.
+If a customer belongs to **exactly one** project, their tickets get it automatically when they are logged in or send an e-mail from their address. All other projects are assigned **only by employees, managers or admins**: on the ticket page in the *Project* panel with **Save**, or when creating a ticket. This applies to customers with several projects, guests and unknown senders; find their tickets under *No project* in the project list. Once a ticket has a project, that project's customers see it and the responsible employees are notified. **Suggest project** (using AI) only preselects; it applies when you **Save**. E-mail sender addresses can be forged.
 
 ### AI assistance
 
