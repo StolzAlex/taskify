@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Taskify mark for dark/blue backgrounds: a tilted ticket with a check mark -->
-  <g transform="rotate(-8 32 32)">
-    <path fill="#ffffff" d="M10 12h44a6 6 0 0 1 6 6v7a7 7 0 0 0 0 14v7a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6v-7a7 7 0 0 0 0-14v-7a6 6 0 0 1 6-6z"/>
-    <path fill="none" stroke="#16a34a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M21 32.5l8 8 15-17"/>
-  </g>
-</svg>

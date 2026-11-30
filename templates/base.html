@@ -14,31 +14,31 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
 
-<nav class="navbar navbar-expand-md navbar-dark bg-primary">
+<nav class="navbar navbar-expand-md app-navbar sticky-top">
   <div class="container-xl">
     <a class="navbar-brand fw-bold"
        href="{{ url_for('submit') if (public_tickets or current_user.is_authenticated or current_customer) else url_for('login') }}">
-      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="30" height="30"
+      <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="30" height="30"
            class="d-inline-block align-text-bottom me-2">{{ app_name }}
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navContent">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navContent">
-      <ul class="navbar-nav ms-auto mb-2 mb-md-0">
+      <ul class="navbar-nav ms-auto mb-2 mb-md-0 gap-md-1">
 
         {# ── Employee ──────────────────────────────────────────────────── #}
         {% if current_user.is_authenticated %}
 
           <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('dashboard') }}">
+            <a class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}">
               <i class="bi bi-grid me-1"></i>{{ _('Dashboard') }}
             </a>
           </li>
 
           {% if current_user.is_admin or current_user.is_manager %}
           <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('manager_customers') }}">
+            <a class="nav-link {{ 'active' if request.endpoint == 'manager_customers' }}" href="{{ url_for('manager_customers') }}">
               <i class="bi bi-person-lines-fill me-1"></i>{{ _('Customers') }}
             </a>
           </li>
@@ -134,13 +134,13 @@
         {% elif current_customer %}
 
           <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('customer_dashboard') }}">
+            <a class="nav-link {{ 'active' if request.endpoint == 'customer_dashboard' }}" href="{{ url_for('customer_dashboard') }}">
               <i class="bi bi-ticket me-1"></i>{{ _('My Tickets') }}
             </a>
           </li>
 
           <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('customer_help') }}">
+            <a class="nav-link {{ 'active' if request.endpoint == 'customer_help' }}" href="{{ url_for('customer_help') }}">
               <i class="bi bi-question-circle me-1"></i>{{ _('Help') }}
             </a>
           </li>
@@ -165,7 +165,7 @@
         {% else %}
 
           <li class="nav-item">
-            <a class="nav-link" href="{{ url_for('login') }}">
+            <a class="nav-link {{ 'active' if request.endpoint == 'login' }}" href="{{ url_for('login') }}">
               <i class="bi bi-person me-1"></i>{{ _('Login') }}
             </a>
           </li>
@@ -173,7 +173,7 @@
         {% endif %}
 
         <li class="nav-item">
-          <a class="nav-link" href="{{ url_for('help_page') }}">
+          <a class="nav-link {{ 'active' if request.endpoint == 'help_page' }}" href="{{ url_for('help_page') }}">
             <i class="bi bi-question-circle me-1"></i>{{ _('Help') }}
           </a>
         </li>
@@ -248,7 +248,7 @@
   </div>
 </main>
 
-<footer class="body-secondary border-top py-3 mt-auto">
+<footer class="py-3 mt-auto">
   <div class="container text-center text-muted small">
     {{ app_name }} &copy; {{ now.year if now else 2024 }}
   </div>
