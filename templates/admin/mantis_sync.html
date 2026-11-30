@@ -352,7 +352,7 @@
           <p class="mb-0 small text-muted">{{ _('Reassigns ticket IDs consecutively (1, 2, 3, …) removing any gaps. Cannot be undone.') }}</p>
         </div>
         <form method="post" action="{{ url_for('admin_renumber_tickets') }}"
-              onsubmit="return confirm('{{ _('Renumber all tickets consecutively? Existing ticket IDs will change. This cannot be undone.') }}')">
+              onsubmit="return confirm({{ (_('Renumber all tickets consecutively? Existing ticket IDs will change. This cannot be undone.'))|js_attr }})">
           <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">
             <i class="bi bi-sort-numeric-down me-1"></i>{{ _('Renumber Tickets') }}
           </button>

@@ -68,6 +68,7 @@ All settings are loaded from a **`.env` file** in the project root (via `python-
 | Variable | Default | Description |
 |---|---|---|
 | `SECRET_KEY` | `dev-secret-…` | Flask session signing key — **change in production** |
+| `APP_BASE_URL` | *(empty)* | Public address, e.g. `https://support.example.com`; used for links in confirmations of mailed-in tickets |
 | `DATABASE_URL` | `sqlite:///taskify.db` | SQLAlchemy DB URI |
 | `PUBLIC_TICKETS` | `true` | Set to `false` to require login for ticket submission and status views |
 | `MAIL_SERVER` | `localhost` | SMTP host |
@@ -489,7 +490,7 @@ Before overwriting anything, the script saves a **safety snapshot** of the curre
 
 ## Migrating an existing database
 
-If you have an existing `instance/taskify.db`, run the following SQL once before restarting the app. A fresh install handles all of this via `db.create_all()` automatically.
+The app creates missing tables and adds the newest columns itself on startup. Only a very old `instance/taskify.db` needs statements from the following list; run just those whose columns or tables are still missing. A fresh install needs none of them.
 
 ```sql
 -- Added in the initial multi-feature release
@@ -733,26 +734,11 @@ sudo systemctl enable --now caddy
 
 ### 6 — Initialize / migrate the database
 
-On first deploy:
+No manual step is needed for a fresh install: on every start (Gunicorn, `flask`, or `python app.py`) the app creates missing tables and adds recently introduced columns. With several workers, only one does this at a time.
 
-```bash
-cd /opt/taskify
-source .venv/bin/activate
-python - <<'EOF'
-from app import app
-from models import db
-with app.app_context():
-    db.create_all()
-EOF
-```
+Very old databases may additionally need statements from the **Migrating an existing database** section above. Back up the database first.
 
-On updates with schema changes, run the SQL from the **Migrating an existing database** section above against your production database:
-
-```bash
-sqlite3 /opt/taskify/instance/taskify.db < migration.sql
-```
-
-Then restart the service:
+Restart the service after an update:
 
 ```bash
 sudo systemctl restart taskify

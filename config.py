@@ -20,6 +20,13 @@ class Config:
     UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'uploads')
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
 
+    # Session cookies are not sent with cross-site POSTs (basic CSRF protection)
+    SESSION_COOKIE_SAMESITE  = 'Lax'
+    REMEMBER_COOKIE_SAMESITE = 'Lax'
+
+    # Public address, used for links in mails sent outside a web request
+    APP_BASE_URL = os.environ.get('APP_BASE_URL', '')
+
     PUBLIC_TICKETS = os.environ.get('PUBLIC_TICKETS', 'true').lower() == 'true'
     APP_NAME = os.environ.get('APP_NAME', 'Taskify')
 

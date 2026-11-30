@@ -93,7 +93,7 @@
               <td>
                 <form method="post" action="{{ url_for('link_github', emp_id=emp.id) }}"
                       class="d-flex align-items-center gap-1"
-                      {% if emp.github_login %}onsubmit="return confirm('{{ _('Are you sure?') }}')"{% endif %}>
+                      {% if emp.github_login %}onsubmit="return confirm({{ (_('Are you sure?'))|js_attr }})"{% endif %}>
                   {% if emp.github_login %}
                     <span class="badge bg-dark me-1">
                       <i class="bi bi-github me-1"></i>{{ emp.github_login }}
@@ -129,7 +129,7 @@
                   {# Own row: admins and managers can edit themselves #}
                   {% if current_user.is_admin or current_user.is_manager %}
                   <button type="button" class="btn btn-sm btn-outline-secondary ms-1"
-                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', '{{ emp.username }}', '{{ emp.email }}', {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, true)"
+                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', {{ emp.username|js_attr }}, {{ emp.email|js_attr }}, {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, true)"
                           aria-label="{{ _('Edit %(name)s', name=emp.username) }}"
                           title="{{ _('Edit') }}">
                     <i class="bi bi-pencil"></i>
@@ -147,7 +147,7 @@
                   {% endif %}
                   {% if can_edit %}
                   <button type="button" class="btn btn-sm btn-outline-secondary ms-1"
-                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', '{{ emp.username }}', '{{ emp.email }}', {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, false)"
+                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', {{ emp.username|js_attr }}, {{ emp.email|js_attr }}, {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, false)"
                           aria-label="{{ _('Edit %(name)s', name=emp.username) }}"
                           title="{{ _('Edit') }}">
                     <i class="bi bi-pencil"></i>
@@ -156,7 +156,7 @@
                   {% if current_user.is_admin %}
                   <form method="post" action="{{ url_for('toggle_employee', emp_id=emp.id) }}"
                         class="d-inline"
-                        onsubmit="return confirm('{{ _('Deactivate %(name)s? They will not be able to log in.', name=emp.username) if emp.is_active else _('Activate %(name)s? This will restore their login access.', name=emp.username) }}')">
+                        onsubmit="return confirm({{ (_('Deactivate %(name)s? They will not be able to log in.', name=emp.username) if emp.is_active else _('Activate %(name)s? This will restore their login access.', name=emp.username))|js_attr }})">
                     <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if emp.is_active else 'btn-outline-success' }} ms-1"
                             data-bs-toggle="tooltip"
                             data-bs-title="{{ _('Blocks login without deleting the account or its tickets. Reversible.') if emp.is_active else _('Restores login access for this employee.') }}">
@@ -170,7 +170,7 @@
                   {% if not emp.is_active %}
                   <form method="post" action="{{ url_for('delete_employee', emp_id=emp.id) }}"
                         class="d-inline"
-                        onsubmit="return confirm('{{ _('Permanently delete %(name)s? This cannot be undone.', name=emp.username) }}')">
+                        onsubmit="return confirm({{ (_('Permanently delete %(name)s? This cannot be undone.', name=emp.username))|js_attr }})">
                     <button type="submit" class="btn btn-sm btn-outline-danger ms-1"
                             aria-label="{{ _('Delete') }}"
                             data-bs-toggle="tooltip" data-bs-title="{{ _('Permanently delete this employee. Cannot be undone.') }}">
@@ -276,7 +276,7 @@
       <div class="modal-footer py-2">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
         <button type="submit" form="resetPwForm" class="btn btn-outline-secondary btn-sm"
-                onclick="return confirm('{{ _('Send a password reset link to this employee?') }}')">
+                onclick="return confirm({{ (_('Send a password reset link to this employee?'))|js_attr }})">
           <i class="bi bi-envelope me-1"></i>{{ _('Send Reset Link') }}
         </button>
         <button type="submit" form="editUserForm" class="btn btn-primary btn-sm">{{ _('Save') }}</button>
@@ -323,7 +323,8 @@ function openEditUser(action, resetAction, username, email, isAdmin, isManager, 
   document.getElementById('editUserForm').action = action;
   document.getElementById('resetPwForm').action = resetAction;
   document.getElementById('editUserModalTitle').innerHTML =
-    '<i class="bi bi-pencil me-1"></i>' + username;
+    '<i class="bi bi-pencil me-1"></i>';
+  document.getElementById('editUserModalTitle').append(username);
   document.getElementById('editUsername').value = username;
   document.getElementById('editEmail').value = email;
   var roleSection = document.getElementById('editRoleSection');

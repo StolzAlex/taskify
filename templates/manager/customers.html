@@ -118,7 +118,7 @@
                 <form method="post"
                       action="{{ url_for('toggle_customer', cust_id=cust.id) }}"
                       class="d-inline"
-                      onsubmit="return confirm('{{ _('Deactivate %(name)s? They will not be able to log in.', name=cust.name) if cust.is_active else _('Activate %(name)s? This will restore their login access.', name=cust.name) }}')">
+                      onsubmit="return confirm({{ (_('Deactivate %(name)s? They will not be able to log in.', name=cust.name) if cust.is_active else _('Activate %(name)s? This will restore their login access.', name=cust.name))|js_attr }})">
                   <button type="submit"
                           class="btn btn-sm {{ 'btn-outline-danger' if cust.is_active else 'btn-outline-success' }} ms-1">
                     {% if cust.is_active %}
@@ -131,7 +131,7 @@
                 <form method="post"
                       action="{{ url_for('delete_customer', cust_id=cust.id) }}"
                       class="d-inline"
-                      onsubmit="return confirm('{{ _('Permanently delete %(name)s? This cannot be undone.', name=cust.name) }}')">
+                      onsubmit="return confirm({{ (_('Permanently delete %(name)s? This cannot be undone.', name=cust.name))|js_attr }})">
                   <button type="submit" class="btn btn-sm btn-outline-danger ms-1"
                           aria-label="{{ _('Delete %(name)s', name=cust.name) }}">
                     <i class="bi bi-trash"></i>
@@ -180,7 +180,7 @@
         {% for grp in all_groups %}{% if group_ticket_counts[grp.id] == 0 %}{% set unused_count.n = unused_count.n + 1 %}{% endif %}{% endfor %}
         {% if unused_count.n %}
         <form method="post" action="{{ url_for('delete_unused_groups') }}" class="flex-shrink-0"
-              onsubmit="return confirm('{{ _('Delete all %(n)d unused project(s)? This cannot be undone.', n=unused_count.n) }}')">
+              onsubmit="return confirm({{ (_('Delete all %(n)d unused project(s)? This cannot be undone.', n=unused_count.n))|js_attr }})">
           <button type="submit" class="btn btn-sm btn-outline-danger">
             <i class="bi bi-trash me-1"></i>{{ _('Remove All Unused') }} ({{ unused_count.n }})
           </button>
@@ -209,7 +209,7 @@
               <td class="text-end pe-3">
                 {% if ticket_count == 0 %}
                 <form method="post" action="{{ url_for('delete_group', group_id=grp.id) }}" class="d-inline"
-                      onsubmit="return confirm('{{ _('Delete project \"%(name)s\"? This cannot be undone.', name=grp.name) }}')">
+                      onsubmit="return confirm({{ (_('Delete project \"%(name)s\"? This cannot be undone.', name=grp.name))|js_attr }})">
                   <button type="submit" class="btn btn-sm btn-outline-danger">
                     <i class="bi bi-trash"></i>
                   </button>
@@ -299,7 +299,7 @@
       <div class="modal-footer py-2">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
         <button type="submit" form="resetPwForm" class="btn btn-outline-secondary btn-sm"
-                onclick="return confirm('{{ _('Send a password reset link to this customer?') }}')">
+                onclick="return confirm({{ (_('Send a password reset link to this customer?'))|js_attr }})">
           <i class="bi bi-envelope me-1"></i>{{ _('Send Reset Link') }}
         </button>
         <button type="submit" form="editUserForm" class="btn btn-primary btn-sm">{{ _('Save') }}</button>
@@ -349,7 +349,8 @@ document.querySelectorAll('.edit-customer-btn').forEach(function(btn) {
     document.getElementById('editUserForm').action = this.dataset.action;
     document.getElementById('resetPwForm').action = this.dataset.resetUrl;
     document.getElementById('editCustomerModalTitle').innerHTML =
-      '<i class="bi bi-pencil me-1"></i>' + this.dataset.name;
+      '<i class="bi bi-pencil me-1"></i>';
+  document.getElementById('editCustomerModalTitle').append(this.dataset.name);
     document.getElementById('editName').value  = this.dataset.name;
     document.getElementById('editEmail').value = this.dataset.email;
     var sel = document.getElementById('editGroupIds');

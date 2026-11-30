@@ -21,8 +21,10 @@ rsync -az --delete \
   --exclude='__pycache__/' \
   --exclude='*.pyc' \
   --exclude='.git/' \
+  --exclude='.claude/' \
+  --exclude='backups/' \
   --exclude='deploy.sh' \
-  /home/alex/projects/taskify/ \
+  "$(cd "$(dirname "$0")" && pwd)/" \
   "$HOST:$REMOTE_DIR/"
 ok "Code synced."
 

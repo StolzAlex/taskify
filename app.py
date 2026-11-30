@@ -1,5 +1,7 @@
 import email as _email_lib
 import email.utils
+import fcntl
+import html
 import imaplib
 import os
 import shutil
@@ -9,9 +11,11 @@ from markdown.extensions.toc import TocExtension as _TocExtension
 import re
 import secrets
 import string
+import sys
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from email.header import decode_header as _decode_header
 from functools import wraps
@@ -20,6 +24,7 @@ from urllib.parse import urlparse, urljoin
 from dotenv import load_dotenv
 load_dotenv()
 
+import nh3
 import requests as http_requests
 from authlib.integrations.flask_client import OAuth
 import json
@@ -113,6 +118,96 @@ def status_label(status):
 # Helpers
 # ---------------------------------------------------------------------------
 
+# Rich-text bodies come from anonymous users, customers, e-mail and imports, so
+# they are filtered against an allowlist before being rendered as HTML.
+_HTML_TAGS = {
+    'a', 'b', 'blockquote', 'br', 'code', 'del', 'div', 'em', 'h1', 'h2', 'h3',
+    'h4', 'h5', 'h6', 'hr', 'i', 'img', 'li', 'ol', 'p', 'pre', 's', 'span',
+    'strike', 'strong', 'sub', 'sup', 'u', 'ul',
+}
+_HTML_ATTRIBUTES = {
+    '*':    {'class', 'data-list', 'data-mention', 'data-language'},
+    'a':    {'href', 'target', 'title'},
+    'img':  {'src', 'alt', 'title', 'width', 'height'},
+    'span': {'contenteditable'},
+}
+
+
+def _filter_attribute(tag, attr, value):
+    """Allow data: URLs only for embedded raster images (pasted into the editor)."""
+    if attr in ('href', 'src') and value.strip().lower().startswith('data:'):
+        is_image = re.match(r'data:image/(png|jpe?g|gif|webp);', value.strip(), re.IGNORECASE)
+        return value if tag == 'img' and is_image else None
+    return value
+
+
+@app.template_filter('clean_html')
+def clean_html(value):
+    """Return ``value`` as safe markup with scripts and event handlers removed."""
+    return Markup(nh3.clean(
+        value or '',
+        tags=_HTML_TAGS,
+        attributes=_HTML_ATTRIBUTES,
+        attribute_filter=_filter_attribute,
+        url_schemes={'http', 'https', 'mailto', 'tel', 'data'},
+    ))
+
+
+@contextmanager
+def _file_lock(name, blocking=True):
+    """Lock shared by all processes (e.g. Gunicorn workers) on this server.
+
+    Yields False if ``blocking`` is off and another holder has the lock.
+    """
+    os.makedirs(app.instance_path, exist_ok=True)
+    # Opened read-only so a lock file created by another user stays usable.
+    fd = os.open(os.path.join(app.instance_path, f'{name}.lock'),
+                 os.O_RDONLY | os.O_CREAT, 0o644)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
+    finally:
+        os.close(fd)   # closing the descriptor releases the lock
+
+
+@app.template_filter('js_attr')
+def js_attr(value):
+    """Render ``value`` as a JavaScript string literal inside an HTML attribute."""
+    # Template gettext HTML-escapes its variables; undo that so it isn't shown twice.
+    text = value.unescape() if isinstance(value, Markup) else str(value)
+    return escape(json.dumps(text))
+
+
+def _html_to_text(value):
+    """Convert a rich-text body to readable plain text (for e-mails and GitHub)."""
+    text = re.sub(r'<br\s*/?>|</(p|div|li|h[1-6]|blockquote|pre)>', '\n', value or '')
+    text = html.unescape(re.sub(r'<[^>]+>', '', text))
+    return re.sub(r'\n{3,}', '\n\n', text).strip()
+
+
+def _ticket_id_filter(q):
+    """Return a ticket-ID condition if the search term looks like ``123`` / ``#123``."""
+    number = q.lstrip('#')
+    if number.isdecimal() and len(number) <= 18:   # must fit into a 64-bit integer
+        return [Ticket.id == int(number)]
+    return []
+
+
+_INLINE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf', '.txt'}
+
+
+def _send_attachment(ticket_id, filename, download_name):
+    """Serve an upload; anything a browser could execute (HTML, SVG …) is downloaded."""
+    upload_dir = os.path.join(app.config['UPLOAD_FOLDER'], str(ticket_id))
+    inline = os.path.splitext(filename)[1].lower() in _INLINE_EXTENSIONS
+    return send_from_directory(upload_dir, filename, download_name=download_name,
+                               as_attachment=not inline)
+
+
 def _safe_next(fallback):
     """Return the ?next= URL only if it points to the same host (prevent open redirect)."""
     target = request.args.get('next') or ''
@@ -145,17 +240,19 @@ def get_current_customer():
         if cid:
             return db.session.get(Customer, cid)
     cid = session.get('customer_id')
-    return db.session.get(Customer, cid) if cid else None
+    if not cid:
+        return None
+    customer = db.session.get(Customer, cid)
+    if customer is None or not customer.is_active:
+        session.pop('customer_id', None)   # deleted or deactivated since login
+        return None
+    return customer
 
 
 def customer_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        # Admins impersonating a customer may access customer routes
-        if current_user.is_authenticated and current_user.is_admin \
-                and session.get('view_as_customer_id'):
-            return f(*args, **kwargs)
-        if not session.get('customer_id'):
+        if not get_current_customer():
             flash(_('Please log in to your customer account.'), 'warning')
             return redirect(url_for('login', next=request.url))
         return f(*args, **kwargs)
@@ -635,7 +732,7 @@ def submit():
         # Resolve project assignment
         group_id = None
         raw = request.form.get('group_id', '').strip()
-        if raw.isdigit():
+        if raw.isdecimal():
             gid = int(raw)
             if is_privileged:
                 group_id = gid
@@ -657,10 +754,10 @@ def submit():
         db.session.commit()
         notify_submitter_confirmation(ticket)
         flash(
-            _('Your ticket has been submitted! Track it at'
-              ' <a href="%(url)s">/status/%(token)s\u2026</a>',
-              url=url_for('ticket_status', token=ticket.token),
-              token=ticket.token[:8]),
+            Markup(_('Your ticket has been submitted! Track it at'
+                     ' <a href="%(url)s">/status/%(token)s\u2026</a>',
+                     url=url_for('ticket_status', token=ticket.token),
+                     token=ticket.token[:8])),
             'success'
         )
         return redirect(url_for('submit'))
@@ -706,6 +803,10 @@ def customer_reply(token):
     if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
         return redirect(url_for('login'))
     ticket = Ticket.query.filter_by(token=token).first_or_404()
+    if ticket.status in ('resolved', 'closed'):
+        flash(_('This ticket is %(status)s \u2014 replies are disabled.',
+                status=status_label(ticket.status)), 'warning')
+        return redirect(url_for('ticket_status', token=token))
     body = request.form.get('body', '').strip()
     if not body or body == '<p><br></p>':
         flash(_('Reply cannot be empty.'), 'danger')
@@ -809,7 +910,7 @@ def rate_ticket(token):
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
-    if session.get('customer_id'):
+    if get_current_customer():
         return redirect(url_for('customer_dashboard'))
     if request.method == 'POST':
         email = request.form.get('email', '').strip()
@@ -967,10 +1068,8 @@ def customer_dashboard():
         query = query.filter(Ticket.status.notin_(['resolved', 'closed']))
 
     if q:
-        _q_num = q.lstrip('#')
-        _id_filter = [Ticket.id == int(_q_num)] if _q_num.isdigit() else []
         query = query.filter(db.or_(
-            *_id_filter,
+            *_ticket_id_filter(q),
             Ticket.subject.ilike(f'%{q}%'),
             Ticket.body.ilike(f'%{q}%'),
         ))
@@ -1056,8 +1155,7 @@ def serve_attachment_customer(ticket_id, filename):
     if ticket.submitter_email.lower() != customer.email.lower():
         abort(403)
     att = Attachment.query.filter_by(ticket_id=ticket_id, filename=filename).first_or_404()
-    upload_dir = os.path.join(app.config['UPLOAD_FOLDER'], str(ticket_id))
-    return send_from_directory(upload_dir, filename, download_name=att.original_filename)
+    return _send_attachment(ticket_id, filename, att.original_filename)
 
 
 # ---------------------------------------------------------------------------
@@ -1092,6 +1190,23 @@ def _email_taken_by_other(email, exclude_employee_id=None, exclude_customer_id=N
     if exclude_customer_id:
         cust_q = cust_q.filter(Customer.id != exclude_customer_id)
     return cust_q.first() is not None
+
+
+def _delete_customer_record(customer):
+    """Delete a customer together with the rows that reference them."""
+    TicketWatch.query.filter_by(customer_id=customer.id).delete()
+    customer.groups.clear()
+    db.session.delete(customer)
+
+
+def _delete_employee_record(emp):
+    """Delete an employee; their messages and activity stay, without an author."""
+    Message.query.filter_by(employee_id=emp.id).update({'employee_id': None})
+    TicketEvent.query.filter_by(employee_id=emp.id).update({'employee_id': None})
+    TicketWatch.query.filter_by(employee_id=emp.id).delete()
+    Assignment.query.filter_by(employee_id=emp.id).delete()
+    Customer.query.filter_by(created_by_id=emp.id).update({'created_by_id': None})
+    db.session.delete(emp)
 
 
 @app.route('/manager/customers', methods=['GET', 'POST'])
@@ -1148,7 +1263,7 @@ def toggle_customer(cust_id):
 def delete_customer(cust_id):
     customer = db.session.get(Customer, cust_id) or abort(404)
     name = customer.name
-    db.session.delete(customer)
+    _delete_customer_record(customer)
     db.session.commit()
     flash(_('Customer "%(name)s" deleted.', name=name), 'success')
     return redirect(url_for('manager_customers'))
@@ -1158,13 +1273,13 @@ def delete_customer(cust_id):
 @login_required
 @admin_required
 def admin_customers_delete_bulk():
-    ids = {int(x) for x in request.form.getlist('ids') if x.isdigit()}
+    ids = {int(x) for x in request.form.getlist('ids') if x.isdecimal()}
     if not ids:
         flash(_('No customers selected.'), 'warning')
         return redirect(url_for('manager_customers'))
     deleted = 0
     for cust in Customer.query.filter(Customer.id.in_(ids)).all():
-        db.session.delete(cust)
+        _delete_customer_record(cust)
         deleted += 1
     db.session.commit()
     flash(_('%(n)d customer(s) deleted.', n=deleted), 'success')
@@ -1270,11 +1385,9 @@ def dashboard():
     elif hide_closed:
         query = query.filter(Ticket.status.notin_(['closed', 'resolved']))
     if q:
-        _q_num = q.lstrip('#')
-        _id_filter = [Ticket.id == int(_q_num)] if _q_num.isdigit() else []
         msg_ids = db.session.query(Message.ticket_id).filter(Message.body.ilike(f'%{q}%'))
         query = query.filter(db.or_(
-            *_id_filter,
+            *_ticket_id_filter(q),
             Ticket.subject.ilike(f'%{q}%'),
             Ticket.body.ilike(f'%{q}%'),
             Ticket.internal_title.ilike(f'%{q}%'),
@@ -1513,8 +1626,6 @@ def search():
         query = Ticket.query
 
         if q:
-            _q_num = q.lstrip('#')
-            id_filter = [Ticket.id == int(_q_num)] if _q_num.isdigit() else []
             # Message body: SQL pre-filter, then Python-strip base64 image data
             # so accidental matches inside embedded images are excluded.
             _b64_re = re.compile(r'<img[^>]*\bsrc="data:[^"]*"[^>]*>', re.IGNORECASE)
@@ -1528,7 +1639,7 @@ def search():
                 if q.lower() in _b64_re.sub(' ', body or '').lower()
             }
             query = query.filter(db.or_(
-                *id_filter,
+                *_ticket_id_filter(q),
                 Ticket.subject.ilike(f'%{q}%'),
                 Ticket.body.ilike(f'%{q}%'),
                 Ticket.internal_title.ilike(f'%{q}%'),
@@ -1729,7 +1840,7 @@ def add_message(ticket_id):
               to_value='visible' if is_visible else 'internal',
               actor_id=current_user.id)
     db.session.commit()
-    plain     = re.sub(r'<[^>]+>', '', body)
+    plain     = _html_to_text(body)
     mentioned = set(re.findall(r'data-mention="([^"]+)"', body))
     if is_visible:
         notify_submitter_update(ticket, extra_message=plain)
@@ -1861,7 +1972,7 @@ def set_ticket_group(ticket_id):
     allowed_ids = {g.id for g in submitter_cust.groups} if (submitter_cust and submitter_cust.groups) else None
     old_group = ticket.group.name if ticket.group else None
     group_id_raw = request.form.get('group_id', '').strip()
-    if group_id_raw and group_id_raw.isdigit():
+    if group_id_raw and group_id_raw.isdecimal():
         grp = db.session.get(Group, int(group_id_raw))
         if not grp:
             flash(_('Project not found.'), 'danger')
@@ -2084,7 +2195,7 @@ def github_create_issue(ticket_id):
     token = app.config.get('GITHUB_TOKEN', '').strip()
     if token:
         headers['Authorization'] = f'Bearer {token}'
-    plain_body = re.sub(r'<[^>]+>', '', ticket.body).strip()
+    plain_body = _html_to_text(ticket.body)
     issue_body = (f"{plain_body}\n\n---\n"
                   f"*Submitted by: {ticket.submitter_email}*  \n"
                   f"*{app.config['APP_NAME']} Ticket #{ticket.id}*")
@@ -2159,10 +2270,9 @@ def upload_attachment(ticket_id):
 @app.route('/uploads/<int:ticket_id>/<filename>')
 @login_required
 def serve_attachment(ticket_id, filename):
-    upload_dir = os.path.join(app.config['UPLOAD_FOLDER'], str(ticket_id))
     att = Attachment.query.filter_by(ticket_id=ticket_id, filename=filename).first()
     download_name = att.original_filename if att else filename
-    return send_from_directory(upload_dir, filename, download_name=download_name)
+    return _send_attachment(ticket_id, filename, download_name)
 
 
 def _hard_delete_ticket(ticket_id):
@@ -2506,18 +2616,20 @@ def edit_employee(emp_id):
             abort(403)
         if current_user.is_manager and not current_user.is_admin and emp.is_manager:
             abort(403)
+    # The employee list is admin-only; managers go back to the dashboard.
+    back = url_for('admin_employees' if current_user.is_admin else 'dashboard')
     username = request.form.get('username', '').strip()
     email    = request.form.get('email', '').strip().lower()
     if not username or not email:
         flash(_('Name and email are required.'), 'danger')
-        return redirect(url_for('admin_employees'))
+        return redirect(back)
     # Uniqueness checks (exclude self)
     if Employee.query.filter(Employee.username == username, Employee.id != emp.id).first():
         flash(_('Username already taken.'), 'danger')
-        return redirect(url_for('admin_employees'))
+        return redirect(back)
     if _email_taken_by_other(email, exclude_employee_id=emp.id):
         flash(_('Email already in use.'), 'danger')
-        return redirect(url_for('admin_employees'))
+        return redirect(back)
     emp.username = username
     emp.email    = email
     if current_user.is_admin and emp.id != current_user.id:
@@ -2529,12 +2641,12 @@ def edit_employee(emp_id):
             ).count()
             if remaining == 0:
                 flash(_('Cannot remove admin role: no other active admin exists.'), 'danger')
-                return redirect(url_for('admin_employees'))
+                return redirect(back)
         emp.is_admin   = new_is_admin
         emp.is_manager = new_is_manager
     db.session.commit()
     flash(_('Employee "%(name)s" updated.', name=emp.username), 'success')
-    return redirect(url_for('admin_employees'))
+    return redirect(back)
 
 
 @app.route('/manager/customers/<int:cust_id>/edit', methods=['POST'])
@@ -2597,13 +2709,7 @@ def delete_employee(emp_id):
         flash(_('Deactivate the employee before deleting them.'), 'danger')
         return redirect(url_for('admin_employees'))
     username = emp.username
-    # Detach authored messages (keep them, just unlink the author)
-    Message.query.filter_by(employee_id=emp.id).update({'employee_id': None})
-    # Remove ticket assignments
-    Assignment.query.filter_by(employee_id=emp.id).delete()
-    # Detach created customers
-    Customer.query.filter_by(created_by_id=emp.id).update({'created_by_id': None})
-    db.session.delete(emp)
+    _delete_employee_record(emp)
     db.session.commit()
     flash(_('Employee "%(name)s" deleted.', name=username), 'success')
     return redirect(url_for('admin_employees'))
@@ -2613,17 +2719,14 @@ def delete_employee(emp_id):
 @login_required
 @admin_required
 def admin_employees_delete_bulk():
-    ids = {int(x) for x in request.form.getlist('ids') if x.isdigit()}
+    ids = {int(x) for x in request.form.getlist('ids') if x.isdecimal()}
     ids.discard(current_user.id)  # never delete self
     if not ids:
         flash(_('No employees selected.'), 'warning')
         return redirect(url_for('admin_employees'))
     deleted = 0
     for emp in Employee.query.filter(Employee.id.in_(ids)).all():
-        Message.query.filter_by(employee_id=emp.id).update({'employee_id': None})
-        Assignment.query.filter_by(employee_id=emp.id).delete()
-        Customer.query.filter_by(created_by_id=emp.id).update({'created_by_id': None})
-        db.session.delete(emp)
+        _delete_employee_record(emp)
         deleted += 1
     db.session.commit()
     flash(_('%(n)d employee(s) deleted.', n=deleted), 'success')
@@ -3910,13 +4013,14 @@ def admin_tests():
 
     def _anon_get(path):
         """GET path with no session; return (status_code, response_data)."""
-        with app.test_client() as c:
-            r = c.get(path, follow_redirects=False)
+        # A fresh app context keeps the admin's cached login (g) out of the request.
+        with app.app_context():
+            r = app.test_client().get(path, follow_redirects=False)
             return r.status_code, r.data.decode('utf-8', errors='replace')
 
     def _anon_post(path, data=None):
-        with app.test_client() as c:
-            r = c.post(path, data=data or {}, follow_redirects=False)
+        with app.app_context():
+            r = app.test_client().post(path, data=data or {}, follow_redirects=False)
             return r.status_code, r.data.decode('utf-8', errors='replace')
 
     def _emp_client(emp_obj):
@@ -3926,6 +4030,10 @@ def admin_tests():
             sess['_user_id']  = str(emp_obj.id)
             sess['_fresh']    = True
         return c
+
+    def _status_as(client, path):
+        with app.app_context():
+            return client.get(path, follow_redirects=False).status_code
 
     # Use the current admin user (the one running the tests) as the employee fixture
     _admin_emp = current_user._emp if hasattr(current_user, '_emp') else current_user
@@ -4006,12 +4114,12 @@ def admin_tests():
             steps.add(f'Created non-admin employee #{sentinel_emp.id}')
 
             c = _emp_client(sentinel_emp)
-            code = c.get('/admin/employees', follow_redirects=False).status_code
+            code = _status_as(c, '/admin/employees')
             steps.add(f'GET /admin/employees (non-admin) → {code}')
             assert code in (302, 403), f'Expected 302/403, got {code}'
             steps.add('Non-admin blocked from /admin/employees ✓')
 
-            code2 = c.get('/manager/customers', follow_redirects=False).status_code
+            code2 = _status_as(c, '/manager/customers')
             steps.add(f'GET /manager/customers (non-manager) → {code2}')
             assert code2 in (302, 403), f'Expected 302/403, got {code2}'
             steps.add('Non-manager blocked from /manager/customers ✓')
@@ -4045,7 +4153,7 @@ def admin_tests():
             steps.add(f'Created manager employee #{sentinel_mgr.id}')
 
             c = _emp_client(sentinel_mgr)
-            code = c.get('/admin/employees', follow_redirects=False).status_code
+            code = _status_as(c, '/admin/employees')
             steps.add(f'GET /admin/employees (manager) → {code}')
             assert code in (302, 403), f'Expected 302/403, got {code}'
             steps.add('Manager blocked from admin-only route ✓')
@@ -4167,16 +4275,16 @@ def admin_tests():
             '/dashboard/heatmap',
         ]
         try:
-            with app.test_client() as c:
-                # Log in as admin
-                with c.session_transaction() as sess:
-                    sess['_user_id'] = str(_admin_emp.id)
-                    sess['_fresh']   = True
-                for path in post_only:
-                    code = c.get(path, follow_redirects=False).status_code
-                    steps.add(f'GET {path} → {code}')
-                    if code not in (302, 405):
-                        failures.append(f'{path} returned {code} on GET (expected 302/405)')
+            c = app.test_client()
+            # Log in as admin
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(_admin_emp.id)
+                sess['_fresh']   = True
+            for path in post_only:
+                code = _status_as(c, path)
+                steps.add(f'GET {path} → {code}')
+                if code not in (302, 405):
+                    failures.append(f'{path} returned {code} on GET (expected 302/405)')
             if failures:
                 return 'fail', '; '.join(failures), steps
             steps.add('All POST-only routes reject GET ✓')
@@ -4614,7 +4722,21 @@ def admin_mantis_preview():
 
 
 # ── Background sync task store ────────────────────────────────────────────────
-_sync_tasks: dict = {}
+# Progress is kept in files: the status request may reach a different Gunicorn
+# worker than the one running the sync. Connection parameters are never saved.
+
+def _sync_task_path(task_id):
+    return os.path.join(app.instance_path, 'mantis-sync', f'{task_id}.json')
+
+
+def _save_sync_task(task):
+    path = _sync_task_path(task['id'])
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    public = {k: v for k, v in task.items() if k not in ('params', 'saved_at')}
+    with open(f'{path}.tmp', 'w', encoding='utf-8') as fh:
+        json.dump(public, fh)
+    os.replace(f'{path}.tmp', path)   # readers never see a half-written file
+    task['saved_at'] = time.monotonic()
 
 
 def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
@@ -4627,6 +4749,9 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
             'msg': msg,
             'time': datetime.utcnow().strftime('%H:%M:%S'),
         })
+        # Throttled, because every save rewrites the whole log
+        if time.monotonic() - task.get('saved_at', 0) >= 0.5:
+            _save_sync_task(task)
 
     with flask_app.test_request_context(base_url=host_url):
         try:
@@ -4648,6 +4773,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
 
             log(f'Verbinde mit {host}:{port}/{dbname}…')
             engine = _mantis_engine(host, port, dbname, user, password)
+            _save_sync_task(task)
 
             with engine.connect() as mcon:
 
@@ -4956,6 +5082,9 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
             task['status'] = 'error'
             task['error'] = str(e)
 
+        finally:
+            _save_sync_task(task)
+
 
 @app.route('/admin/mantis-sync/execute', methods=['POST'])
 @login_required
@@ -4970,9 +5099,9 @@ def admin_mantis_execute():
     upload_path = request.form.get('upload_path', '').strip() or None
     dry_run     = request.form.get('dry_run') == '1'
 
-    sel_project_ids = {int(x) for x in request.form.getlist('project_ids') if x.isdigit()}
-    sel_user_ids    = {int(x) for x in request.form.getlist('user_ids')    if x.isdigit()}
-    sel_bug_ids     = {int(x) for x in request.form.getlist('bug_ids')     if x.isdigit()}
+    sel_project_ids = {int(x) for x in request.form.getlist('project_ids') if x.isdecimal()}
+    sel_user_ids    = {int(x) for x in request.form.getlist('user_ids')    if x.isdecimal()}
+    sel_bug_ids     = {int(x) for x in request.form.getlist('bug_ids')     if x.isdecimal()}
 
     if not host or not dbname or not user:
         return jsonify({'error': 'Host, Datenbankname und Benutzer sind erforderlich.'}), 400
@@ -4981,6 +5110,7 @@ def admin_mantis_execute():
 
     task_id = str(uuid.uuid4())
     task = {
+        'id': task_id,
         'status': 'running',
         'log': [],
         'stats': dict(groups=0, customers=0, customers_skipped=0,
@@ -5002,7 +5132,7 @@ def admin_mantis_execute():
             'user_id': current_user.id,
         },
     }
-    _sync_tasks[task_id] = task
+    _save_sync_task(task)
     host_url = request.host_url
     threading.Thread(
         target=_do_mantis_sync,
@@ -5016,8 +5146,11 @@ def admin_mantis_execute():
 @login_required
 @admin_required
 def admin_mantis_task_status(task_id):
-    task = _sync_tasks.get(task_id)
-    if not task:
+    try:
+        task_id = str(uuid.UUID(task_id))   # also rules out path traversal
+        with open(_sync_task_path(task_id), encoding='utf-8') as fh:
+            task = json.load(fh)
+    except (ValueError, FileNotFoundError):
         return jsonify({'error': 'Task not found'}), 404
     return jsonify({
         'status':     task['status'],
@@ -5074,15 +5207,12 @@ def admin_mantis_revert():
 
         if revert_customers:
             for cust in Customer.query.filter_by(mantis_imported=True).all():
-                cust.groups.clear()
-                db.session.delete(cust)
+                _delete_customer_record(cust)
                 stats['customers'] += 1
 
         if revert_employees:
             for emp in Employee.query.filter_by(mantis_imported=True).all():
-                for msg in emp.messages.all():
-                    msg.employee_id = None
-                db.session.delete(emp)
+                _delete_employee_record(emp)
                 stats['employees'] += 1
 
         db.session.commit()
@@ -5210,6 +5340,20 @@ def _extract_email_body(msg):
     return '<p>' + safe.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
 
 
+def _confirm_inbound_ticket(ticket):
+    """Send the confirmation for a mailed-in ticket.
+
+    The pollers run outside any web request, so the public address needed for
+    the status link has to come from APP_BASE_URL.
+    """
+    base_url = app.config.get('APP_BASE_URL')
+    if not base_url:
+        base_url = 'http://localhost:5000'
+        app.logger.warning('APP_BASE_URL is not set; e-mail links will point to %s', base_url)
+    with app.test_request_context(base_url=base_url):
+        notify_submitter_confirmation(ticket)
+
+
 def _process_imap_inbox():
     """Connect to the configured IMAP mailbox and turn every unseen message into a ticket."""
     host = app.config.get('IMAP_HOST', '').strip()
@@ -5267,7 +5411,7 @@ def _process_imap_inbox():
                 db.session.flush()
                 log_event(ticket, 'email_received')
                 db.session.commit()
-                notify_submitter_confirmation(ticket)
+                _confirm_inbound_ticket(ticket)
                 app.logger.info(
                     f'[IMAP] Ticket #{ticket.id} created from {from_addr} – {subject}')
 
@@ -5282,6 +5426,18 @@ def _process_imap_inbox():
             pass
 
 
+def _poll_exclusively(process_inbox):
+    """Run one inbox poll unless another process is already doing so.
+
+    Every Gunicorn worker has its own polling thread; two parallel runs would
+    create each ticket twice. Returns False if the run was skipped.
+    """
+    with _file_lock('mail-poll', blocking=False) as locked:
+        if locked:
+            process_inbox()
+        return locked
+
+
 def _imap_poll_loop():
     interval = app.config.get('IMAP_POLL_INTERVAL', 60)
     app.logger.info(f'[IMAP] Polling {app.config["IMAP_HOST"]} every {interval}s.')
@@ -5289,7 +5445,7 @@ def _imap_poll_loop():
     while True:
         try:
             with app.app_context():
-                _process_imap_inbox()
+                _poll_exclusively(_process_imap_inbox)
             failures = 0
             time.sleep(interval)
         except Exception as exc:
@@ -5344,8 +5500,8 @@ def cli_reset_admin(username):
 def cli_poll_imap():
     """Manually trigger one IMAP inbox poll (for testing)."""
     with app.app_context():
-        _process_imap_inbox()
-    print('Done.')
+        done = _poll_exclusively(_process_imap_inbox)
+    print('Done.' if done else 'Skipped: another poll is currently running.')
 
 
 # ---------------------------------------------------------------------------
@@ -5391,6 +5547,7 @@ def _process_graph_inbox():
 
     headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
     base = f'https://graph.microsoft.com/v1.0/users/{mailbox}/messages'
+    page_url = base
     params = {
         '$filter': 'isRead eq false',
         '$select': 'id,subject,from,body,receivedDateTime',
@@ -5399,7 +5556,7 @@ def _process_graph_inbox():
 
     while True:
         try:
-            resp = http_requests.get(base, headers=headers, params=params, timeout=20)
+            resp = http_requests.get(page_url, headers=headers, params=params, timeout=20)
             resp.raise_for_status()
         except Exception as exc:
             app.logger.error(f'[Graph] Failed to fetch messages: {exc}')
@@ -5461,7 +5618,7 @@ def _process_graph_inbox():
                 db.session.flush()
                 log_event(ticket, 'email_received')
                 db.session.commit()
-                notify_submitter_confirmation(ticket)
+                _confirm_inbound_ticket(ticket)
                 app.logger.info(f'[Graph] Ticket #{ticket.id} created from {from_addr} – {subject}')
 
             except Exception as exc:
@@ -5472,7 +5629,7 @@ def _process_graph_inbox():
         next_link = data.get('@odata.nextLink')
         if not next_link:
             break
-        base = next_link
+        page_url = next_link
         params = {}
 
 
@@ -5483,7 +5640,7 @@ def _graph_poll_loop():
     while True:
         try:
             with app.app_context():
-                _process_graph_inbox()
+                _poll_exclusively(_process_graph_inbox)
             failures = 0
             time.sleep(interval)
         except Exception as exc:
@@ -5497,30 +5654,9 @@ def _graph_poll_loop():
 def cli_poll_graph():
     """Manually trigger one Microsoft Graph inbox poll (for testing)."""
     with app.app_context():
-        _process_graph_inbox()
-    print('Done.')
+        done = _poll_exclusively(_process_graph_inbox)
+    print('Done.' if done else 'Skipped: another poll is currently running.')
 
-
-# Start background polling thread.
-# Graph API takes priority if Azure credentials are set; falls back to IMAP.
-# In debug mode the Werkzeug reloader spawns a child process that sets
-# WERKZEUG_RUN_MAIN=true — only start the thread there, not in the watcher.
-_use_graph = bool(app.config.get('AZURE_TENANT_ID') and app.config.get('GRAPH_MAILBOX'))
-_use_imap  = bool(app.config.get('IMAP_HOST')) and not _use_graph
-
-if _use_graph or _use_imap:
-    _debug = app.debug
-    _in_reloader_child = os.environ.get('WERKZEUG_RUN_MAIN') == 'true'
-    if not _debug or _in_reloader_child:
-        _target = _graph_poll_loop if _use_graph else _imap_poll_loop
-        _name   = 'graph-poll' if _use_graph else 'imap-poll'
-        _t = threading.Thread(target=_target, daemon=True, name=_name)
-        _t.start()
-
-
-# ---------------------------------------------------------------------------
-# Entry point
-# ---------------------------------------------------------------------------
 
 def _startup_checks():
     """Run critical pre-flight checks and log warnings to the app logger.
@@ -5602,7 +5738,10 @@ def _startup_checks():
         except Exception:
             db.session.rollback()
 
-    # 7. Recreate ticket_watches if employee_id is still NOT NULL (original schema)
+    # 7. Recreate ticket_watches if employee_id is still NOT NULL (original schema).
+    #    Only SQLite databases can be that old.
+    if db.engine.dialect.name != 'sqlite':
+        return ok
     try:
         cols = db.session.execute(_text('PRAGMA table_info(ticket_watches)')).fetchall()
         emp_col = next((c for c in cols if c[1] == 'employee_id'), None)
@@ -5631,8 +5770,41 @@ def _startup_checks():
     return ok
 
 
-if __name__ == '__main__':
-    with app.app_context():
+def _init_database():
+    """Create missing tables and run the migrations, however the app is started."""
+    with _file_lock('db-init'), app.app_context():   # one worker at a time
         db.create_all()
         _startup_checks()
+
+
+_init_database()
+
+
+# Start background polling thread.
+# Graph API takes priority if Azure credentials are set; falls back to IMAP.
+# In debug mode the Werkzeug reloader spawns a child process that sets
+# WERKZEUG_RUN_MAIN=true — only start the thread there, not in the watcher.
+_use_graph = bool(app.config.get('AZURE_TENANT_ID') and app.config.get('GRAPH_MAILBOX'))
+_use_imap  = bool(app.config.get('IMAP_HOST')) and not _use_graph
+
+# One-off commands such as "flask reset-admin" exit at once and would kill the
+# thread in the middle of processing a mail.
+_one_off_command = (os.environ.get('FLASK_RUN_FROM_CLI') == 'true'
+                    and 'run' not in sys.argv[1:])
+
+if (_use_graph or _use_imap) and not _one_off_command:
+    _debug = app.debug
+    _in_reloader_child = os.environ.get('WERKZEUG_RUN_MAIN') == 'true'
+    if not _debug or _in_reloader_child:
+        _target = _graph_poll_loop if _use_graph else _imap_poll_loop
+        _name   = 'graph-poll' if _use_graph else 'imap-poll'
+        _t = threading.Thread(target=_target, daemon=True, name=_name)
+        _t.start()
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+if __name__ == '__main__':
     app.run(debug=True, port=5000)

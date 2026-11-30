@@ -30,7 +30,7 @@
           </div>
           <div class="mb-4">
             <label class="form-label fw-semibold">{{ _('Description') }} <span class="text-danger">*</span></label>
-            <div id="quill-editor" style="min-height: 160px;">{{ request.form.body or '' }}</div>
+            <div id="quill-editor" style="min-height: 160px;">{{ request.form.body|clean_html }}</div>
             <input type="hidden" name="body" id="body">
           </div>
           {% if all_projects %}
