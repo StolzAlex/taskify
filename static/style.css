@@ -115,11 +115,6 @@ code { --bs-code-color: var(--bs-secondary-color); }
 .list-group { --bs-list-group-bg: var(--tf-surface); }
 .card .list-group-flush { --bs-list-group-bg: transparent; }
 
-/* Coloured accent on the left edge only (message timeline) */
-.card.border-start.border-3 {
-  border-width: 1px 1px 1px 2px !important;
-}
-
 .dropdown-menu {
   --bs-dropdown-bg: var(--tf-surface);
   --bs-dropdown-font-size: .875rem;
@@ -221,32 +216,6 @@ code { --bs-code-color: var(--bs-secondary-color); }
   border-color: transparent;
 }
 
-/* ── Dashboard ─────────────────────────────────────────────────────────────── */
-
-/* Key figures: one quiet strip, divided by hairlines */
-.stat-strip {
-  --bs-gutter-x: 0;
-  --bs-gutter-y: 0;
-  margin-inline: 0;
-  overflow: hidden;
-  background: var(--tf-surface);
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius-lg);
-}
-.stat-strip > * { margin: 0 -1px -1px 0; border: solid var(--bs-border-color); border-width: 0 1px 1px 0; }
-.stat-card { border-width: 0 0 2px !important; border-color: transparent; border-radius: 0; }
-.stat-card:is(.border-primary, .border-warning, .border-danger, .border-success) {
-  border-color: var(--tf-accent) !important;
-}
-a:hover > .stat-card { --bs-card-bg: var(--bs-tertiary-bg); }
-.stat-value {
-  font-size: 1.6rem;
-  font-weight: 500;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-.stat-card .stat-value { color: var(--bs-body-color) !important; }
-
 .view-tabs {
   gap: 1.25rem;
   padding-inline: 1rem !important;  /* wins over the px-2 utility */
@@ -269,46 +238,6 @@ a:hover > .stat-card { --bs-card-bg: var(--bs-tertiary-bg); }
 .ticket-subject { color: var(--bs-body-color); }
 .ticket-subject:hover { color: var(--bs-link-color); }
 
-/* Key figures: one softly tinted tile per status */
-.stat-strip {
-  --bs-gutter-x: .75rem;
-  --bs-gutter-y: .75rem;
-  margin-inline: calc(var(--bs-gutter-x) * -.5);
-  overflow: visible;
-  background: none;
-  border: 0;
-}
-.stat-strip > * { margin: var(--bs-gutter-y) 0 0; border: 0; }
-.stat-card[data-tone="warning"] { --tf-accent: var(--tf-open); }
-.stat-card[data-tone="primary"] { --tf-accent: var(--tf-progress); }
-.stat-card[data-tone="danger"]  { --tf-accent: var(--tf-alert); }
-.stat-card[data-tone="success"] { --tf-accent: var(--tf-done); }
-.card.stat-card {
-  --bs-card-bg: color-mix(in srgb, var(--tf-accent) 11%, var(--tf-surface));
-  --bs-card-border-radius: var(--bs-border-radius-lg);
-  border: 1px solid color-mix(in srgb, var(--tf-accent) 28%, transparent) !important;
-  border-radius: var(--bs-border-radius-lg);
-}
-a:hover > .card.stat-card {
-  --bs-card-bg: color-mix(in srgb, var(--tf-accent) 18%, var(--tf-surface));
-}
-.card.stat-card:is(.border-primary, .border-warning, .border-danger, .border-success) {
-  border-color: var(--tf-accent) !important;
-  box-shadow: inset 0 0 0 1px var(--tf-accent) !important;
-}
-.stat-card .card-body { padding: .7rem 1rem !important; }
-.stat-card .card-body > div {
-  flex-direction: row-reverse !important;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem !important;
-}
-.stat-card .small { color: var(--bs-body-color) !important; }
-.stat-card .stat-value { color: color-mix(in srgb, var(--tf-accent) 68%, var(--bs-body-color)) !important; }
-/* Nothing to report: the tint stays, only fainter */
-.card.stat-card.is-zero { --bs-card-bg: color-mix(in srgb, var(--tf-accent) 5%, var(--tf-surface)); }
-.stat-card.is-zero .stat-value { opacity: .65; }
-
 /* ── Colour accents ────────────────────────────────────────────────────────── */
 
 .ticket-table .badge:is(.bg-primary, .bg-secondary, .bg-success, .bg-dark),
@@ -329,11 +258,6 @@ a:hover > .card.stat-card {
 
 .heatmap-toggle { text-decoration: none; }
 .heatmap-toggle:hover { text-decoration: underline; }
-
-/* Key figures share the width evenly, however many there are */
-@media (min-width: 768px) {
-  .stat-strip > * { flex: 1 1 0; width: auto; }
-}
 
 /* Ticket lists: regular weight, one visual accent per row */
 .ticket-table { font-size: .875rem; }
@@ -832,26 +756,6 @@ body {
 .view-tabs .badge { background: #fff !important; color: #0f3f87 !important; }
 .view-tabs .nav-link.active .badge { background: var(--bs-primary-bg-subtle) !important; color: var(--bs-primary-text-emphasis) !important; }
 
-/* Key figures: solid tiles, equally strong whether the value is 0 or not */
-.stat-card[data-tone="warning"] { --tf-accent: var(--tf-fill-open); }
-.stat-card[data-tone="primary"] { --tf-accent: var(--tf-fill-progress); }
-.stat-card[data-tone="danger"]  { --tf-accent: var(--tf-fill-alert); }
-.stat-card[data-tone="success"] { --tf-accent: var(--tf-fill-done); }
-.card.stat-card,
-.card.stat-card.is-zero {
-  --bs-card-bg: var(--tf-accent);
-  border-color: transparent !important;
-}
-a:hover > .card.stat-card { --bs-card-bg: color-mix(in srgb, var(--tf-accent) 86%, #000); }
-.stat-card .small,
-.stat-card .stat-value,
-.stat-card.is-zero .stat-value { color: #fff !important; opacity: 1; }
-/* The tile of the active filter gets a ring */
-.card.stat-card:is(.border-primary, .border-warning, .border-danger, .border-success) {
-  border-color: transparent !important;
-  box-shadow: 0 0 0 2px var(--bs-body-bg), 0 0 0 4px var(--tf-accent) !important;
-}
-
 .heatmap-toggle {
   padding: .35rem .75rem !important;
   border: 1px solid var(--tf-table-head-line);
@@ -883,12 +787,6 @@ a:hover > .card.stat-card { --bs-card-bg: color-mix(in srgb, var(--tf-accent) 86
   --tf-fill-progress: #5b36a8;
   --tf-fill-alert:    #a8295a;
   --tf-fill-done:     #0b6b5e;
-}
-
-/* A gentle sheen gives the tiles some depth; the base colour keeps text legible */
-.card.stat-card,
-.card.stat-card.is-zero {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, 0) 65%);
 }
 
 /* Status pills: tint and text in the status colour */
@@ -965,7 +863,6 @@ a:hover > .card.stat-card { --bs-card-bg: color-mix(in srgb, var(--tf-accent) 86
   --bs-list-group-active-bg: var(--bs-primary-bg-subtle);
   --bs-list-group-active-color: var(--bs-primary-text-emphasis);
   --bs-list-group-active-border-color: var(--bs-border-color);
-  box-shadow: inset 3px 0 0 var(--bs-primary);
   font-weight: 600;
 }
 .project-count {
@@ -1007,9 +904,8 @@ a:hover > .card.stat-card { --bs-card-bg: color-mix(in srgb, var(--tf-accent) 86
   --tf-card-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 20px rgba(0, 0, 0, .25);
 }
 
-:root { --bs-border-radius-lg: .85rem; }
+:root { --bs-border-radius-lg: .5rem; }
 .card.shadow-sm { box-shadow: var(--tf-card-shadow) !important; }
-.card.shadow-sm.stat-card { box-shadow: none !important; }
 
 .card > .card-header:not(.p-0) {
   padding: .85rem 1.1rem;
@@ -1020,17 +916,6 @@ a:hover > .card.stat-card { --bs-card-bg: color-mix(in srgb, var(--tf-accent) 86
   font-size: .9rem;
   font-weight: 600;
   letter-spacing: .01em;
-}
-/* A short marker in front of plain panel titles */
-.card > .card-header:not(.p-0) h6::before {
-  content: "";
-  display: inline-block;
-  width: 3px;
-  height: .95em;
-  margin-right: .55rem;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, .75);
-  vertical-align: -.1em;
 }
 
 /* Tabs as pills inside the header */
@@ -1052,3 +937,122 @@ a:hover > .card.stat-card { --bs-card-bg: color-mix(in srgb, var(--tf-accent) 86
   box-shadow: 0 2px 8px rgba(5, 25, 60, .25);
 }
 .view-tabs .nav-link:not(.active) .badge { background: rgba(255, 255, 255, .92) !important; }
+
+/* ── Ticket timeline (GitHub style) ────────────────────────────────────────── */
+
+.gh-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-block: 1rem .25rem;
+}
+/* The thread that connects comments and events */
+.gh-timeline::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: -1.5rem;
+  left: 1.9rem;
+  width: 2px;
+  background: var(--bs-border-color);
+}
+.gh-timeline:empty { padding: 0; }
+.gh-timeline:empty::before { display: none; }
+.gh-timeline > * { position: relative; }
+
+/* One thin frame all round; its colour and the header tint tell the kind of message */
+.gh-comment { --gh-accent: var(--bs-secondary-color); --gh-line: 22%; }
+.gh-comment.gh-public        { --gh-accent: var(--tf-done); --gh-line: 45%; }
+.gh-comment.gh-from-customer { --gh-accent: var(--tf-open); --gh-line: 45%; }
+.gh-comment.gh-support       { --gh-accent: var(--bs-primary); --gh-line: 45%; }
+.card.gh-comment {
+  --bs-card-border-color: color-mix(in srgb, var(--gh-accent) var(--gh-line), var(--bs-border-color));
+}
+.gh-comment-head {
+  margin: calc(var(--bs-card-spacer-y) * -1) calc(var(--bs-card-spacer-x) * -1) .85rem;
+  padding: .5rem var(--bs-card-spacer-x);
+  background: color-mix(in srgb, var(--gh-accent) 10%, var(--tf-surface));
+  border-bottom: 1px solid var(--bs-card-border-color);
+  border-radius: var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius) 0 0;
+}
+
+.gh-event { padding-left: 1rem; color: var(--bs-secondary-color); }
+.gh-event strong { color: var(--bs-body-color); font-weight: 600; }
+.gh-event > i.bi {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  margin: -.3rem .35rem 0 0 !important;
+  border: 2px solid var(--bs-body-bg);
+  border-radius: 50%;
+  background: var(--bs-tertiary-bg);
+  box-shadow: 0 0 0 1px var(--bs-border-color);
+}
+.gh-event > span.flex-grow-1 { flex-grow: 0 !important; min-width: 0; padding-top: .1rem; overflow-wrap: anywhere; }
+.gh-event > span:last-child { padding-top: .1rem; white-space: nowrap; }
+.gh-event > span:last-child::before { content: "· "; }
+.gh-event .badge { vertical-align: baseline; }
+
+/* ── Flat surfaces: no gradients ───────────────────────────────────────────── */
+
+:root,
+[data-bs-theme="light"] { --tf-header: var(--tf-brand); }
+[data-bs-theme="dark"]  { --tf-header: var(--tf-brand); }
+.app-navbar { background: var(--tf-header); }
+.card > .card-header:not(.p-0) { box-shadow: none; }
+
+/* ── Key figures ───────────────────────────────────────────────────────────── */
+
+/* The tiles share the width evenly, however many there are */
+@media (min-width: 768px) {
+  .stat-strip > * { flex: 1 1 0; width: auto; }
+}
+.stat-strip { --bs-gutter-x: .75rem; --bs-gutter-y: .75rem; }
+
+.stat-card[data-tone="warning"] { --tf-accent: var(--tf-open); }
+.stat-card[data-tone="primary"] { --tf-accent: var(--tf-progress); }
+.stat-card[data-tone="danger"]  { --tf-accent: var(--tf-alert); }
+.stat-card[data-tone="success"] { --tf-accent: var(--tf-done); }
+
+.stat-card { transition: border-color .15s ease; }
+a:hover > .stat-card { border-color: var(--tf-accent); }
+.stat-card .card-body {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: .7rem .9rem;
+}
+.stat-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: .4rem;
+  background: color-mix(in srgb, var(--tf-accent) 14%, var(--tf-surface));
+  color: var(--tf-accent);
+  font-size: 1.15rem;
+}
+.stat-text { display: flex; flex-direction: column; min-width: 0; }
+.stat-value {
+  color: var(--bs-body-color);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.stat-label { color: var(--bs-secondary-color); font-size: .8rem; line-height: 1.3; }
+/* Nothing to report: the colour steps back */
+.stat-card.is-zero .stat-icon  { background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
+.stat-card.is-zero .stat-value { color: var(--bs-secondary-color); }
+/* The tile of the active filter */
+.card.stat-card:is(.border-primary, .border-warning, .border-danger, .border-success) {
+  border-color: var(--tf-accent) !important;
+  border-width: 1px !important;   /* the ring comes from the shadow, so nothing shifts */
+  box-shadow: inset 0 0 0 1px var(--tf-accent) !important;
+}

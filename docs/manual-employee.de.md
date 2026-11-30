@@ -78,7 +78,7 @@ Klicken Sie auf den Ticketbetreff oder die ID, um die Detailansicht zu öffnen.
 
 Die **Seitenleiste** rechts enthält alle Aktionen: Status, Bearbeiter, Beobachten, interner Titel, Projektzuweisung und Ticketinfo.
 
-Das **Aktivitätsprotokoll** am unteren Ende der Seitenleiste erfasst jeden Statuswechsel, jede Zuweisung und jeden Datei-Upload.
+Nachrichten und Ereignisse (Statuswechsel, Zuweisungen, Datei-Uploads) stehen wie bei GitHub in einem gemeinsamen **Verlauf** unter der Ticketbeschreibung, in zeitlicher Reihenfolge.
 
 ---
 

@@ -14,10 +14,11 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='all', status='open') }}" class="text-decoration-none">
       <div data-tone="warning" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' }}">
-        <div class="card-body px-3 py-3">
-          <div class="d-flex flex-column-reverse gap-1">
-            <span class="stat-value text-warning">{{ stats.open }}</span>
-            <span class="small text-muted">{{ _('Open') }}</span>
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.open }}</span>
+            <span class="stat-label">{{ _('Open') }}</span>
           </div>
         </div>
       </div>
@@ -26,10 +27,11 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='all', status='in_progress') }}" class="text-decoration-none">
       <div data-tone="primary" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' }}">
-        <div class="card-body px-3 py-3">
-          <div class="d-flex flex-column-reverse gap-1">
-            <span class="stat-value text-primary">{{ stats.in_progress }}</span>
-            <span class="small text-muted">{{ _('In Progress') }}</span>
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.in_progress }}</span>
+            <span class="stat-label">{{ _('In Progress') }}</span>
           </div>
         </div>
       </div>
@@ -38,10 +40,11 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='awaiting') }}" class="text-decoration-none">
       <div data-tone="danger" class="card stat-card {{ 'is-zero' if not stats.awaiting_reply }} shadow-sm h-100 {{ 'border-warning border-2' if view == 'awaiting' }}">
-        <div class="card-body px-3 py-3">
-          <div class="d-flex flex-column-reverse gap-1">
-            <span class="stat-value {{ 'text-warning' if stats.awaiting_reply else 'text-muted' }}">{{ stats.awaiting_reply }}</span>
-            <span class="small text-muted">{{ _('Awaiting reply') }}</span>
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-chat-dots"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.awaiting_reply }}</span>
+            <span class="stat-label">{{ _('Awaiting reply') }}</span>
           </div>
         </div>
       </div>
@@ -50,10 +53,11 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('customer_dashboard', view='closed') }}" class="text-decoration-none">
       <div data-tone="success" class="card stat-card {{ 'is-zero' if not stats.closed }} shadow-sm h-100 {{ 'border-success border-2' if view == 'closed' }}">
-        <div class="card-body px-3 py-3">
-          <div class="d-flex flex-column-reverse gap-1">
-            <span class="stat-value text-success">{{ stats.closed }}</span>
-            <span class="small text-muted">{{ _('Resolved / Closed') }}</span>
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.closed }}</span>
+            <span class="stat-label">{{ _('Resolved / Closed') }}</span>
           </div>
         </div>
       </div>

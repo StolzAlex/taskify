@@ -105,15 +105,15 @@
       </div>
     </div>
 
-    <!-- Messages -->
-    {% set all_messages = ticket.messages.all() %}
-    {% if all_messages %}
-    <h6 class="text-muted mb-3">{{ _('Messages') }} ({{ all_messages|length }})</h6>
-    {% for msg in all_messages %}
+    <!-- Timeline: messages and activity in chronological order -->
+    <div class="gh-timeline" aria-label="{{ _('Activity') }}">
+    {% for kind, item in timeline %}
+      {% if kind == 'message' %}
+      {% set msg = item %}
       {% if msg.is_customer_reply %}
-      <div class="card mb-3 shadow-sm border-start border-warning border-3">
+      <div class="card gh-comment gh-from-customer shadow-sm">
         <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="gh-comment-head d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="small fw-semibold">
               <i class="bi bi-person me-1"></i>{{ submitter_customer.name if submitter_customer else (submitter_employee.username if submitter_employee else ticket.submitter_email) }}
             </span>
@@ -135,9 +135,9 @@
         </div>
       </div>
       {% else %}
-      <div class="card mb-3 shadow-sm {% if msg.is_customer_visible %}border-start border-success border-3{% else %}border-start border-secondary border-3{% endif %}">
+      <div class="card gh-comment {{ 'gh-public' if msg.is_customer_visible else 'gh-internal' }} shadow-sm">
         <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="gh-comment-head d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="small fw-semibold">
               <i class="bi bi-person-circle me-1"></i>{{ msg.author.username if msg.author else _('[deleted]') }}
             </span>
@@ -212,22 +212,9 @@
         </div>
       </div>
       {% endif %}
-    {% endfor %}
-    {% endif %}
-
-    <!-- Activity log -->
-    <div class="card shadow-sm mt-4">
-      <div class="card-header d-flex align-items-center justify-content-between"
-           role="button" data-bs-toggle="collapse" data-bs-target="#activityPanel"
-           aria-expanded="true" style="cursor:pointer;">
-        <h6 class="mb-0"><i class="bi bi-clock-history me-1"></i>{{ _('Activity') }}</h6>
-        <i class="bi bi-chevron-up small text-muted"></i>
-      </div>
-      <div class="collapse show" id="activityPanel">
-        {% if events %}
-        <ul class="list-group list-group-flush small">
-          {% for ev in events %}
-          <li class="list-group-item py-2 px-3 d-flex align-items-start gap-2">
+      {% else %}
+      {% set ev = item %}
+          <div class="gh-event d-flex align-items-start gap-2 small">
             {% if ev.event_type == 'status' %}
               <i class="bi bi-arrow-repeat text-warning mt-1 flex-shrink-0"></i>
               <span class="flex-grow-1">
@@ -343,15 +330,9 @@
               </span>
             {% endif %}
             <span class="text-muted flex-shrink-0">{{ ev.created_at.strftime('%d.%m. %H:%M') }}</span>
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <div class="p-3 text-muted small text-center">
-          <i class="bi bi-clock-history me-1"></i>{{ _('No activity yet.') }}
-        </div>
-        {% endif %}
-      </div>
+          </div>
+      {% endif %}
+    {% endfor %}
     </div>
 
     <!-- Add message -->

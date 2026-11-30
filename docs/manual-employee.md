@@ -78,7 +78,7 @@ Click the ticket subject or ID to open the detail view.
 
 The **sidebar** on the right contains all actions: status, assignee, watching, internal title, project assignment, and ticket info.
 
-The **activity log** at the bottom of the sidebar records every status change, assignment, and file upload.
+Messages and events (status changes, assignments, file uploads) form one chronological **timeline** below the ticket description, as on GitHub.
 
 ---
 

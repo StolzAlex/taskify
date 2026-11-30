@@ -21,10 +21,11 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('dashboard', view=view, status='open') }}" class="text-decoration-none">
       <div data-tone="warning" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' and not unassigned_filter and not resolved_week_filter }}">
-        <div class="card-body px-3 py-3">
-          <div class="d-flex flex-column-reverse gap-1">
-            <span class="stat-value text-warning">{{ stats.open }}</span>
-            <span class="small text-muted">{{ _('Open') }}</span>
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.open }}</span>
+            <span class="stat-label">{{ _('Open') }}</span>
           </div>
         </div>
       </div>
@@ -33,10 +34,11 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('dashboard', view=view, status='in_progress') }}" class="text-decoration-none">
       <div data-tone="primary" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' and not unassigned_filter and not resolved_week_filter }}">
-        <div class="card-body px-3 py-3">
-          <div class="d-flex flex-column-reverse gap-1">
-            <span class="stat-value text-primary">{{ stats.in_progress }}</span>
-            <span class="small text-muted">{{ _('In Progress') }}</span>
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.in_progress }}</span>
+            <span class="stat-label">{{ _('In Progress') }}</span>
           </div>
         </div>
       </div>
@@ -46,10 +48,11 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('dashboard', view=view, unassigned='1') }}" class="text-decoration-none">
       <div data-tone="danger" class="card stat-card {{ 'is-zero' if not stats.unassigned }} shadow-sm h-100 {{ 'border-danger border-2' if unassigned_filter }}">
-        <div class="card-body px-3 py-3">
-          <div class="d-flex flex-column-reverse gap-1">
-            <span class="stat-value {{ 'text-danger' if stats.unassigned else 'text-muted' }}">{{ stats.unassigned }}</span>
-            <span class="small text-muted" data-bs-toggle="tooltip" data-bs-title="{{ _('Open tickets with no staff member assigned yet.') }}">{{ _('Unassigned') }}
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-person-dash"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.unassigned }}</span>
+            <span class="stat-label" data-bs-toggle="tooltip" data-bs-title="{{ _('Open tickets with no staff member assigned yet.') }}">{{ _('Unassigned') }}
             </span>
           </div>
         </div>
@@ -60,10 +63,11 @@
   <div class="col-6 col-md-3">
     <a href="{{ url_for('dashboard', view=view, resolved_week='1') }}" class="text-decoration-none">
       <div data-tone="success" class="card stat-card {{ 'is-zero' if not stats.resolved_week }} shadow-sm h-100 {{ 'border-success border-2' if resolved_week_filter }}">
-        <div class="card-body px-3 py-3">
-          <div class="d-flex flex-column-reverse gap-1">
-            <span class="stat-value text-success">{{ stats.resolved_week }}</span>
-            <span class="small text-muted" data-bs-toggle="tooltip" data-bs-title="{{ _('Tickets marked Resolved or Closed in the last 7 days.') }}">{{ _('Resolved this week') }}
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.resolved_week }}</span>
+            <span class="stat-label" data-bs-toggle="tooltip" data-bs-title="{{ _('Tickets marked Resolved or Closed in the last 7 days.') }}">{{ _('Resolved this week') }}
             </span>
           </div>
         </div>

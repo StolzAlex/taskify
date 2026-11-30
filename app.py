@@ -1826,6 +1826,28 @@ def _sync_github_ref(ticket):
         flash(msg, 'info')
 
 
+def _ticket_timeline(messages, events):
+    """Merge messages and events chronologically, GitHub style.
+
+    An event that merely announces a message shown right there is left out.  It
+    stays if that message no longer exists, so a deletion leaves a trace.
+    """
+    unmatched = list(messages)
+    items = [(m.created_at, 0, 'message', m) for m in messages]
+    for ev in events:
+        if ev.event_type in ('message_added', 'customer_reply', 'email_received'):
+            from_customer = ev.event_type != 'message_added'
+            twin = next((m for m in unmatched
+                         if bool(m.is_customer_reply) == from_customer
+                         and abs((m.created_at - ev.created_at).total_seconds()) < 5), None)
+            if twin:
+                unmatched.remove(twin)
+                continue
+        items.append((ev.created_at, 1, 'event', ev))
+    items.sort(key=lambda item: item[:2])
+    return [(kind, obj) for _time, _order, kind, obj in items]
+
+
 @app.route('/tickets/<int:ticket_id>')
 @login_required
 def ticket_detail(ticket_id):
@@ -1871,7 +1893,8 @@ def ticket_detail(ticket_id):
         addable_customers = []
     responsible = sorted((e.username for e in ticket.group.responsible_employees if e.is_active),
                          key=str.lower) if ticket.group else []
-    return render_template('ticket.html', responsible=responsible,
+    timeline = _ticket_timeline(ticket.messages.all(), events)
+    return render_template('ticket.html', responsible=responsible, timeline=timeline,
                            ticket=ticket, employees=employees,
                            status_choices=Ticket.STATUS_CHOICES, events=events,
                            is_watching=is_watching,

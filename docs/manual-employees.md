@@ -27,7 +27,7 @@ After login you are taken to the dashboard.
 
 ## 2. Dashboard
 
-The dashboard is the main ticket overview. It is divided into a ticket list (left) and a recent-activity feed (right).
+The dashboard is the main ticket overview. It shows the ticket list together with a recent-activity feed and, if projects exist, the project list on the left.
 
 ### Views (tabs)
 
@@ -78,7 +78,7 @@ Click the ticket subject or ID to open the detail view.
   - Orange left border = customer reply
   - Green left border = staff reply visible to the customer
   - Grey left border = internal note (not visible to the customer)
-- **Activity log** — collapsible log of all status changes, assignments, GitHub links, and file attachments.
+- **Timeline** — messages and events (status changes, assignments, GitHub links, attachments) in one chronological thread.
 - **Sidebar** — action panels (status, assignee, watch, internal title, GitHub, ticket info).
 
 ### Adding a message
