@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Taskify app icon: the mark on a gradient tile, readable on light and dark tab bars -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b8bff"/>
+      <stop offset="1" stop-color="#4f35d2"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <g transform="rotate(-8 32 32)">
+    <path fill="#ffffff" d="M13 17h38a4 4 0 0 1 4 4v5.500a5.500 5.500 0 0 0 0 11V43a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4v-5.500a5.500 5.500 0 0 0 0-11V21a4 4 0 0 1 4-4z"/>
+    <path fill="none" stroke="#16a34a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" d="M23 32.500l6.500 6.500 12.500-14"/>
+  </g>
+</svg>
