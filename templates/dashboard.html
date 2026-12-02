@@ -354,7 +354,7 @@
                       action="{{ url_for('change_status', ticket_id=ticket.id, next=request.full_path) }}"
                       data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail.', id=ticket.id, status='__STATUS__') }}">
                   <input type="hidden" name="status">
-                  <button type="button" class="badge bg-{{ ticket.status_badge }} border-0 status-toggle"
+                  <button type="button" class="badge bg-{{ ticket.status_badge }} border-0 text-nowrap status-toggle"
                           data-bs-toggle="dropdown" aria-expanded="false"
                           title="{{ _('Change status…') }}"
                           aria-label="{{ _('Change status of ticket #%(id)s', id=ticket.id) }}">
@@ -377,7 +377,7 @@
                       data-confirm-take="{{ _('Take over ticket #%(id)s?', id=ticket.id) }}"
                       data-confirm-remove="{{ _('Remove the assignment of ticket #%(id)s?', id=ticket.id) }}">
                   <input type="hidden" name="employee_id">
-                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-start assign-toggle"
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-start text-nowrap assign-toggle"
                           data-bs-toggle="dropdown" aria-expanded="false"
                           aria-label="{{ _('Assign ticket #%(id)s', id=ticket.id) }}">
                     {% if ticket.assignee %}{{ ticket.assignee.username }}
