@@ -2167,10 +2167,11 @@ def edit_message(ticket_id, message_id):
 @login_required
 def change_status(ticket_id):
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
+    back = _safe_next(url_for('ticket_detail', ticket_id=ticket_id))
     new_status = request.form.get('status', '')
     if new_status not in Ticket.STATUS_CHOICES:
         flash(_('Invalid status.'), 'danger')
-        return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+        return redirect(back)
     old_status = ticket.status
     ticket.status = new_status
     ticket.updated_at = datetime.utcnow()
@@ -2188,7 +2189,7 @@ def change_status(ticket_id):
         exclude_employee_id=current_user.id,
     )
     flash(_('Status changed to %(status)s.', status=status_label(new_status)), 'success')
-    return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+    return redirect(back)
 
 
 @app.route('/tickets/<int:ticket_id>/assign', methods=['POST'])
@@ -4930,6 +4931,45 @@ def admin_tests():
                 except Exception:
                     db.session.rollback()
     check('Security', 'Non-admin blocked from admin/manager routes', sec_nonadmin_blocked)
+
+    # --- Status/assignee changes from the ticket list return to the list ------
+    def list_actions_return_to_list():
+        def body(ticket, steps):
+            tid = ticket.id
+            c = _emp_client(current_user._get_current_object())
+            back = '/?status=open&page=2'
+
+            def post(path, data, nxt):
+                with app.app_context(), _mock_patch('app.send_email'):
+                    return c.post(f'{path}?next={nxt}', data=data, follow_redirects=False)
+
+            r = post(f'/tickets/{tid}/status', {'status': 'in_progress'}, back)
+            steps.add(f'POST status with next={back} → {r.status_code} {r.headers.get("Location")}')
+            assert r.status_code == 302 and r.headers['Location'].endswith(back), \
+                'Status change must return to the list'
+            assert db.session.get(Ticket, tid).status == 'in_progress', 'Status not changed'
+            steps.add('Status changed, redirected back to the list ✓')
+
+            r = post(f'/tickets/{tid}/status', {'status': 'open'}, 'http://evil.example/')
+            steps.add(f'POST status with foreign next → {r.headers.get("Location")}')
+            assert 'evil.example' not in r.headers['Location'], 'Open redirect'
+            steps.add('Foreign next URL ignored ✓')
+
+            r = post(f'/tickets/{tid}/assign', {'employee_id': str(current_user.id)}, back)
+            steps.add(f'POST assign with next={back} → {r.status_code} {r.headers.get("Location")}')
+            assert r.status_code == 302 and r.headers['Location'].endswith(back), \
+                'Assignment must return to the list'
+            db.session.expire_all()
+            assert db.session.get(Ticket, tid).assignee is not None, 'Not assigned'
+            steps.add('Assigned, redirected back to the list ✓')
+
+            r = post(f'/tickets/{tid}/assign', {'employee_id': ''}, back)
+            db.session.expire_all()
+            assert db.session.get(Ticket, tid).assignee is None, 'Assignment not removed'
+            steps.add('Assignment removed ✓')
+            return 'pass', 'Status and assignee changes from the list return to the list', steps
+        return _with_ticket('List actions', body)
+    check('Tickets', 'List: status/assignee changes return to the list', list_actions_return_to_list)
 
     # --- Manager cannot reach admin-only routes ------------------------------
     def sec_manager_blocked_from_admin():

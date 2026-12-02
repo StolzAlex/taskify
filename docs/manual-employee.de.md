@@ -111,7 +111,7 @@ Jede Statusänderung sendet eine Benachrichtigungs-E-Mail an den Einreicher.
 
 ## 6. Tickets zuweisen
 
-Verwenden Sie das Panel *Bearbeiter* in der Seitenleiste. Wählen Sie einen Mitarbeiter und klicken Sie auf **Zuweisen**. Der zugewiesene Mitarbeiter erhält eine E-Mail-Benachrichtigung. Wählen Sie *Nicht zugewiesen*, um den aktuellen Bearbeiter zu entfernen.
+Verwenden Sie das Panel *Bearbeiter* in der Seitenleiste. Wählen Sie einen Mitarbeiter und klicken Sie auf **Zuweisen**. Der zugewiesene Mitarbeiter erhält eine E-Mail-Benachrichtigung. Wählen Sie *Nicht zugewiesen*, um den aktuellen Bearbeiter zu entfernen. In der **Ticketliste** geht das auch direkt: Ein Klick auf den Bearbeiter öffnet ein Menü zum Zuweisen, Übernehmen oder Aufheben, ein Klick auf das Status-Badge ein Menü zum Ändern des Status. Vor jeder Änderung erscheint eine Rückfrage; bei Zuweisung und Statuswechsel mit dem Hinweis, dass eine E-Mail verschickt wird.
 
 ---
 
@@ -135,7 +135,7 @@ Gehört ein Kunde **genau einem** Projekt an, erhalten seine Tickets dieses Proj
 
 ### KI-Hilfen
 
-Sind die KI-Funktionen eingeschaltet, finden Sie unter dem Antwort-Editor ein Feld für die **Richtung** (optional). **Antwort vorschlagen** schreibt eine neue Antwort, **Entwurf überarbeiten** verbessert den Text, der schon im Editor steht, und behält Inhalt und Zusagen bei. Mit **Vorherigen Text wiederherstellen** holen Sie Ihren Text zurück; Formatierungen gehen in der überarbeiteten Fassung verloren. Auch beim **Briefing** und beim **Titelvorschlag** können Sie Hinweise mitgeben. Prüfen Sie jeden Vorschlag, bevor Sie ihn senden. **Interne Notizen** werden für Antwortvorschläge und Überarbeitungen nicht an die KI übergeben; das Briefing nutzt sie weiterhin.
+Sind die KI-Funktionen eingeschaltet, finden Sie unter dem Antwort-Editor ein Feld für die **Richtung** (optional). Ein einziger Button übernimmt beide Aufgaben: Ist der Editor leer, heißt er **Antwort vorschlagen** und schreibt eine neue Antwort. Steht schon Text im Editor, heißt er **Entwurf überarbeiten** und verbessert diesen Text, wobei Inhalt und Zusagen erhalten bleiben; die Richtung dient dann als Anweisung, etwa „freundlicher“ oder „kürzer“. Eine ganz neue Antwort erhalten Sie, indem Sie den Editor zuvor leeren. Mit **Vorherigen Text wiederherstellen** holen Sie Ihren Text zurück; Formatierungen gehen in der überarbeiteten Fassung verloren. Auch beim **Briefing** und beim **Titelvorschlag** können Sie Hinweise mitgeben. Prüfen Sie jeden Vorschlag, bevor Sie ihn senden. **Interne Notizen** werden für Antwortvorschläge und Überarbeitungen nicht an die KI übergeben; das Briefing nutzt sie weiterhin.
 
 Unter **KI-Vorgaben** im Benutzermenü hinterlegen Sie Ihren eigenen Systemprompt für Antworten, etwa zu Begrüßung, Anrede, Länge oder Signatur. Er gilt für *Antwort vorschlagen* und *Entwurf überarbeiten*, nur für Sie. Ohne Eintrag gilt der Standard.
 

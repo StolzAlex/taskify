@@ -117,6 +117,9 @@ msgstr "Antwort vorschlagen"
 msgid "Revise draft"
 msgstr "Entwurf überarbeiten"
 
+msgid "Write a new reply"
+msgstr "Eine neue Antwort schreiben"
+
 msgid "Rework the text in the editor"
 msgstr "Den Text im Editor überarbeiten"
 
@@ -2354,3 +2357,24 @@ msgstr "Zuweisen an…"
 
 msgid "Some attachments were too large to send by email. You can view them at:"
 msgstr "Einige Anhänge waren zu groß für den E-Mail-Versand. Sie sind hier abrufbar:"
+
+msgid "Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail."
+msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Der Einreicher (und ggf. Beobachter) werden per E-Mail benachrichtigt."
+
+msgid "Change status of ticket #%(id)s"
+msgstr "Status von Ticket #%(id)s ändern"
+
+msgid "Change status…"
+msgstr "Status ändern…"
+
+msgid "Assign ticket #%(id)s to “%(name)s”? The assignee will be notified by e-mail."
+msgstr "Ticket #%(id)s „%(name)s“ zuweisen? Der Bearbeiter wird per E-Mail benachrichtigt."
+
+msgid "Take over ticket #%(id)s?"
+msgstr "Ticket #%(id)s übernehmen?"
+
+msgid "Remove the assignment of ticket #%(id)s?"
+msgstr "Zuweisung von Ticket #%(id)s aufheben?"
+
+msgid "Remove assignment"
+msgstr "Zuweisung aufheben"

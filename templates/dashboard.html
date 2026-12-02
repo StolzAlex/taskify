@@ -350,43 +350,54 @@
                 {% endif %}
               </td>
               <td>
-                <span class="badge bg-{{ ticket.status_badge }}">{{ status_label(ticket.status) }}</span>
+                <form method="post" class="dropdown mb-0 status-change"
+                      action="{{ url_for('change_status', ticket_id=ticket.id, next=request.full_path) }}"
+                      data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail.', id=ticket.id, status='__STATUS__') }}">
+                  <input type="hidden" name="status">
+                  <button type="button" class="badge bg-{{ ticket.status_badge }} border-0 status-toggle"
+                          data-bs-toggle="dropdown" aria-expanded="false"
+                          title="{{ _('Change status…') }}"
+                          aria-label="{{ _('Change status of ticket #%(id)s', id=ticket.id) }}">
+                    {{ status_label(ticket.status) }}<i class="bi bi-chevron-down ms-1 small"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-sm">
+                    {% for s in status_choices if s != ticket.status %}
+                    <li><button type="button" class="dropdown-item small" data-status="{{ s }}">{{ status_label(s) }}</button></li>
+                    {% endfor %}
+                  </ul>
+                </form>
               </td>
               <td class="small">
-                {% if ticket.assignee %}
-                  {{ ticket.assignee.username }}
-                {% elif ticket.group_id in responsible_ids and ticket.status in ('open', 'in_progress') %}
-                  <span class="badge bg-warning text-dark" title="{{ _('Unassigned: you are responsible for this project.') }}">
-                    <i class="bi bi-person-badge me-1"></i>{{ _('via project') }}
-                  </span>
-                  <form method="post" class="mt-1"
-                        action="{{ url_for('take_ticket', ticket_id=ticket.id, next=request.full_path) }}">
-                    <button type="submit" class="btn btn-outline-primary btn-sm py-0"
-                            aria-label="{{ _('Take over ticket #%(id)s', id=ticket.id) }}">{{ _('Take over') }}</button>
-                  </form>
-                  <form method="post" class="mt-1"
-                        action="{{ url_for('assign_ticket', ticket_id=ticket.id, next=request.full_path) }}">
-                    <select name="employee_id" class="form-select form-select-sm py-0 w-auto"
-                            aria-label="{{ _('Assign ticket #%(id)s', id=ticket.id) }}"
-                            onchange="if (this.value) this.form.submit()">
-                      <option value="">{{ _('Assign to…') }}</option>
-                      {% for emp in assignable_employees %}
-                      <option value="{{ emp.id }}">{{ emp.username }}</option>
-                      {% endfor %}
-                    </select>
-                  </form>
-                {% elif ticket.status in ('open', 'in_progress') %}
-                  <form method="post" class="mb-0"
-                        action="{{ url_for('assign_ticket', ticket_id=ticket.id, next=request.full_path) }}">
-                    <select name="employee_id" class="form-select form-select-sm py-0 w-auto"
-                            aria-label="{{ _('Assign ticket #%(id)s', id=ticket.id) }}"
-                            onchange="if (this.value) this.form.submit()">
-                      <option value="">{{ _('Assign to…') }}</option>
-                      {% for emp in assignable_employees %}
-                      <option value="{{ emp.id }}">{{ emp.username }}</option>
-                      {% endfor %}
-                    </select>
-                  </form>
+                {% set via_project = not ticket.assignee and ticket.group_id in responsible_ids and ticket.status in ('open', 'in_progress') %}
+                {% if ticket.assignee or ticket.status in ('open', 'in_progress') %}
+                <form method="post" class="dropdown mb-0 assign-change"
+                      action="{{ url_for('assign_ticket', ticket_id=ticket.id, next=request.full_path) }}"
+                      data-take-url="{{ url_for('take_ticket', ticket_id=ticket.id, next=request.full_path) }}"
+                      data-confirm-assign="{{ _('Assign ticket #%(id)s to “%(name)s”? The assignee will be notified by e-mail.', id=ticket.id, name='__NAME__') }}"
+                      data-confirm-take="{{ _('Take over ticket #%(id)s?', id=ticket.id) }}"
+                      data-confirm-remove="{{ _('Remove the assignment of ticket #%(id)s?', id=ticket.id) }}">
+                  <input type="hidden" name="employee_id">
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-start assign-toggle"
+                          data-bs-toggle="dropdown" aria-expanded="false"
+                          aria-label="{{ _('Assign ticket #%(id)s', id=ticket.id) }}">
+                    {% if ticket.assignee %}{{ ticket.assignee.username }}
+                    {% elif via_project %}<span class="badge bg-warning text-dark" title="{{ _('Unassigned: you are responsible for this project.') }}"><i class="bi bi-person-badge me-1"></i>{{ _('via project') }}</span>
+                    {% else %}<span class="text-muted">{{ _('Assign to…') }}</span>{% endif %}<i class="bi bi-chevron-down ms-1 small text-muted"></i>
+                  </button>
+                  <ul class="dropdown-menu">
+                    {% if via_project %}
+                    <li><button type="button" class="dropdown-item small" data-take="1"><i class="bi bi-hand-index me-1"></i>{{ _('Take over') }}</button></li>
+                    <li><hr class="dropdown-divider"></li>
+                    {% endif %}
+                    {% for emp in assignable_employees if not ticket.assignee or emp.id != ticket.assignee.id %}
+                    <li><button type="button" class="dropdown-item small" data-employee="{{ emp.id }}">{{ emp.username }}</button></li>
+                    {% endfor %}
+                    {% if ticket.assignee %}
+                    <li><hr class="dropdown-divider"></li>
+                    <li><button type="button" class="dropdown-item small text-danger" data-employee="">{{ _('Remove assignment') }}</button></li>
+                    {% endif %}
+                  </ul>
+                </form>
                 {% else %}
                   <span class="text-muted">—</span>
                 {% endif %}
@@ -591,4 +602,30 @@
   </div><!-- /dash-feed -->
 
 </div><!-- /dash-grid -->
+<script>
+  // Changing the status from the list sends e-mails, so ask first
+  document.querySelectorAll('.status-change').forEach(form => {
+    // fixed positioning keeps the menu from being clipped by the scrolling table
+    new bootstrap.Dropdown(form.querySelector('.status-toggle'), { popperConfig: { strategy: 'fixed' } });
+    form.querySelectorAll('[data-status]').forEach(item => item.addEventListener('click', () => {
+      if (!confirm(form.dataset.confirm.replace('__STATUS__', item.textContent.trim()))) return;
+      form.elements.status.value = item.dataset.status;
+      form.submit();
+    }));
+  });
+
+  // Same for the assignee: ask before anything is changed
+  document.querySelectorAll('.assign-change').forEach(form => {
+    new bootstrap.Dropdown(form.querySelector('.assign-toggle'), { popperConfig: { strategy: 'fixed' } });
+    form.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', () => {
+      let msg;
+      if (item.dataset.take) { msg = form.dataset.confirmTake; form.action = form.dataset.takeUrl; }
+      else if (item.dataset.employee === '') msg = form.dataset.confirmRemove;
+      else msg = form.dataset.confirmAssign.replace('__NAME__', item.textContent.trim());
+      if (!confirm(msg)) return;
+      form.elements.employee_id.value = item.dataset.employee || '';
+      form.submit();
+    }));
+  });
+</script>
 {% endblock %}

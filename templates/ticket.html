@@ -368,12 +368,10 @@
               <input type="radio" class="btn-check" name="aiTone" id="toneSteps" value="steps" autocomplete="off">
               <label class="btn btn-outline-secondary" for="toneSteps">{{ _('Steps') }}</label>
             </div>
-            <button type="button" id="aiReviseBtn" class="btn btn-outline-secondary btn-sm" disabled
-                    title="{{ _('Rework the text in the editor') }}">
-              <i class="bi bi-pencil-square me-1"></i>{{ _('Revise draft') }}
-            </button>
-            <button type="button" id="aiSuggestBtn" class="btn btn-outline-secondary btn-sm">
-              <i class="bi bi-stars me-1"></i>{{ _('Suggest reply') }}
+            <button type="button" id="aiReplyBtn" class="btn btn-outline-secondary btn-sm"
+                    data-label-new="{{ _('Suggest reply') }}" data-label-revise="{{ _('Revise draft') }}"
+                    data-title-new="{{ _('Write a new reply') }}" data-title-revise="{{ _('Rework the text in the editor') }}">
+              <i class="bi bi-stars me-1"></i><span class="ai-reply-label">{{ _('Suggest reply') }}</span>
             </button>
           </div>
           {% endif %}
@@ -869,19 +867,24 @@
     }
   }
 
-  // Reply: a new suggestion, or a rework of the text already in the editor
-  const suggestBtn = document.getElementById('aiSuggestBtn');
-  const reviseBtn  = document.getElementById('aiReviseBtn');
-  const undoBtn    = document.getElementById('aiUndoBtn');
+  // Reply: one button. An empty editor gets a new suggestion, text in it is reworked
+  const replyBtn = document.getElementById('aiReplyBtn');
+  const undoBtn  = document.getElementById('aiUndoBtn');
   let previousReply = null;
   const hasDraft = () => quill.getText().trim().length > 0;
-  quill.on('text-change', () => { if (!aiRunning.size) reviseBtn.disabled = !hasDraft(); });
+  function syncReplyBtn() {
+    if (aiRunning.has(replyBtn)) return;
+    const revise = hasDraft();
+    replyBtn.querySelector('.ai-reply-label').textContent = revise ? replyBtn.dataset.labelRevise : replyBtn.dataset.labelNew;
+    replyBtn.title = revise ? replyBtn.dataset.titleRevise : replyBtn.dataset.titleNew;
+  }
+  quill.on('text-change', syncReplyBtn);
+  syncReplyBtn();
 
-  function aiReply(btn, revise) {
-    const other = revise ? suggestBtn : reviseBtn;
-    aiRun(btn, async signal => {
+  replyBtn.addEventListener('click', () => {
+    const revise = hasDraft();
+    aiRun(replyBtn, async signal => {
       const before = quill.getContents();
-      const hadText = hasDraft();
       const body = {
         tone: (document.querySelector('input[name="aiTone"]:checked') || {}).value || 'formal',
         instruction: aiHintOf('aiHint'),
@@ -889,7 +892,6 @@
       if (revise) body.draft = quill.getText().trim();
       let text = '';
       let complete = false;
-      other.disabled = true;
       quill.disable();
       try {
         // The editor keeps its text until the first piece of the answer arrives
@@ -899,19 +901,15 @@
       } finally {
         // Never leave half a rework behind in place of the original draft
         if (!complete && revise) quill.setContents(before);
-        if (hadText && text && (complete || !revise)) {
+        if (revise && text && complete) {
           previousReply = before;
           undoBtn.classList.remove('d-none');
         }
         quill.enable();
-        suggestBtn.disabled = false;
-        reviseBtn.disabled = !hasDraft();
       }
       quill.setSelection(quill.getLength());
-    });
-  }
-  suggestBtn.addEventListener('click', () => aiReply(suggestBtn, false));
-  reviseBtn.addEventListener('click', () => aiReply(reviseBtn, true));
+    }).then(syncReplyBtn);
+  });
   undoBtn.addEventListener('click', () => {
     quill.setContents(previousReply);
     undoBtn.classList.add('d-none');

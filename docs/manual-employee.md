@@ -111,7 +111,7 @@ Every status change sends an update email to the submitter.
 
 ## 6. Assigning Tickets
 
-Use the *Assignee* panel in the sidebar. Select an employee and click **Assign**. The assigned employee receives an email notification. Select *Unassigned* to remove the current assignee.
+Use the *Assignee* panel in the sidebar. Select an employee and click **Assign**. The assigned employee receives an email notification. Select *Unassigned* to remove the current assignee. In the **ticket list** you can do this directly: clicking the assignee opens a menu to assign, take over or remove, and clicking the status badge opens a menu to change the status. Every change asks for confirmation first; assigning and status changes mention that an e-mail is sent.
 
 ---
 
@@ -135,7 +135,7 @@ If a customer belongs to **exactly one** project, their tickets get it automatic
 
 ### AI assistance
 
-If the AI features are enabled, a field for an optional **direction** sits below the reply editor. **Suggest reply** writes a new answer; **Revise draft** improves the text already in the editor while keeping its content and commitments. **Restore previous text** brings your own text back; the revised version loses formatting. The **briefing** and the **title suggestion** take hints too. Check every suggestion before sending it. **Internal notes** are not given to the AI for reply suggestions and revisions; the briefing still uses them.
+If the AI features are enabled, a field for an optional **direction** sits below the reply editor. One button does both: with an empty editor it reads **Suggest reply** and writes a new answer. With text already in the editor it reads **Revise draft** and improves that text while keeping its content and commitments; the direction then acts as an instruction, such as "friendlier" or "shorter". To get a completely new answer, clear the editor first. **Restore previous text** brings your own text back; the revised version loses formatting. The **briefing** and the **title suggestion** take hints too. Check every suggestion before sending it. **Internal notes** are not given to the AI for reply suggestions and revisions; the briefing still uses them.
 
 Under **AI instructions** in the user menu you can set your own system prompt for replies, for example greeting, form of address, length or signature. It applies to *Suggest reply* and *Revise draft*, only to you. Without an entry the default applies.
 
