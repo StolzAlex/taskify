@@ -370,6 +370,14 @@ code { --bs-code-color: var(--bs-secondary-color); }
   min-height: 120px;
 }
 
+/* Images pasted/inserted via the editor never exceed the container width */
+.ql-editor img,
+.ticket-body img,
+.message-body img {
+  max-width: 100%;
+  height: auto;
+}
+
 /* Validation state for Quill editors */
 .ql-editor.is-invalid,
 .ql-container.ql-snow:has(.ql-editor.is-invalid) {

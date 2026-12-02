@@ -1,6 +1,7 @@
 import email as _email_lib
 import email.utils
 import fcntl
+import base64
 import html
 import imaplib
 import os
@@ -41,8 +42,9 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
 from config import Config
+from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
-from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch
+from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -207,6 +209,68 @@ def _send_attachment(ticket_id, filename, download_name):
     inline = os.path.splitext(filename)[1].lower() in _INLINE_EXTENSIONS
     return send_from_directory(upload_dir, filename, download_name=download_name,
                                as_attachment=not inline)
+
+
+_DATA_IMG_RE = re.compile(
+    r'data:image/(png|jpe?g|gif|webp);base64,([A-Za-z0-9+/=\s]+)', re.IGNORECASE)
+_INLINE_URL_RE = re.compile(r'/inline/([0-9a-f]{32})\.(png|jpg|gif|webp)')
+
+
+def _externalize_images(ticket_id, body):
+    """Move base64 images of ``body`` to uploads/<ticket_id>/inline/ and link them.
+
+    The HTML keeps a ticket-independent URL (/inline/<uuid>.<ext>), so bodies stay
+    valid when tickets are renumbered; the InlineImage row maps it to the ticket.
+    """
+    if not body or 'data:image/' not in body:
+        return body
+    folder = os.path.join(app.config['UPLOAD_FOLDER'], str(ticket_id), 'inline')
+
+    def store(m):
+        try:
+            data = base64.b64decode(re.sub(r'\s+', '', m.group(2)), validate=True)
+        except ValueError:
+            return m.group(0)
+        ext = {'jpeg': 'jpg'}.get(m.group(1).lower(), m.group(1).lower())
+        if ext == 'jpe':
+            ext = 'jpg'
+        image_id = uuid.uuid4().hex
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, f'{image_id}.{ext}'), 'wb') as fh:
+            fh.write(data)
+        db.session.add(InlineImage(id=image_id, ticket_id=ticket_id, ext=ext))
+        return f'/inline/{image_id}.{ext}'
+
+    return _DATA_IMG_RE.sub(store, body)
+
+
+@event.listens_for(db.session, 'after_flush')
+def _collect_inline_images(session, _ctx):
+    for obj in list(session.new) + list(session.dirty):
+        if isinstance(obj, (Ticket, Message)) and 'data:image/' in (obj.body or ''):
+            session.info.setdefault('inline_todo', []).append(obj)
+
+
+@event.listens_for(db.session, 'after_flush_postexec')
+def _externalize_after_flush(session, _ctx):
+    todo = session.info.pop('inline_todo', [])
+    for obj in todo:
+        ticket_id = obj.id if isinstance(obj, Ticket) else obj.ticket_id
+        obj.body = _externalize_images(ticket_id, obj.body)
+
+
+@app.route('/inline/<image_id>.<ext>')
+def serve_inline_image(image_id, ext):
+    """Serve an editor image. The unguessable id acts as the access token, so the
+    image also works on the token status page and in e-mails."""
+    img = db.session.get(InlineImage, image_id) or abort(404)
+    if img.ext != ext:
+        abort(404)
+    resp = send_from_directory(
+        os.path.join(app.config['UPLOAD_FOLDER'], str(img.ticket_id), 'inline'),
+        f'{img.id}.{img.ext}', max_age=86400)
+    resp.headers['Content-Security-Policy'] = "default-src 'none'"
+    return resp
 
 
 def _safe_next(fallback):
@@ -2715,6 +2779,7 @@ def _hard_delete_ticket(ticket_id):
     try:
         for att in Attachment.query.filter_by(ticket_id=ticket_id).all():
             db.session.delete(att)
+        InlineImage.query.filter_by(ticket_id=ticket_id).delete()
         for msg in Message.query.filter_by(ticket_id=ticket_id).all():
             db.session.delete(msg)
         TicketEvent.query.filter_by(ticket_id=ticket_id).delete()
@@ -3051,7 +3116,8 @@ def admin_renumber_tickets():
         flash(_('Tickets are already numbered consecutively — nothing to do.'), 'info')
         return redirect(url_for('admin_employees'))
 
-    child_tables = ['messages', 'assignments', 'ticket_events', 'ticket_watches', 'attachments']
+    child_tables = ['messages', 'assignments', 'ticket_events', 'ticket_watches', 'attachments',
+                    'inline_images']
     max_id = max(mapping.keys())
     offset = max_id + 10000
 
@@ -3907,6 +3973,35 @@ def admin_tests():
             return 'pass', f'Audit event logged for ticket #{t.id}', steps
         return _with_ticket('[test] Audit event', body)
     check('Functional: Ticket', 'Audit event', func_ticket_audit_event)
+
+    def func_ticket_inline_images():
+        def body(t, steps):
+            png = base64.b64encode(b'\x89PNG\r\n\x1a\nsentinel').decode()
+            msg = Message(ticket_id=t.id, employee_id=current_user.id, is_customer_visible=False,
+                          body=f'<p><img src="data:image/png;base64,{png}"></p>')
+            db.session.add(msg)
+            db.session.commit()
+            m = _INLINE_URL_RE.search(msg.body)
+            assert m, 'Image was not externalized'
+            assert 'base64' not in msg.body
+            steps.add(f'Pasted image replaced by {m.group(0)} ✓')
+            path = os.path.join(app.config['UPLOAD_FOLDER'], str(t.id), 'inline',
+                                f'{m.group(1)}.{m.group(2)}')
+            assert os.path.isfile(path)
+            steps.add('File stored in uploads/<ticket>/inline/ ✓')
+            assert db.session.get(InlineImage, m.group(1)).ticket_id == t.id
+            steps.add('InlineImage row maps to the ticket ✓')
+            with app.app_context():
+                status = app.test_client().get(m.group(0)).status_code
+            assert status == 200, f'Image URL returned HTTP {status}'
+            steps.add('Image URL served (HTTP 200) ✓')
+            _hard_delete_ticket(t.id)
+            assert InlineImage.query.filter_by(ticket_id=t.id).count() == 0
+            assert not os.path.exists(path)
+            steps.add('Row and file removed with the ticket ✓')
+            return 'pass', 'Editor image stored as file and served via /inline/', steps
+        return _with_ticket('[test] Inline images', body)
+    check('Functional: Ticket', 'Editor images stored as files', func_ticket_inline_images)
 
     def func_ticket_delete_cascade():
         def body(t, steps):
@@ -6171,6 +6266,21 @@ def _imap_poll_loop():
             backoff = min(interval * (2 ** failures), 3600)
             app.logger.error(f'[IMAP] Poll loop error (attempt {failures}, retry in {backoff}s): {exc}')
             time.sleep(backoff)
+
+
+@app.cli.command('externalize-images')
+def externalize_images_command():
+    """Move base64 images in existing tickets/messages to files in uploads/."""
+    n = 0
+    for model in (Ticket, Message):
+        for obj in model.query.filter(model.body.like('%data:image/%')).all():
+            ticket_id = obj.id if model is Ticket else obj.ticket_id
+            new = _externalize_images(ticket_id, obj.body)
+            if new != obj.body:
+                obj.body = new
+                n += 1
+        db.session.commit()
+    click.echo(f'{n} bodies updated.')
 
 
 @app.cli.command('reset-admin')

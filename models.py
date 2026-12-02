@@ -207,6 +207,16 @@ class TicketWatch(db.Model):
     customer = db.relationship('Customer', backref='watches')
 
 
+class InlineImage(db.Model):
+    """An image pasted into a rich-text body; the file lives in uploads/<ticket_id>/inline/."""
+    __tablename__ = 'inline_images'
+
+    id = db.Column(db.String(32), primary_key=True)            # uuid4 hex, unguessable
+    ticket_id = db.Column(db.Integer, db.ForeignKey('tickets.id'), nullable=False, index=True)
+    ext = db.Column(db.String(5), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
 class Attachment(db.Model):
     __tablename__ = 'attachments'
 
