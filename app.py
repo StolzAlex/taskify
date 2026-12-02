@@ -4948,6 +4948,7 @@ def admin_tests():
             steps.add(f'POST status with next={back} → {r.status_code} {r.headers.get("Location")}')
             assert r.status_code == 302 and r.headers['Location'].endswith(back), \
                 'Status change must return to the list'
+            db.session.expire_all()
             assert db.session.get(Ticket, tid).status == 'in_progress', 'Status not changed'
             steps.add('Status changed, redirected back to the list ✓')
 
