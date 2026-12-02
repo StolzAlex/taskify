@@ -4941,7 +4941,8 @@ def admin_tests():
 
             def post(path, data, nxt):
                 with app.app_context(), _mock_patch('app.send_email'):
-                    return c.post(f'{path}?next={nxt}', data=data, follow_redirects=False)
+                    return c.post(path, query_string={'next': nxt}, data=data,
+                                  follow_redirects=False)
 
             r = post(f'/tickets/{tid}/status', {'status': 'in_progress'}, back)
             steps.add(f'POST status with next={back} → {r.status_code} {r.headers.get("Location")}')
