@@ -364,6 +364,29 @@
                     <button type="submit" class="btn btn-outline-primary btn-sm py-0"
                             aria-label="{{ _('Take over ticket #%(id)s', id=ticket.id) }}">{{ _('Take over') }}</button>
                   </form>
+                  <form method="post" class="mt-1"
+                        action="{{ url_for('assign_ticket', ticket_id=ticket.id, next=request.full_path) }}">
+                    <select name="employee_id" class="form-select form-select-sm py-0 w-auto"
+                            aria-label="{{ _('Assign ticket #%(id)s', id=ticket.id) }}"
+                            onchange="if (this.value) this.form.submit()">
+                      <option value="">{{ _('Assign to…') }}</option>
+                      {% for emp in assignable_employees %}
+                      <option value="{{ emp.id }}">{{ emp.username }}</option>
+                      {% endfor %}
+                    </select>
+                  </form>
+                {% elif ticket.status in ('open', 'in_progress') %}
+                  <form method="post" class="mb-0"
+                        action="{{ url_for('assign_ticket', ticket_id=ticket.id, next=request.full_path) }}">
+                    <select name="employee_id" class="form-select form-select-sm py-0 w-auto"
+                            aria-label="{{ _('Assign ticket #%(id)s', id=ticket.id) }}"
+                            onchange="if (this.value) this.form.submit()">
+                      <option value="">{{ _('Assign to…') }}</option>
+                      {% for emp in assignable_employees %}
+                      <option value="{{ emp.id }}">{{ emp.username }}</option>
+                      {% endfor %}
+                    </select>
+                  </form>
                 {% else %}
                   <span class="text-muted">—</span>
                 {% endif %}

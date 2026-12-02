@@ -2149,13 +2149,14 @@ def change_status(ticket_id):
 @login_required
 def assign_ticket(ticket_id):
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
+    back = _safe_next(url_for('ticket_detail', ticket_id=ticket_id))
     old_assignee = ticket.assignee.username if ticket.assignee else None
     employee_id = request.form.get('employee_id', type=int)
     if employee_id:
         emp = db.session.get(Employee, employee_id)
         if not emp or not emp.is_active:
             flash(_('Invalid employee.'), 'danger')
-            return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+            return redirect(back)
         if ticket.assignment:
             ticket.assignment.employee_id = employee_id
             ticket.assignment.assigned_at = datetime.utcnow()
@@ -2174,7 +2175,7 @@ def assign_ticket(ticket_id):
     if employee_id and emp and new_assignee != old_assignee and emp.id != current_user.id:
         notify_assignee_assigned(ticket, emp)
     flash(_('Assignment updated.'), 'success')
-    return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+    return redirect(back)
 
 
 @app.route('/tickets/<int:ticket_id>/take', methods=['POST'])
@@ -3973,6 +3974,29 @@ def admin_tests():
             return 'pass', f'Audit event logged for ticket #{t.id}', steps
         return _with_ticket('[test] Audit event', body)
     check('Functional: Ticket', 'Audit event', func_ticket_audit_event)
+
+    def func_ticket_assign_from_list():
+        def body(t, steps):
+            emp_id = current_user.id
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(emp_id)
+                sess['_fresh']   = True
+            with app.app_context():
+                r = c.post(f'/tickets/{t.id}/assign?next=/dashboard',
+                           data={'employee_id': emp_id})
+                assert r.status_code == 302 and r.headers['Location'].endswith('/dashboard'), \
+                    f'Expected redirect to the list, got {r.status_code} {r.headers.get("Location")}'
+                steps.add('POST assign with next=/dashboard → redirected back to the list ✓')
+                db.session.expire_all()
+                assert db.session.get(Ticket, t.id).assignee.id == emp_id
+                steps.add('Assignment saved ✓')
+                r = c.post(f'/tickets/{t.id}/assign?next=//evil.example', data={'employee_id': ''})
+                assert 'evil.example' not in r.headers['Location']
+                steps.add('External next= URL ignored ✓')
+            return 'pass', 'Ticket assigned from the list and redirected back safely', steps
+        return _with_ticket('[test] Assign from list', body)
+    check('Functional: Ticket', 'Assign from ticket list', func_ticket_assign_from_list)
 
     def func_ticket_inline_images():
         def body(t, steps):

@@ -2344,3 +2344,10 @@ msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Kunden senden?"
 #~ msgid "Avg. Rating"
 #~ msgstr "Ø Bewertung"
 
+
+#, python-format
+msgid "Assign ticket #%(id)s"
+msgstr "Ticket #%(id)s zuweisen"
+
+msgid "Assign to…"
+msgstr "Zuweisen an…"
