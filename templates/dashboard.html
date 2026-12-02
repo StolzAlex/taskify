@@ -369,7 +369,6 @@
               </td>
               <td class="small">
                 {% set via_project = not ticket.assignee and ticket.group_id in responsible_ids and ticket.status in ('open', 'in_progress') %}
-                {% if ticket.assignee or ticket.status in ('open', 'in_progress') %}
                 <form method="post" class="dropdown mb-0 assign-change"
                       action="{{ url_for('assign_ticket', ticket_id=ticket.id, next=request.full_path) }}"
                       data-take-url="{{ url_for('take_ticket', ticket_id=ticket.id, next=request.full_path) }}"
@@ -398,9 +397,6 @@
                     {% endif %}
                   </ul>
                 </form>
-                {% else %}
-                  <span class="text-muted">—</span>
-                {% endif %}
               </td>
               <td class="text-nowrap small"
                   title="{{ _('Updated') }}: {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}&#10;{{ _('Created') }}: {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}">
