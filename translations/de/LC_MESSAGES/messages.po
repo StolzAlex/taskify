@@ -2351,3 +2351,6 @@ msgstr "Ticket #%(id)s zuweisen"
 
 msgid "Assign to…"
 msgstr "Zuweisen an…"
+
+msgid "Some attachments were too large to send by email. You can view them at:"
+msgstr "Einige Anhänge waren zu groß für den E-Mail-Versand. Sie sind hier abrufbar:"

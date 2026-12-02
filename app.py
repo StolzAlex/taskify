@@ -29,6 +29,7 @@ import nh3
 import requests as http_requests
 from authlib.integrations.flask_client import OAuth
 import json
+import mimetypes
 from flask import (Flask, render_template, request, redirect, url_for,
                    flash, abort, send_from_directory, session, jsonify,
                    Response, stream_with_context)
@@ -455,7 +456,7 @@ def load_user(user_id):
 # Email helpers
 # ---------------------------------------------------------------------------
 
-def send_email(subject, recipients, body_text, body_html=None, silent=False):
+def send_email(subject, recipients, body_text, body_html=None, silent=False, files=None):
     """Send an email and flash the result unless silent=True.
 
     silent=True is used for background notifications (watchers, customer-side
@@ -464,6 +465,8 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False):
     try:
         msg = MailMessage(subject=subject, recipients=recipients, body=body_text,
                           html=body_html)
+        for name, content_type, data in (files.files if files else []):
+            msg.attach(name, content_type, data)
         mail.send(msg)
         if app.config.get('MAIL_SUPPRESS_SEND') or app.config.get('TESTING'):
             app.logger.info(f'Email suppressed (MAIL_SUPPRESS_SEND) to {recipients}: {subject}')
@@ -482,6 +485,41 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False):
             flash(_('Email to %(addr)s could not be sent (%(error)s).',
                     addr=', '.join(recipients), error=str(e)), 'danger')
         return False
+
+
+_MAIL_ATTACHMENT_LIMIT = 10 * 1024 * 1024   # all files of one e-mail together
+
+
+class MailFiles:
+    """Files attached to a customer e-mail; ``skipped`` counts those over the limit."""
+    def __init__(self, files=None, skipped=0):
+        self.files = files or []
+        self.skipped = skipped
+
+
+def _message_mail_files(msg):
+    """Collect the editor images and attachments of a message for an e-mail."""
+    candidates = []   # (name, path)
+    folder = os.path.join(app.config['UPLOAD_FOLDER'], str(msg.ticket_id))
+    for n, m in enumerate(_INLINE_URL_RE.finditer(msg.body or ''), 1):
+        candidates.append((f'image-{n}.{m.group(2)}',
+                           os.path.join(folder, 'inline', f'{m.group(1)}.{m.group(2)}')))
+    for att in msg.attachments.all():
+        candidates.append((att.original_filename, os.path.join(folder, att.filename)))
+    files, total, skipped = [], 0, 0
+    for name, path in candidates:
+        try:
+            size = os.path.getsize(path)
+            if total + size > _MAIL_ATTACHMENT_LIMIT:
+                skipped += 1
+                continue
+            with open(path, 'rb') as fh:
+                data = fh.read()
+        except OSError:
+            continue
+        total += size
+        files.append((name, mimetypes.guess_type(name)[0] or 'application/octet-stream', data))
+    return MailFiles(files, skipped)
 
 
 def notify_submitter_confirmation(ticket):
@@ -505,7 +543,7 @@ def notify_submitter_confirmation(ticket):
         )
 
 
-def notify_submitter_update(ticket, extra_message=None):
+def notify_submitter_update(ticket, extra_message=None, files=None):
     status_url = url_for('ticket_status', token=ticket.token, _external=True)
     locale = getattr(ticket, 'locale', None) or 'en'
     with force_locale(locale):
@@ -518,6 +556,8 @@ def notify_submitter_update(ticket, extra_message=None):
         )
         if extra_message:
             body += f"{_('Message from support:')}\n{extra_message}\n\n"
+        if files and files.skipped:
+            body += f"{_('Some attachments were too large to send by email. You can view them at:')}\n{status_url}\n\n"
         if ticket.status in ('resolved', 'closed'):
             body += _('This ticket is now closed. No further action is required on your part.')
         else:
@@ -526,6 +566,7 @@ def notify_submitter_update(ticket, extra_message=None):
             subject=f"[{app.config['APP_NAME']}] {subj}",
             recipients=[ticket.submitter_email],
             body_text=body,
+            files=files,
         )
 
 
@@ -598,7 +639,7 @@ def notify_assignee_assigned(ticket, employee):
 
 
 def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=False,
-                    customer_extra_message=None, notify_customers=True):
+                    customer_extra_message=None, notify_customers=True, files=None):
     """Notify all watchers of a ticket update.
 
     Employee watchers receive the internal ``subject``/``body`` email.
@@ -640,12 +681,15 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                 )
                 if customer_extra_message:
                     cust_body += f"{_('Message from support:')}\n{customer_extra_message}\n\n"
+                if files and files.skipped:
+                    cust_body += f"{_('Some attachments were too large to send by email. You can view them at:')}\n{portal_url}\n\n"
                 cust_body += f"{_('View your tickets at:')}\n{portal_url}"
             send_email(
                 subject=f"[{app.config['APP_NAME']}] {cust_subj}",
                 recipients=[w.customer.email],
                 body_text=cust_body,
                 silent=True,
+                files=files,
             )
             notified.append(w.customer.name)
     if notified and not silent:
@@ -2056,8 +2100,9 @@ def add_message(ticket_id):
     db.session.commit()
     plain     = _html_to_text(body)
     mentioned = set(re.findall(r'data-mention="([^"]+)"', body))
+    mail_files = _message_mail_files(msg) if is_visible else None
     if is_visible:
-        notify_submitter_update(ticket, extra_message=plain)
+        notify_submitter_update(ticket, extra_message=plain, files=mail_files)
     notify_watchers(
         ticket,
         subject=f"[{app.config['APP_NAME']}] Neue Nachricht \u2013 Ticket #{ticket.id}: {ticket.subject}",
@@ -2067,6 +2112,7 @@ def add_message(ticket_id):
         exclude_employee_id=current_user.id,
         notify_customers=is_visible,
         customer_extra_message=plain if is_visible else None,
+        files=mail_files,
     )
     notify_mentions(ticket, mentioned, sender_id=current_user.id)
     flash(_('Message added.'), 'success')
@@ -4722,6 +4768,37 @@ def admin_tests():
                 return 'fail', f'{type(e).__name__}: {e}', steps
         return _with_employee('sentinel-del-emp', body_emp)
     check('Email: Ticket events', 'Deleted ticket cascade (no email)', email_deleted_ticket_cascade)
+
+    def email_message_files_attached():
+        def body(t, steps):
+            png = base64.b64encode(b'\x89PNG\r\n\x1a\nsentinel').decode()
+            msg = Message(ticket_id=t.id, employee_id=current_user.id, is_customer_visible=True,
+                          body=f'<p>x</p><img src="data:image/png;base64,{png}">')
+            db.session.add(msg)
+            db.session.flush()
+            folder = os.path.join(app.config['UPLOAD_FOLDER'], str(t.id))
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, 'sentinel.txt'), 'wb') as fh:
+                fh.write(b'data')
+            db.session.add(Attachment(ticket_id=t.id, message_id=msg.id, filename='sentinel.txt',
+                                      original_filename='report.txt', size=4))
+            db.session.commit()
+            files = _message_mail_files(msg)
+            names = [f[0] for f in files.files]
+            assert names == ['image-1.png', 'report.txt'], f'Unexpected files: {names}'
+            steps.add(f'Collected {names} ✓')
+            global _MAIL_ATTACHMENT_LIMIT
+            old = _MAIL_ATTACHMENT_LIMIT
+            _MAIL_ATTACHMENT_LIMIT = 10
+            try:
+                limited = _message_mail_files(msg)
+            finally:
+                _MAIL_ATTACHMENT_LIMIT = old
+            assert limited.skipped >= 1 and len(limited.files) < len(files.files)
+            steps.add(f'Size limit skips oversized files ({limited.skipped} skipped) ✓')
+            return 'pass', 'Editor images and attachments are collected for customer e-mails', steps
+        return _with_ticket('[test] Mail files', body)
+    check('Email: Ticket events', 'Message images and attachments attached', email_message_files_attached)
 
     # ── Security tests ────────────────────────────────────────────────────────
     # Use a test client so we can make real HTTP requests without needing a
