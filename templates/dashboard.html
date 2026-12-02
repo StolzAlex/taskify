@@ -603,29 +603,32 @@
 
 </div><!-- /dash-grid -->
 <script>
-  // Changing the status from the list sends e-mails, so ask first
-  document.querySelectorAll('.status-change').forEach(form => {
-    // fixed positioning keeps the menu from being clipped by the scrolling table
-    new bootstrap.Dropdown(form.querySelector('.status-toggle'), { popperConfig: { strategy: 'fixed' } });
-    form.querySelectorAll('[data-status]').forEach(item => item.addEventListener('click', () => {
-      if (!confirm(form.dataset.confirm.replace('__STATUS__', item.textContent.trim()))) return;
-      form.elements.status.value = item.dataset.status;
-      form.submit();
-    }));
-  });
+  // base.html loads Bootstrap after the page content, so wait until it is there
+  document.addEventListener('DOMContentLoaded', () => {
+    // Changing the status from the list sends e-mails, so ask first
+    document.querySelectorAll('.status-change').forEach(form => {
+      // fixed positioning keeps the menu from being clipped by the scrolling table
+      new bootstrap.Dropdown(form.querySelector('.status-toggle'), { popperConfig: { strategy: 'fixed' } });
+      form.querySelectorAll('[data-status]').forEach(item => item.addEventListener('click', () => {
+        if (!confirm(form.dataset.confirm.replace('__STATUS__', item.textContent.trim()))) return;
+        form.elements.status.value = item.dataset.status;
+        form.submit();
+      }));
+    });
 
-  // Same for the assignee: ask before anything is changed
-  document.querySelectorAll('.assign-change').forEach(form => {
-    new bootstrap.Dropdown(form.querySelector('.assign-toggle'), { popperConfig: { strategy: 'fixed' } });
-    form.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', () => {
-      let msg;
-      if (item.dataset.take) { msg = form.dataset.confirmTake; form.action = form.dataset.takeUrl; }
-      else if (item.dataset.employee === '') msg = form.dataset.confirmRemove;
-      else msg = form.dataset.confirmAssign.replace('__NAME__', item.textContent.trim());
-      if (!confirm(msg)) return;
-      form.elements.employee_id.value = item.dataset.employee || '';
-      form.submit();
-    }));
+    // Same for the assignee: ask before anything is changed
+    document.querySelectorAll('.assign-change').forEach(form => {
+      new bootstrap.Dropdown(form.querySelector('.assign-toggle'), { popperConfig: { strategy: 'fixed' } });
+      form.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', () => {
+        let msg;
+        if (item.dataset.take) { msg = form.dataset.confirmTake; form.action = form.dataset.takeUrl; }
+        else if (item.dataset.employee === '') msg = form.dataset.confirmRemove;
+        else msg = form.dataset.confirmAssign.replace('__NAME__', item.textContent.trim());
+        if (!confirm(msg)) return;
+        form.elements.employee_id.value = item.dataset.employee || '';
+        form.submit();
+      }));
+    });
   });
 </script>
 {% endblock %}
