@@ -602,15 +602,54 @@
   </div><!-- /dash-feed -->
 
 </div><!-- /dash-grid -->
+<!-- Confirmation for status and assignee changes made from the list -->
+<div class="modal fade" id="listConfirm" tabindex="-1" aria-labelledby="listConfirmTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-body p-4">
+        <div class="d-flex gap-3">
+          <div class="flex-shrink-0 rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center"
+               style="width:2.75rem;height:2.75rem;"><i class="bi bi-arrow-repeat fs-4"></i></div>
+          <div>
+            <h5 class="modal-title mb-1" id="listConfirmTitle">{{ _('Confirm change') }}</h5>
+            <p class="mb-0 text-muted" id="listConfirmText"></p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-4 pb-4">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+        <button type="button" class="btn btn-primary btn-sm" id="listConfirmOk">{{ _('Confirm') }}</button>
+      </div>
+    </div>
+  </div>
+</div>
 <script>
   // base.html loads Bootstrap after the page content, so wait until it is there
   document.addEventListener('DOMContentLoaded', () => {
+    // Styled dialog instead of the browser's: resolves true only on "Confirm"
+    const confirmEl = document.getElementById('listConfirm');
+    const confirmModal = new bootstrap.Modal(confirmEl);
+    function askConfirm(message) {
+      return new Promise(resolve => {
+        let answer = false;
+        const ok = document.getElementById('listConfirmOk');
+        document.getElementById('listConfirmText').textContent = message;
+        const onOk = () => { answer = true; confirmModal.hide(); };
+        ok.addEventListener('click', onOk);
+        confirmEl.addEventListener('hidden.bs.modal', () => {
+          ok.removeEventListener('click', onOk);
+          resolve(answer);
+        }, { once: true });
+        confirmModal.show();
+      });
+    }
+
     // Changing the status from the list sends e-mails, so ask first
     document.querySelectorAll('.status-change').forEach(form => {
       // fixed positioning keeps the menu from being clipped by the scrolling table
       new bootstrap.Dropdown(form.querySelector('.status-toggle'), { popperConfig: { strategy: 'fixed' } });
-      form.querySelectorAll('[data-status]').forEach(item => item.addEventListener('click', () => {
-        if (!confirm(form.dataset.confirm.replace('__STATUS__', item.textContent.trim()))) return;
+      form.querySelectorAll('[data-status]').forEach(item => item.addEventListener('click', async () => {
+        if (!await askConfirm(form.dataset.confirm.replace('__STATUS__', item.textContent.trim()))) return;
         form.elements.status.value = item.dataset.status;
         form.submit();
       }));
@@ -619,12 +658,12 @@
     // Same for the assignee: ask before anything is changed
     document.querySelectorAll('.assign-change').forEach(form => {
       new bootstrap.Dropdown(form.querySelector('.assign-toggle'), { popperConfig: { strategy: 'fixed' } });
-      form.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', () => {
+      form.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', async () => {
         let msg;
         if (item.dataset.take) { msg = form.dataset.confirmTake; form.action = form.dataset.takeUrl; }
         else if (item.dataset.employee === '') msg = form.dataset.confirmRemove;
         else msg = form.dataset.confirmAssign.replace('__NAME__', item.textContent.trim());
-        if (!confirm(msg)) return;
+        if (!await askConfirm(msg)) return;
         form.elements.employee_id.value = item.dataset.employee || '';
         form.submit();
       }));

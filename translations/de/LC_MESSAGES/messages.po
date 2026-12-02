@@ -2378,3 +2378,9 @@ msgstr "Zuweisung von Ticket #%(id)s aufheben?"
 
 msgid "Remove assignment"
 msgstr "Zuweisung aufheben"
+
+msgid "Confirm change"
+msgstr "Änderung bestätigen"
+
+msgid "Confirm"
+msgstr "Bestätigen"
