@@ -83,6 +83,8 @@ BEDROCK_MODEL_ID=eu.anthropic.claude-haiku-5-5
 
 Narrow the resources to the models you actually use.
 
+**Images:** reply suggestions and briefings also send the images embedded in the ticket, so that the model can read screenshots (up to 20, the newest first; small icons and images in folded signatures are left out, large ones are scaled down). Images of internal notes only go into briefings. Screenshots can show names, customer data or passwords; set `AI_IMAGES=false` to send text only, which is also necessary for models without image input. Ollama always gets text only.
+
 If a button reports an error, the details are in the server log (`journalctl -u taskify`). Ticket subjects, descriptions and messages, **including internal notes**, are sent to AWS. An inference profile may process them in other regions than the one configured.
 
 ### Email in development

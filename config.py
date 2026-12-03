@@ -85,6 +85,8 @@ class Config:
     BEDROCK_MAX_TOKENS  = int(os.environ.get('BEDROCK_MAX_TOKENS', 16000))
     BEDROCK_EFFORT      = os.environ.get('BEDROCK_EFFORT', '')  # Claude: low…max; empty: model default
     BEDROCK_TEMPERATURE = os.environ.get('BEDROCK_TEMPERATURE', '')  # empty: model default
+    # Embedded images go along with reply suggestions and briefings (Bedrock only)
+    AI_IMAGES           = os.environ.get('AI_IMAGES', 'true').lower() == 'true'
 
     # Local models via Ollama
     AI_BASE_URL     = os.environ.get('AI_BASE_URL', 'http://localhost:11434')
