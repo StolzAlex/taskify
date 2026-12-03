@@ -256,6 +256,8 @@ flask --app app import-mail --since 2026-11-01 --apply
 
 Create missing customers from the list of skipped senders, then run it again; nothing is imported twice.
 
+Runs of empty lines are reduced to one. For entries imported earlier: `flask --app app tidy-mail-text` (preview; `--apply` to change).
+
 ### Mail loops
 
 - Taskify never mails its own addresses (`MAIL_DEFAULT_SENDER`, `IMAP_USER`, `GRAPH_MAILBOX`, `MAIL_OWN_ADDRESSES`) and ignores mail sent from them.

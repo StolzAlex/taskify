@@ -5575,6 +5575,21 @@ def admin_tests():
         return _with_ticket('Sent mail self-test', body)
     check('Inbound email: Processing', 'Answers sent from the mailbox', inbound_sent)
 
+    def inbound_empty_lines():
+        steps = Steps()
+        try:
+            got = _text_to_html('a\r\n\r\n\r\n \r\n\xa0\r\nb\r\nc')
+            assert got == '<p>a</p><p>b<br>c</p>', got
+            steps.add('Windows line breaks and runs of empty lines reduced ✓')
+            old = '<p>a\r<br>\r<br>\r<br>\r<br>b\r<br>c</p>'
+            assert _tidy_mail_body(old) == '<p>a</p><p>b<br>c</p>'
+            steps.add('Stored entries can be tidied ✓')
+            return 'pass', 'Empty lines of mails are reduced', steps
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+    check('Inbound email: Processing', 'Empty lines', inbound_empty_lines)
+
     def inbound_domains():
         steps = Steps()
         domain = f'sentinel-{uuid.uuid4().hex[:8]}.invalid'
@@ -6742,6 +6757,7 @@ def _extract_email_body(msg):
     else:
         text = ''
 
+    text = _tidy_lines(text)
     if not text:
         return '<p>(Empty message)</p>'
 
@@ -6798,10 +6814,19 @@ def _strip_quoted_text(text):
     return '\n'.join(lines).strip() or text
 
 
+def _tidy_lines(text):
+    """Unix line breaks, no trailing blanks, never more than one empty line in a
+    row. Mail programs (Outlook above all) produce long runs of them."""
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    text = re.sub(r'[ \t\xa0\u200b]+(?=\n)', '', text)
+    return re.sub(r'\n{3,}', '\n\n', text).strip()
+
+
 def _text_to_html(text):
-    if not text.strip():
+    text = _tidy_lines(text)
+    if not text:
         return '<p>(Empty message)</p>'
-    safe = str(escape(text.strip()))
+    safe = str(escape(text))
     return '<p>' + safe.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
 
 
@@ -7858,6 +7883,43 @@ def cli_fetch_mail_attachments(since, apply):
     click.echo(f"{'Updated' if apply else 'Would check'}: {counts['mails']} mails   "
                f"files stored: {counts['files']}   without matching entry: "
                f"{counts['unmatched']}   failed: {counts['failed']}")
+
+
+def _tidy_mail_body(body):
+    """Apply ``_tidy_lines`` to the HTML of a mail that was stored without it."""
+    if '\r' not in (body or ''):
+        return body
+    text = body.replace('\r', '').replace('</p><p>', '\n\n').replace('<br>', '\n')
+    text = _tidy_lines(text.removeprefix('<p>').removesuffix('</p>'))
+    return '<p>' + text.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
+
+
+@app.cli.command('tidy-mail-text')
+@click.option('--apply', is_flag=True, help='Really change; without it only a preview')
+def cli_tidy_mail_text(apply):
+    """Remove superfluous empty lines from tickets and messages imported by mail."""
+    with app.app_context(), _file_lock('mail-poll') as _locked:
+        ids = {row[0] for row in db.session.query(InboundMail.ticket_id)
+               .filter(InboundMail.ticket_id.isnot(None))}
+        ids |= {row[0] for row in db.session.query(TicketEvent.ticket_id)
+                .filter(TicketEvent.event_type == 'email_received')}
+        entries = (Ticket.query.filter(Ticket.id.in_(ids)).all()
+                   + Message.query.filter(Message.ticket_id.in_(ids)).all())
+        changed = 0
+        for entry in entries:
+            body = _tidy_mail_body(entry.body)
+            if body == entry.body:
+                continue
+            changed += 1
+            if apply:
+                if isinstance(entry, Ticket):
+                    kept = entry.updated_at   # tidying is no activity on the ticket
+                    entry.updated_at = kept
+                    flag_modified(entry, 'updated_at')
+                entry.body = body
+        if apply:
+            db.session.commit()
+    click.echo(f"{'Changed' if apply else 'Would change'}: {changed} entries")
 
 
 def _startup_checks():
