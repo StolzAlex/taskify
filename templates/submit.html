@@ -13,6 +13,7 @@
 
     <div class="card shadow-sm">
       <div class="card-body p-4">
+        {% include '_draft_notice.html' %}
         <form method="post" novalidate id="submitForm" class="submit-form">
           {% set prefill_email = current_user.email if current_user.is_authenticated else (current_customer.email if current_customer else '') %}
           <div class="row g-3 mb-3">
@@ -86,6 +87,12 @@
 
   quill.on('text-change', function () {
     quill.root.classList.remove('is-invalid');
+  });
+
+  Drafts.attach({
+    key: {{ draft_key('new')|tojson }}, quill: quill, fields: ['email', 'subject', 'group_id'],
+    form: document.getElementById('submitForm'),
+    notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
   });
 </script>
 {% endblock %}

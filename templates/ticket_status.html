@@ -118,6 +118,7 @@
         <h6 class="mb-0"><i class="bi bi-reply me-1"></i>{{ _('Reply') }}</h6>
       </div>
       <div class="card-body">
+        {% include '_draft_notice.html' %}
         <form method="post" action="{{ url_for('customer_reply', token=ticket.token) }}"
               id="replyForm" enctype="multipart/form-data">
           <input type="hidden" name="body" id="replyBody">
@@ -240,6 +241,12 @@
 
     replyQuill.on('text-change', function () {
       replyQuill.root.classList.remove('is-invalid');
+    });
+
+    Drafts.attach({
+      key: {{ draft_key('reply:' ~ ticket.token)|tojson }}, quill: replyQuill,
+      form: document.getElementById('replyForm'),
+      notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
     });
   }
 

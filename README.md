@@ -225,6 +225,10 @@ The **Create GitHub Issue** card in the ticket sidebar (visible when `GITHUB_TOK
 
 ---
 
+## Unsent drafts
+
+Text in the forms for a new ticket, a customer reply and a ticket message is kept in the browser (`localStorage`) until the server has stored it, so it survives a lost connection, an error page, an expired login or a reload. Drafts are separate for each signed-in person and expire after 7 days. Selected files are not kept, and edits of existing messages are not covered.
+
 ## Incoming mail
 
 A mail stays unread until it has been stored as a ticket or reply. A failing mail is retried at every poll; after 24 hours (and at least 5 attempts) it is marked read and **flagged** in the mailbox. Mark it unread to try again. With Microsoft Graph the app registration needs the application permission **Mail.ReadWrite**. Attachments of incoming mails are not imported.

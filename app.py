@@ -323,6 +323,31 @@ _AUTOMATIC_HEADERS = {
 }
 
 
+def draft_key(form):
+    """Browser storage key of an unsent text, separate for each signed-in person."""
+    customer = get_current_customer()
+    if customer:
+        who = f'c{customer.id}'
+    elif current_user.is_authenticated:
+        who = f'e{current_user.id}'
+    else:
+        who = 'anon'
+    return f'draft:{who}:{form}'
+
+
+def _draft_accepted(form):
+    """Let the next page delete the browser's draft: its text is stored now."""
+    session['accepted_drafts'] = session.get('accepted_drafts', [])[-9:] + [draft_key(form)]
+
+
+@app.template_global()
+def pop_accepted_drafts():
+    return session.pop('accepted_drafts', [])
+
+
+app.add_template_global(draft_key)
+
+
 def _validate_password(password):
     """Return a translated error string if the password is too weak, else None."""
     if len(password) < 12:
@@ -1031,6 +1056,7 @@ def submit():
                         locale=session.get('lang', 'en'), group_id=group_id)
         db.session.add(ticket)
         db.session.commit()
+        _draft_accepted('new')
         if current_user.is_authenticated:
             submitter_display = current_user.username
         elif customer:
@@ -1129,6 +1155,7 @@ def customer_reply(token):
             return redirect(url_for('ticket_status', token=token))
 
     db.session.commit()
+    _draft_accepted(f'reply:{token}')
     notify_assignee_customer_reply(ticket)
     notify_watchers(
         ticket,
@@ -2162,6 +2189,13 @@ def ticket_detail(ticket_id):
                            addable_customers=addable_customers)
 
 
+@app.route('/tickets/<int:ticket_id>/message')
+@login_required
+def message_form(ticket_id):
+    # Where the login leads back to if it expired while a message was being sent
+    return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+
+
 @app.route('/tickets/<int:ticket_id>/message', methods=['POST'])
 @login_required
 def add_message(ticket_id):
@@ -2202,6 +2236,7 @@ def add_message(ticket_id):
               to_value='visible' if is_visible else 'internal',
               actor_id=current_user.id)
     db.session.commit()
+    _draft_accepted(f'ticket:{ticket.id}')
     plain     = _html_to_text(body)
     mentioned = set(re.findall(r'data-mention="([^"]+)"', body))
     mail_files = _message_mail_files(msg) if is_visible else None
@@ -5293,6 +5328,27 @@ def admin_tests():
             db.session.commit()
             steps.cleanup('Sentinel tickets and mail record deleted')
     check('Inbound email: Processing', 'Stored once, sender limit', inbound_once)
+
+    # --- Unsent drafts are only dropped once the server has the text ----------
+    def draft_handling():
+        from unittest.mock import patch
+        def body(t, steps):
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(_admin_emp.id)
+                sess['_fresh']   = True
+            url = f'/tickets/{t.id}/message'
+            with patch('app.send_email'):
+                for text, accepted in (('', False), ('<p>draft test</p>', True)):
+                    c.post(url, data={'body': text})
+                    with c.session_transaction() as sess:
+                        keys = sess.get('accepted_drafts', [])
+                    found = any(k.endswith(f':ticket:{t.id}') for k in keys)
+                    assert found == accepted, f'body {text!r}: draft accepted={found}'
+                    steps.add(f'POST body {text!r} → draft released: {found} ✓')
+            return 'pass', 'Drafts are released only after the message is stored', steps
+        return _with_ticket('Draft self-test', body)
+    check('Tickets: Drafts', 'Release after saving', draft_handling)
 
     # --- CSRF: no CSRF middleware detected (advisory warning) ----------------
     def sec_csrf_warning():

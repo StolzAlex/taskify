@@ -342,6 +342,10 @@
     });
   });
 </script>
+<script src="{{ url_for('static', filename='drafts.js') }}"></script>
+<script>
+  {{ pop_accepted_drafts()|tojson }}.forEach(Drafts.remove);
+</script>
 {% block scripts %}{% endblock %}
 
 {% if view_as_customers %}

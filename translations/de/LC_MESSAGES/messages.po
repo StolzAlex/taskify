@@ -2384,3 +2384,11 @@ msgstr "Änderung bestätigen"
 
 msgid "Confirm"
 msgstr "Bestätigen"
+
+#: templates/_draft_notice.html:2
+msgid "Your unsent draft has been restored. Attached files have to be selected again."
+msgstr "Ihr nicht gesendeter Entwurf wurde wiederhergestellt. Angehängte Dateien müssen erneut ausgewählt werden."
+
+#: templates/_draft_notice.html:3
+msgid "Discard draft"
+msgstr "Entwurf verwerfen"

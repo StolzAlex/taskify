@@ -349,6 +349,7 @@
         <h6 class="mb-0"><i class="bi bi-chat-left-text me-1"></i>{{ _('Add Message') }}</h6>
       </div>
       <div class="card-body">
+        {% include '_draft_notice.html' %}
         <form method="post" action="{{ url_for('add_message', ticket_id=ticket.id) }}"
               id="msgForm" enctype="multipart/form-data">
           <div id="quill-editor" style="min-height: 120px;" class="mb-2"></div>
@@ -1177,6 +1178,13 @@
   }
 
   attachMentionAutocomplete(quill, document.getElementById('quill-editor'));
+
+  // The visibility box is part of the draft: an internal note must never come back as a reply
+  Drafts.attach({
+    key: {{ draft_key('ticket:' ~ ticket.id)|tojson }}, quill: quill, fields: ['is_customer_visible'],
+    form: document.getElementById('msgForm'),
+    notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
+  });
 
   // ── GitHub search picker ──────────────────────────────────────────────────
   const ghSearch   = document.getElementById('ghSearch');
