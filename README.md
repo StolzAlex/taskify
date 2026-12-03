@@ -104,7 +104,10 @@ All settings are loaded from a **`.env` file** in the project root (via `python-
 | Variable | Default | Description |
 |---|---|---|
 | `SECRET_KEY` | `dev-secret-…` | Flask session signing key — **change in production** |
-| `APP_BASE_URL` | *(empty)* | Public address, e.g. `https://support.example.com`; used for links in confirmations of mailed-in tickets |
+| `APP_BASE_URL` | *(empty)* | Public address, e.g. `https://support.example.com`; used for all links in e-mails. **Set it in production** |
+| `MAIL_OWN_ADDRESSES` | *(empty)* | Aliases of the support mailbox, comma separated (see [Mail loops](#mail-loops)) |
+| `SUBMIT_RATE_LIMIT` | `5 per minute;20 per hour` | Anonymous ticket submissions per IP address and Gunicorn worker |
+| `CONFIRMATION_LIMIT_PER_HOUR` | `5` | Tickets per sender and hour that still get a confirmation |
 | `DATABASE_URL` | `sqlite:///taskify.db` | SQLAlchemy DB URI |
 | `PUBLIC_TICKETS` | `true` | Set to `false` to require login for ticket submission and status views |
 | `MAIL_SERVER` | `localhost` | SMTP host |
@@ -221,6 +224,17 @@ The **Create GitHub Issue** card in the ticket sidebar (visible when `GITHUB_TOK
 4. The new issue is automatically linked back to the ticket.
 
 ---
+
+## Incoming mail
+
+A mail stays unread until it has been stored as a ticket or reply. A failing mail is retried at every poll; after 24 hours (and at least 5 attempts) it is marked read and **flagged** in the mailbox. Mark it unread to try again. With Microsoft Graph the app registration needs the application permission **Mail.ReadWrite**. Attachments of incoming mails are not imported.
+
+### Mail loops
+
+- Taskify never mails its own addresses (`MAIL_DEFAULT_SENDER`, `IMAP_USER`, `GRAPH_MAILBOX`, `MAIL_OWN_ADDRESSES`) and ignores mail sent from them.
+- Outgoing mails carry `Auto-Submitted: auto-generated`.
+- Incoming automatic mails are ignored: auto-replies, bounces, bulk mail, anything marked `Auto-Submitted`. This includes monitoring or form systems that mark their mails this way. Ignored mails are marked read and logged.
+- A sender with more than `CONFIRMATION_LIMIT_PER_HOUR` tickets within an hour gets no further confirmations.
 
 ## Usage
 
@@ -653,6 +667,7 @@ SECRET_KEY=replace-with-64-random-chars   # openssl rand -hex 32
 DATABASE_URL=sqlite:////opt/taskify/instance/taskify.db
 
 PUBLIC_TICKETS=true   # or false for internal-only use
+APP_BASE_URL=https://yourdomain.com   # used for links in e-mails
 
 MAIL_SERVER=email-smtp.us-east-1.amazonaws.com
 MAIL_PORT=587
@@ -795,6 +810,7 @@ Change the Authorization callback URL from `http://localhost:5000/auth/github/ca
 ### 8 — Production checklist
 
 - [ ] `SECRET_KEY` is a long random string (not the dev default)
+- [ ] `APP_BASE_URL` is the public address
 - [ ] Real SMTP credentials configured and tested
 - [ ] HTTPS enabled with a valid certificate
 - [ ] `nginx` or `Caddy` blocks direct access to `/uploads/`

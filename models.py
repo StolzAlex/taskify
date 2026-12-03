@@ -217,6 +217,16 @@ class InlineImage(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
+class InboundMail(db.Model):
+    """One incoming mail: how often it failed, or when it was turned into a ticket or reply."""
+    __tablename__ = 'inbound_mails'
+
+    key          = db.Column(db.String(64), primary_key=True)   # hash identifying the mail
+    attempts     = db.Column(db.Integer, nullable=False, default=0)
+    processed_at = db.Column(db.DateTime, nullable=True)
+    created_at   = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
 class Attachment(db.Model):
     __tablename__ = 'attachments'
 

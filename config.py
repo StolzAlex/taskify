@@ -29,6 +29,13 @@ class Config:
     # Public address, used for links in mails sent outside a web request
     APP_BASE_URL = os.environ.get('APP_BASE_URL', '')
 
+    # Further addresses that lead into the support mailbox (aliases), comma separated
+    MAIL_OWN_ADDRESSES = os.environ.get('MAIL_OWN_ADDRESSES', '')
+    # Anonymous ticket submissions per IP address (counted per Gunicorn worker)
+    SUBMIT_RATE_LIMIT = os.environ.get('SUBMIT_RATE_LIMIT', '5 per minute;20 per hour')
+    # Beyond this many tickets per sender and hour, no more confirmations are sent
+    CONFIRMATION_LIMIT_PER_HOUR = int(os.environ.get('CONFIRMATION_LIMIT_PER_HOUR', 5))
+
     PUBLIC_TICKETS = os.environ.get('PUBLIC_TICKETS', 'true').lower() == 'true'
     APP_NAME = os.environ.get('APP_NAME', 'Taskify')
 

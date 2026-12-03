@@ -2,6 +2,7 @@ import email as _email_lib
 import email.utils
 import fcntl
 import base64
+import hashlib
 import html
 import imaplib
 import os
@@ -47,11 +48,12 @@ from werkzeug.utils import secure_filename
 from config import Config
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
-from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage
+from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail
 
 app = Flask(__name__)
 app.config.from_object(Config)
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+# X-Forwarded-Host is not trusted: proxies pass a visitor's value through unless told otherwise
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=0, x_prefix=1)
 
 # Warn loudly if the dev SECRET_KEY slips into production.
 if not app.debug and app.config['SECRET_KEY'] == 'dev-secret-change-in-production':
@@ -286,6 +288,41 @@ def _safe_next(fallback):
     return fallback
 
 
+def external_url(endpoint, **values):
+    """Absolute link for e-mails, built from APP_BASE_URL.
+
+    Request headers are chosen by the visitor and must not decide where a link in
+    a mail leads. Without APP_BASE_URL the address of the request is used.
+    """
+    base = urlparse(app.config.get('APP_BASE_URL', '').strip())
+    if not (base.scheme and base.netloc):
+        return url_for(endpoint, _external=True, **values)
+    adapter = app.url_map.bind(base.netloc, script_name=base.path or '/',
+                               url_scheme=base.scheme)
+    return adapter.build(endpoint, values, force_external=True)
+
+
+def own_addresses():
+    """Addresses that lead back into Taskify: never mailed, never turned into tickets."""
+    configured = [app.config.get(key) or '' for key in
+                  ('MAIL_DEFAULT_SENDER', 'GRAPH_MAILBOX', 'IMAP_USER')]
+    configured += (app.config.get('MAIL_OWN_ADDRESSES') or '').split(',')
+    found = (email.utils.parseaddr(value)[1].strip().lower() for value in configured)
+    return {address for address in found if '@' in address}
+
+
+def _is_own_address(address):
+    return email.utils.parseaddr(address or '')[1].strip().lower() in own_addresses()
+
+
+# Tell other mail systems not to answer, and recognise our own mails if they come back
+_AUTOMATIC_HEADERS = {
+    'Auto-Submitted': 'auto-generated',
+    'X-Auto-Response-Suppress': 'OOF, AutoReply',
+    'X-Taskify-Mail': 'yes',
+}
+
+
 def _validate_password(password):
     """Return a translated error string if the password is too weak, else None."""
     if len(password) < 12:
@@ -498,10 +535,17 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False, fil
     silent=True is used for background notifications (watchers, customer-side
     triggers) where no employee UI is present to show the flash.
     """
+    own = [r for r in recipients if _is_own_address(r)]
+    if own:
+        app.logger.warning(f'Not mailing our own address(es) {own} (mail loop): {subject}')
+        recipients = [r for r in recipients if r not in own]
+        if not recipients:
+            return False
     try:
         msg = MailMessage(subject=subject, recipients=recipients, body=body_text,
                           html=body_html,
-                          sender=_flask_mail_sender(author))
+                          sender=_flask_mail_sender(author),
+                          extra_headers=dict(_AUTOMATIC_HEADERS))
         for name, content_type, data in (files.files if files else []):
             msg.attach(name, content_type, data)
         mail.send(msg)
@@ -559,8 +603,25 @@ def _message_mail_files(msg):
     return MailFiles(files, skipped)
 
 
+def _over_sender_limit(ticket):
+    """True if this address opened so many tickets lately that we stop answering.
+
+    Ends loops with systems that don't mark their automatic mails, and keeps the
+    public form from flooding a stranger's mailbox.
+    """
+    recent = Ticket.query.filter(
+        db.func.lower(Ticket.submitter_email) == ticket.submitter_email.lower(),
+        Ticket.created_at >= datetime.utcnow() - timedelta(hours=1),
+    ).count()
+    return recent > app.config['CONFIRMATION_LIMIT_PER_HOUR']
+
+
 def notify_submitter_confirmation(ticket):
-    status_url = url_for('ticket_status', token=ticket.token, _external=True)
+    if _over_sender_limit(ticket):
+        app.logger.warning(f'No confirmation for ticket #{ticket.id}: too many tickets '
+                           f'from {ticket.submitter_email} within an hour')
+        return
+    status_url = external_url('ticket_status', token=ticket.token)
     locale = getattr(ticket, 'locale', None) or 'en'
     with force_locale(locale):
         subj = _('Ticket #%(id)s received \u2013 %(subject)s',
@@ -581,7 +642,7 @@ def notify_submitter_confirmation(ticket):
 
 
 def notify_submitter_update(ticket, extra_message=None, files=None, author=None):
-    status_url = url_for('ticket_status', token=ticket.token, _external=True)
+    status_url = external_url('ticket_status', token=ticket.token)
     locale = getattr(ticket, 'locale', None) or 'en'
     with force_locale(locale):
         subj = _('Ticket #%(id)s updated \u2013 %(subject)s',
@@ -609,7 +670,7 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None)
 
 
 def notify_assignee_customer_reply(ticket):
-    detail_url = url_for('ticket_detail', ticket_id=ticket.id, _external=True)
+    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
     body = (
         f"The customer has replied to ticket #{ticket.id}.\n\n"
         f"Subject: {ticket.subject}\n"
@@ -641,7 +702,7 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None):
                   and e.email.lower() != submitter]
     if not recipients:
         return
-    detail_url = url_for('ticket_detail', ticket_id=ticket.id, _external=True)
+    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
     body = (
         f"There is a new unassigned ticket in a project you are responsible for.\n\n"
         f"Project: {ticket.group.name}\n"
@@ -660,7 +721,7 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None):
 
 
 def notify_assignee_assigned(ticket, employee):
-    detail_url = url_for('ticket_detail', ticket_id=ticket.id, _external=True)
+    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
     body = (
         f"You have been assigned to a support ticket.\n\n"
         f"Subject: {ticket.subject}\n"
@@ -708,7 +769,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                 notified.append(w.employee.username)
         elif notify_customers and w.customer_id is not None \
                 and w.customer_id not in excluded_cust and w.customer.is_active:
-            portal_url = url_for('customer_dashboard', _external=True)
+            portal_url = external_url('customer_dashboard')
             locale = getattr(ticket, 'locale', None) or 'en'
             with force_locale(locale):
                 cust_subj = _('Ticket #%(id)s updated \u2013 %(subject)s',
@@ -747,7 +808,7 @@ def notify_mentions(ticket, mentioned_usernames, sender_id):
     if not mentioned_usernames:
         return
     app_name   = app.config['APP_NAME']
-    detail_url = url_for('ticket_detail', ticket_id=ticket.id, _external=True)
+    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
     for username in set(mentioned_usernames):
         emp = Employee.query.filter_by(username=username, is_active=True).first()
         if emp is None or emp.id == sender_id:
@@ -930,6 +991,9 @@ def _ai_pick_project(ticket, candidates):
 
 
 @app.route('/', methods=['GET', 'POST'])
+@limiter.limit(lambda: app.config['SUBMIT_RATE_LIMIT'], methods=['POST'],
+               exempt_when=lambda: current_user.is_authenticated
+               or get_current_customer() is not None)
 def submit():
     customer = get_current_customer()
     if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
@@ -1071,7 +1135,7 @@ def customer_reply(token):
         subject=f"[{app.config['APP_NAME']}] Kundenantwort \u2013 Ticket #{ticket.id}: {ticket.subject}",
         body=(f"Der Kunde hat auf Ticket #{ticket.id} geantwortet.\n\n"
               f"Betreff: {ticket.subject}\n\n"
-              f"Ticket ansehen: {url_for('ticket_detail', ticket_id=ticket.id, _external=True)}"),
+              f"Ticket ansehen: {external_url('ticket_detail', ticket_id=ticket.id)}"),
         silent=True,
     )
     flash(_('Your reply has been sent.'), 'success')
@@ -1461,7 +1525,7 @@ def manager_customers():
             db.session.add(customer)
             db.session.commit()
             token = _make_setup_token(customer)
-            setup_url = url_for('setup_password', token=token, _external=True)
+            setup_url = external_url('setup_password', token=token)
             send_setup_email(customer.email, customer.name, setup_url)
             flash(_('A setup link has been sent to %(email)s.', email=email), 'success')
         return redirect(url_for('manager_customers'))
@@ -2149,7 +2213,7 @@ def add_message(ticket_id):
         subject=f"[{app.config['APP_NAME']}] Neue Nachricht \u2013 Ticket #{ticket.id}: {ticket.subject}",
         body=(f"Eine neue Nachricht wurde zu Ticket #{ticket.id} hinzugefuegt.\n\n"
               f"Betreff: {ticket.subject}\n\n"
-              f"Ticket ansehen: {url_for('ticket_detail', ticket_id=ticket.id, _external=True)}"),
+              f"Ticket ansehen: {external_url('ticket_detail', ticket_id=ticket.id)}"),
         exclude_employee_id=current_user.id,
         notify_customers=is_visible,
         customer_extra_message=plain if is_visible else None,
@@ -2227,7 +2291,7 @@ def change_status(ticket_id):
         body=(f"Status geaendert auf Ticket #{ticket.id}.\n\n"
               f"Betreff: {ticket.subject}\n"
               f"Neuer Status: {new_status.replace('_', ' ').title()}\n\n"
-              f"Ticket ansehen: {url_for('ticket_detail', ticket_id=ticket.id, _external=True)}"),
+              f"Ticket ansehen: {external_url('ticket_detail', ticket_id=ticket.id)}"),
         exclude_employee_id=current_user.id,
     )
     flash(_('Status changed to %(status)s.', status=status_label(new_status)), 'success')
@@ -3273,7 +3337,7 @@ def admin_employees():
                 request.form.getlist('group_ids', type=int), '')
             db.session.commit()
             token = _make_setup_token(emp)
-            setup_url = url_for('setup_password', token=token, _external=True)
+            setup_url = external_url('setup_password', token=token)
             send_setup_email(emp.email, emp.username, setup_url)
             flash(_('A setup link has been sent to %(email)s.', email=email), 'success')
         return redirect(url_for('admin_employees'))
@@ -3432,7 +3496,7 @@ def edit_customer(cust_id):
 def send_reset_employee(emp_id):
     emp = db.session.get(Employee, emp_id) or abort(404)
     token = _make_setup_token(emp)
-    setup_url = url_for('setup_password', token=token, _external=True)
+    setup_url = external_url('setup_password', token=token)
     send_setup_email(emp.email, emp.username, setup_url)
     flash(_('A password reset link has been sent to %(email)s.', email=emp.email), 'success')
     return redirect(url_for('admin_employees'))
@@ -3444,7 +3508,7 @@ def send_reset_employee(emp_id):
 def send_reset_customer(cust_id):
     customer = db.session.get(Customer, cust_id) or abort(404)
     token = _make_setup_token(customer)
-    setup_url = url_for('setup_password', token=token, _external=True)
+    setup_url = external_url('setup_password', token=token)
     send_setup_email(customer.email, customer.name, setup_url)
     flash(_('A password reset link has been sent to %(email)s.', email=customer.email), 'success')
     return redirect(url_for('manager_customers'))
@@ -3576,6 +3640,8 @@ def admin_mail_test():
                 probe['From']    = Address(name, addr_spec=address)
                 probe['To']      = recipient
                 probe['Subject'] = f"[{app.config['APP_NAME']}] Mail test"
+                for header, value in _AUTOMATIC_HEADERS.items():
+                    probe[header] = value
                 probe.set_content(
                     f"This is a test email from {app.config['APP_NAME']}.\n"
                     f"Server: {host}:{port}  TLS={use_tls}  SSL={use_ssl}\n"
@@ -3872,6 +3938,47 @@ def admin_tests():
             return 'fail', 'Replies must name the employee and keep the central address', detail
         return 'pass', 'Replies name the employee and keep the central address', detail
     check('Email', 'Sender name on replies', mail_sender_author)
+
+    def mail_links():
+        base = app.config.get('APP_BASE_URL', '').strip()
+        if not base:
+            return 'warn', 'APP_BASE_URL is not set — links in e-mails can be forged', None
+        with app.test_request_context(base_url='http://forged.invalid'):
+            link = external_url('ticket_status', token='x')
+        detail = [f'APP_BASE_URL: {base}', f'Link:         {link}']
+        if not link.startswith(base.rstrip('/') + '/'):
+            return 'fail', 'Links in e-mails do not use APP_BASE_URL (is the scheme missing?)', detail
+        return 'pass', 'Links in e-mails use APP_BASE_URL', detail
+    check('Email', 'Links in e-mails', mail_links)
+
+    def mail_own_addresses():
+        from unittest.mock import patch
+        own = sorted(own_addresses())
+        if not own:
+            return 'warn', 'No own address known — set MAIL_DEFAULT_SENDER', None
+        with patch.object(mail, 'send') as mock_send:
+            for address in own:
+                send_email('loop test', [address], 'test', silent=True)
+        detail = ['Own addresses:'] + [f'  {a}' for a in own]
+        if mock_send.called:
+            return 'fail', 'Mail to an own address was not blocked', detail
+        if not all(_ignore_reason(a, []) for a in own):
+            return 'fail', 'Mail from an own address would open a ticket', detail
+        return 'pass', 'Own addresses are neither mailed nor accepted as senders', detail
+    check('Email', 'Loop protection: own addresses', mail_own_addresses)
+
+    def inbound_automatic():
+        sender = f'someone{SENTINEL_SUFFIX}'
+        cases = [('Auto-Submitted', 'auto-replied'), ('Precedence', 'bulk'),
+                 ('Return-Path', '<>'), *_AUTOMATIC_HEADERS.items()]
+        missed = [f'{n}: {v}' for n, v in cases
+                  if n != 'X-Auto-Response-Suppress' and not _ignore_reason(sender, [(n, v)])]
+        if missed:
+            return 'fail', 'Automatic mails not recognised', missed
+        if _ignore_reason(sender, [('Auto-Submitted', 'no')]):
+            return 'fail', 'An ordinary mail would be ignored', None
+        return 'pass', 'Automatic mails are recognised', [f'{n}: {v}' for n, v in cases]
+    check('Inbound email', 'Automatic mails ignored', inbound_automatic)
 
     def mail_suppress():
         suppressed = app.config.get('MAIL_SUPPRESS_SEND', False)
@@ -4412,7 +4519,7 @@ def admin_tests():
                 eid = emp.id
                 steps.add(f'INSERT Employee #{eid}')
                 token = _make_setup_token(emp)
-                setup_url = url_for('setup_password', token=token, _external=True)
+                setup_url = external_url('setup_password', token=token)
                 send_setup_email(emp.email, emp.username, setup_url)
                 steps.add(f'Called send_setup_email for {emp.email}')
             calls = mock_send.call_args_list
@@ -4435,7 +4542,7 @@ def admin_tests():
         def body(emp, steps):
             with _mock_patch('app.send_email') as mock_send:
                 token = _make_setup_token(emp)
-                setup_url = url_for('setup_password', token=token, _external=True)
+                setup_url = external_url('setup_password', token=token)
                 send_setup_email(emp.email, emp.username, setup_url)
                 steps.add(f'Called send_setup_email for {emp.email}')
             calls = mock_send.call_args_list
@@ -4467,7 +4574,7 @@ def admin_tests():
                 cid = cust.id
                 steps.add(f'INSERT Customer #{cid}')
                 token = _make_setup_token(cust)
-                setup_url = url_for('setup_password', token=token, _external=True)
+                setup_url = external_url('setup_password', token=token)
                 send_setup_email(cust.email, cust.name, setup_url)
                 steps.add(f'Called send_setup_email for {cust.email}')
             calls = mock_send.call_args_list
@@ -4490,7 +4597,7 @@ def admin_tests():
         def body(cust, steps):
             with _mock_patch('app.send_email') as mock_send:
                 token = _make_setup_token(cust)
-                setup_url = url_for('setup_password', token=token, _external=True)
+                setup_url = external_url('setup_password', token=token)
                 send_setup_email(cust.email, cust.name, setup_url)
                 steps.add(f'Called send_setup_email for {cust.email}')
             calls = mock_send.call_args_list
@@ -5153,6 +5260,40 @@ def admin_tests():
             return 'fail', str(e), steps
     check('Security', 'SECRET_KEY strength', sec_secret_key)
 
+    # --- Inbound mails are stored once, and senders can't loop ----------------
+    def inbound_once():
+        from unittest.mock import patch
+        steps = Steps()
+        sender = f'sentinel-inbound{SENTINEL_SUFFIX}'
+        key = _inbound_key('selftest', uuid.uuid4().hex)
+        mine = Ticket.query.filter_by(submitter_email=sender)
+        try:
+            with patch('app.send_email') as mock_send:
+                for _attempt in range(2):
+                    _store_inbound_mail(key, sender, 'Inbound self-test', '<p>x</p>', [])
+                assert mine.count() == 1, f'{mine.count()} tickets from one mail'
+                steps.add('Same mail processed twice → one ticket ✓')
+                limit = app.config['CONFIRMATION_LIMIT_PER_HOUR']
+                for _extra in range(limit):
+                    db.session.add(Ticket(submitter_email=sender, subject='x', body='x'))
+                db.session.commit()
+                mock_send.reset_mock()
+                notify_submitter_confirmation(mine.first())
+                assert not mock_send.called, 'confirmation sent beyond the limit'
+                steps.add(f'More than {limit} tickets within an hour → no confirmation ✓')
+            return 'pass', 'Mails are stored once; the sender limit applies', steps
+        except Exception as e:
+            db.session.rollback()
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        finally:
+            for t in mine.all():
+                _hard_delete_ticket(t.id)
+            InboundMail.query.filter_by(key=key).delete()
+            db.session.commit()
+            steps.cleanup('Sentinel tickets and mail record deleted')
+    check('Inbound email: Processing', 'Stored once, sender limit', inbound_once)
+
     # --- CSRF: no CSRF middleware detected (advisory warning) ----------------
     def sec_csrf_warning():
         steps = Steps()
@@ -5748,7 +5889,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                 db.session.flush()
                                 if not dry_run:
                                     token     = _make_setup_token(emp)
-                                    setup_url = url_for('setup_password', token=token, _external=True)
+                                    setup_url = external_url('setup_password', token=token)
                                     send_setup_email(emp.email, emp.username, setup_url)
                                 stats['employees'] += 1
                                 log(f'Mitarbeiter importiert: {display_name}')
@@ -6313,15 +6454,31 @@ def _replied_ticket(from_addr, subject):
 
 
 def _is_automatic_mail(headers):
-    """True for out-of-office notices and other machine-generated mail."""
+    """True for out-of-office notices, bounces and other machine-generated mail."""
     values = {name.lower(): str(value).strip().lower() for name, value in headers}
-    return (values.get('auto-submitted', 'no') != 'no'
+    return (values.get('auto-submitted', 'no').split(';')[0].strip() != 'no'
             or values.get('precedence') in ('bulk', 'junk', 'auto_reply')
-            or 'x-autoreply' in values or 'x-autorespond' in values)
+            or 'x-autoreply' in values or 'x-autorespond' in values
+            or 'x-taskify-mail' in values
+            or values.get('return-path') == '<>'
+            or 'report-type=delivery-status' in values.get('content-type', ''))
+
+
+def _ignore_reason(from_addr, headers):
+    """Why an incoming mail must neither open nor answer a ticket, or None."""
+    if not from_addr or '@' not in from_addr:
+        return 'no sender address'
+    if _is_own_address(from_addr):
+        return 'sent from our own address'
+    if from_addr.split('@')[0] in ('mailer-daemon', 'postmaster'):
+        return 'delivery report'
+    if _is_automatic_mail(headers):
+        return 'automatic mail'
+    return None
 
 
 def _add_inbound_reply(ticket, body_html):
-    """Attach a mailed-in reply to its ticket and notify staff, like a portal reply."""
+    """Attach a mailed-in reply to its ticket (the caller commits)."""
     db.session.add(Message(ticket_id=ticket.id, employee_id=None, body=body_html,
                            is_customer_visible=False, is_customer_reply=True))
     if ticket.status == 'resolved':
@@ -6329,7 +6486,10 @@ def _add_inbound_reply(ticket, body_html):
         ticket.status = 'open'
     ticket.updated_at = datetime.utcnow()
     log_event(ticket, 'customer_reply')
-    db.session.commit()
+
+
+def _notify_inbound_reply(ticket):
+    """Notify staff of a mailed-in reply, like a portal reply."""
     base_url = app.config.get('APP_BASE_URL') or 'http://localhost:5000'
     with app.test_request_context(base_url=base_url):
         notify_assignee_customer_reply(ticket)
@@ -6338,10 +6498,98 @@ def _add_inbound_reply(ticket, body_html):
             subject=f"[{app.config['APP_NAME']}] Kundenantwort \u2013 Ticket #{ticket.id}: {ticket.subject}",
             body=(f"Der Kunde hat auf Ticket #{ticket.id} geantwortet.\n\n"
                   f"Betreff: {ticket.subject}\n\n"
-                  f"Ticket ansehen: {url_for('ticket_detail', ticket_id=ticket.id, _external=True)}"),
+                  f"Ticket ansehen: {external_url('ticket_detail', ticket_id=ticket.id)}"),
             silent=True,
             notify_customers=False,
         )
+
+
+def _inbound_key(*parts):
+    """Identifies one incoming mail across polls."""
+    joined = '\0'.join(str(p or '') for p in parts)
+    return hashlib.sha256(joined.encode('utf-8', 'surrogateescape')).hexdigest()
+
+
+def _inbound_done(key):
+    record = db.session.get(InboundMail, key)
+    return bool(record and record.processed_at)
+
+
+def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=''):
+    """Turn one incoming mail into a ticket or a reply, exactly once.
+
+    The result and the note that the mail is done are committed together, so a
+    mail that stays unread in the mailbox is never processed a second time.
+    Raises if nothing could be stored.
+    """
+    if _inbound_done(key):
+        return
+    reason = _ignore_reason(from_addr, headers)
+    if reason:
+        app.logger.warning(f'[Mail] Ignored mail from {from_addr or "?"} ({reason}): {subject}')
+        return
+    replied = _replied_ticket(from_addr, subject)
+    if replied:
+        ticket = replied
+        text = _strip_quoted_text(reply_text or _html_body_to_text(body_html))
+        _add_inbound_reply(ticket, _text_to_html(text))
+    else:
+        ticket = Ticket(submitter_email=from_addr, subject=subject, body=body_html,
+                        status='open')
+        db.session.add(ticket)
+        db.session.flush()
+        log_event(ticket, 'email_received')
+    record = db.session.get(InboundMail, key) or InboundMail(key=key)
+    record.processed_at = datetime.utcnow()
+    db.session.add(record)
+    db.session.commit()
+    app.logger.info(f'[Mail] {"Reply" if replied else "New ticket"} #{ticket.id} from {from_addr}')
+    # The mail is stored; a failing notification must not make it count as unprocessed
+    try:
+        if replied:
+            _notify_inbound_reply(ticket)
+        else:
+            _confirm_inbound_ticket(ticket)
+    except Exception:
+        db.session.rollback()
+        app.logger.exception(f'[Mail] Notifications for ticket #{ticket.id} failed')
+
+
+_INBOUND_MIN_ATTEMPTS = 5
+_INBOUND_RETRY_PERIOD = timedelta(hours=24)
+
+
+def _inbound_failed(key):
+    """Count a failed attempt. True once the mail has to be left to a person."""
+    record = db.session.get(InboundMail, key) or InboundMail(
+        key=key, attempts=0, created_at=datetime.utcnow())
+    record.attempts += 1
+    give_up = (record.attempts >= _INBOUND_MIN_ATTEMPTS
+               and datetime.utcnow() - record.created_at >= _INBOUND_RETRY_PERIOD)
+    db.session.add(record)
+    if give_up:
+        db.session.flush()
+        db.session.delete(record)   # marking the mail unread starts over
+    db.session.commit()
+    return give_up
+
+
+def _try_inbound(key, label, process):
+    """Run ``process``; returns 'done', 'retry' (leave unread) or 'give_up'."""
+    try:
+        process()
+        return 'done'
+    except Exception:
+        db.session.rollback()
+        app.logger.exception(f'{label} Processing failed; the mail stays unread')
+    try:
+        if _inbound_failed(key):
+            app.logger.error(f'{label} Giving up on this mail; it is flagged in the mailbox')
+            return 'give_up'
+    except Exception:
+        db.session.rollback()
+        app.logger.exception(f'{label} Could not record the failed attempt')
+    return 'retry'
 
 
 def _apply_sender_project(ticket):
@@ -6368,7 +6616,9 @@ def _confirm_inbound_ticket(ticket):
     _apply_sender_project(ticket)
     with app.test_request_context(base_url=base_url):
         notify_submitter_confirmation(ticket)
-        notify_responsible_new_ticket(ticket)
+        # Staff autoresponders could otherwise keep a loop going among themselves
+        if not _over_sender_limit(ticket):
+            notify_responsible_new_ticket(ticket)
 
 
 def _process_imap_inbox():
@@ -6400,50 +6650,32 @@ def _process_imap_inbox():
             return
 
         for msg_num in data[0].split():
-            # Mark seen immediately to prevent reprocessing on restart
-            M.store(msg_num, '+FLAGS', '\\Seen')
-
             try:
-                status2, raw_data = M.fetch(msg_num, '(RFC822)')
+                # PEEK leaves the mail unread until it has been stored
+                status2, raw_data = M.fetch(msg_num, '(BODY.PEEK[])')
                 if status2 != 'OK':
                     continue
+                raw = raw_data[0][1]
+                msg = _email_lib.message_from_bytes(raw)
+                message_id = msg.get('Message-ID')
+                key = (_inbound_key('imap', message_id, msg.get('From'), msg.get('Subject'),
+                                    msg.get('Date'))
+                       if message_id else _inbound_key('imap', raw.decode('latin-1')))
 
-                msg = _email_lib.message_from_bytes(raw_data[0][1])
+                def process():
+                    from_addr = _email_lib.utils.parseaddr(msg.get('From', ''))[1].lower().strip()
+                    subject = _decode_mime_words(msg.get('Subject', '')).strip() or '(No Subject)'
+                    subject = ' '.join(subject.split())[:200]
+                    _store_inbound_mail(key, from_addr, subject, _extract_email_body(msg),
+                                        msg.items())
 
-                from_addr = _email_lib.utils.parseaddr(msg.get('From', ''))[1].lower().strip()
-                if not from_addr or '@' not in from_addr:
-                    continue
-
-                subject = _decode_mime_words(msg.get('Subject', '')).strip() or '(No Subject)'
-                subject = ' '.join(subject.split())[:200]
-                body_html = _extract_email_body(msg)
-
-                replied = _replied_ticket(from_addr, subject)
-                if replied:
-                    if _is_automatic_mail(msg.items()):
-                        app.logger.info(f'[IMAP] Ignored automatic reply to ticket #{replied.id}')
-                        continue
-                    text = _strip_quoted_text(_html_body_to_text(body_html))
-                    _add_inbound_reply(replied, _text_to_html(text))
-                    app.logger.info(f'[IMAP] Reply from {from_addr} added to ticket #{replied.id}')
-                    continue
-
-                ticket = Ticket(
-                    submitter_email=from_addr,
-                    subject=subject,
-                    body=body_html,
-                    status='open',
-                )
-                db.session.add(ticket)
-                db.session.flush()
-                log_event(ticket, 'email_received')
-                db.session.commit()
-                _confirm_inbound_ticket(ticket)
-                app.logger.info(
-                    f'[IMAP] Ticket #{ticket.id} created from {from_addr} – {subject}')
-
+                result = _try_inbound(key, f'[IMAP] Message {msg_num}:', process)
+                if result == 'done':
+                    M.store(msg_num, '+FLAGS', '\\Seen')
+                elif result == 'give_up':
+                    M.store(msg_num, '+FLAGS', '(\\Seen \\Flagged)')
             except Exception as exc:
-                app.logger.error(f'[IMAP] Failed to process message {msg_num}: {exc}')
+                app.logger.error(f'[IMAP] Failed to handle message {msg_num}: {exc}')
                 db.session.rollback()
     finally:
         try:
@@ -6574,21 +6806,36 @@ def _get_graph_token() -> str:
     return _graph_token_cache['token']
 
 
-def _graph_reply_details(url, headers):
-    """The new text of a reply and its mail headers; empty values if unavailable."""
-    try:
-        resp = http_requests.get(
-            url, params={'$select': 'uniqueBody,internetMessageHeaders'},
-            headers={**headers, 'Prefer': 'outlook.body-content-type="text"'}, timeout=20)
-        resp.raise_for_status()
-        data = resp.json()
-    except Exception as exc:
-        app.logger.warning(f'[Graph] Could not read reply details: {exc}')
-        return '', []
+def _graph_details(url, headers):
+    """The new text of a mail and its mail headers. Raises if unavailable:
+    without the headers an automatic mail cannot be recognised."""
+    resp = http_requests.get(
+        url, params={'$select': 'uniqueBody,internetMessageHeaders'},
+        headers={**headers, 'Prefer': 'outlook.body-content-type="text"'}, timeout=20)
+    resp.raise_for_status()
+    data = resp.json()
     body = data.get('uniqueBody') or {}
     text = body.get('content', '') if body.get('contentType', '').lower() == 'text' else ''
     return text.strip(), [(h.get('name', ''), h.get('value', ''))
                           for h in data.get('internetMessageHeaders') or []]
+
+
+def _store_graph_message(key, msg, url, headers):
+    if _inbound_done(key):
+        return
+    from_addr = ((msg.get('from') or {}).get('emailAddress') or {}).get('address', '').lower().strip()
+    subject = (msg.get('subject') or '(No Subject)').strip()[:200]
+    body_obj = msg.get('body') or {}
+    content = body_obj.get('content', '')
+    # Strip tags for a plain-text basis, then re-wrap in safe HTML
+    text = (_mail_html_to_text(content) if body_obj.get('contentType') == 'html'
+            else content.strip())
+    if text:
+        body_html = '<p>' + str(escape(text)).replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
+    else:
+        body_html = '<p>(Empty message)</p>'
+    unique, mail_headers = _graph_details(url, headers)
+    _store_inbound_mail(key, from_addr, subject, body_html, mail_headers, reply_text=unique)
 
 
 def _process_graph_inbox():
@@ -6609,7 +6856,7 @@ def _process_graph_inbox():
     page_url = base
     params = {
         '$filter': 'isRead eq false',
-        '$select': 'id,subject,from,body,receivedDateTime',
+        '$select': 'id,internetMessageId,subject,from,body,receivedDateTime',
         '$top': 50,
     }
 
@@ -6626,72 +6873,22 @@ def _process_graph_inbox():
 
         for msg in messages:
             msg_id = msg.get('id')
-            # Mark as read immediately to prevent reprocessing
+            url = f'{base}/{msg_id}'
+            key = _inbound_key('graph', msg.get('internetMessageId') or msg_id,
+                               msg.get('subject'), msg.get('receivedDateTime'))
+            result = _try_inbound(key, f'[Graph] Message {msg_id}:',
+                                  lambda: _store_graph_message(key, msg, url, headers))
+            if result == 'retry':
+                continue
+            change = {'isRead': True}
+            if result == 'give_up':
+                change['flag'] = {'flagStatus': 'flagged'}
             try:
-                http_requests.patch(
-                    f'{base}/{msg_id}',
-                    headers=headers,
-                    json={'isRead': True},
-                    timeout=10,
-                ).raise_for_status()
+                http_requests.patch(url, headers=headers, json=change,
+                                    timeout=10).raise_for_status()
             except Exception as exc:
-                app.logger.warning(f'[Graph] Could not mark message {msg_id} as read: {exc}')
-
-            try:
-                from_info = msg.get('from', {}).get('emailAddress', {})
-                from_addr = from_info.get('address', '').lower().strip()
-                if not from_addr or '@' not in from_addr:
-                    continue
-
-                subject = (msg.get('subject') or '(No Subject)').strip()[:200]
-
-                body_obj = msg.get('body', {})
-                content_type = body_obj.get('contentType', 'text')
-                content = body_obj.get('content', '')
-
-                if content_type == 'html':
-                    # Strip tags for a plain-text basis, then re-wrap in safe HTML
-                    plain = _mail_html_to_text(content)
-                    if plain:
-                        safe = str(escape(plain))
-                        body_html = '<p>' + safe.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
-                    else:
-                        body_html = '<p>(Empty message)</p>'
-                else:
-                    text = content.strip()
-                    if text:
-                        safe = str(escape(text))
-                        body_html = '<p>' + safe.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
-                    else:
-                        body_html = '<p>(Empty message)</p>'
-
-                replied = _replied_ticket(from_addr, subject)
-                if replied:
-                    unique, mail_headers = _graph_reply_details(f'{base}/{msg_id}', headers)
-                    if _is_automatic_mail(mail_headers):
-                        app.logger.info(f'[Graph] Ignored automatic reply to ticket #{replied.id}')
-                        continue
-                    text = _strip_quoted_text(unique or _html_body_to_text(body_html))
-                    _add_inbound_reply(replied, _text_to_html(text))
-                    app.logger.info(f'[Graph] Reply from {from_addr} added to ticket #{replied.id}')
-                    continue
-
-                ticket = Ticket(
-                    submitter_email=from_addr,
-                    subject=subject,
-                    body=body_html,
-                    status='open',
-                )
-                db.session.add(ticket)
-                db.session.flush()
-                log_event(ticket, 'email_received')
-                db.session.commit()
-                _confirm_inbound_ticket(ticket)
-                app.logger.info(f'[Graph] Ticket #{ticket.id} created from {from_addr} – {subject}')
-
-            except Exception as exc:
-                app.logger.error(f'[Graph] Failed to process message {msg_id}: {exc}')
-                db.session.rollback()
+                app.logger.warning(f'[Graph] Could not mark message {msg_id} as read '
+                                   f'(needs Mail.ReadWrite): {exc}')
 
         # Follow @odata.nextLink for pagination
         next_link = data.get('@odata.nextLink')
@@ -6767,6 +6964,10 @@ def _startup_checks():
                     'use a random key of at least 24 characters', len(key))
     else:
         log.info('[startup] SECRET_KEY is set and non-default')
+
+    if not app.config.get('APP_BASE_URL'):
+        log.warning('[startup] WARN – APP_BASE_URL is not set; links in e-mails follow the '
+                    'Host header of the request, which visitors can forge')
 
     # 4. Upload folder — create if missing, warn if not writable
     folder = app.config.get('UPLOAD_FOLDER', 'uploads')
