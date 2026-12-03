@@ -5421,6 +5421,41 @@ def admin_tests():
             steps.cleanup('Sentinel customer, ticket and mail records deleted')
     check('Inbound email: Processing', 'Customers only, threads, silent import', inbound_customers)
 
+    def inbound_thread_senders():
+        steps = Steps()
+        run = uuid.uuid4().hex
+        domain = f'sentinel-{run[:8]}.invalid'
+        sender, colleague, stranger = f'a@{domain}', f'b@{domain}', f'x@other-{domain}'
+        keys = [_inbound_key('selftest', run, n) for n in range(4)]
+        mine = Ticket.query.filter(Ticket.submitter_email.in_([sender, colleague, stranger]))
+        try:
+            staff = _admin_emp.email.strip().lower()
+            for key, address in zip(keys, (sender, colleague, staff)):
+                _store_inbound_mail(key, address, 'Thread self-test', '<p>x</p>', [],
+                                    conversation=run, notify=False, customers_only=False)
+            assert mine.count() == 1, f'{mine.count()} tickets from one thread'
+            ticket = mine.first()
+            notes = Message.query.filter_by(ticket_id=ticket.id).order_by(Message.id).all()
+            assert [m.is_customer_reply for m in notes] == [True, False]
+            assert not notes[1].is_customer_visible
+            steps.add('Colleague → customer reply, staff → internal note ✓')
+            _store_inbound_mail(keys[3], stranger, 'Thread self-test', '<p>x</p>', [],
+                                conversation=run, notify=False, customers_only=False)
+            assert mine.count() == 2
+            steps.add('Other domain gets its own ticket ✓')
+            return 'pass', 'Mail threads are kept together', steps
+        except Exception as e:
+            db.session.rollback()
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        finally:
+            for t in mine.all():
+                _hard_delete_ticket(t.id)
+            InboundMail.query.filter(InboundMail.key.in_(keys)).delete()
+            db.session.commit()
+            steps.cleanup('Sentinel tickets and mail records deleted')
+    check('Inbound email: Processing', 'Thread with several senders', inbound_thread_senders)
+
     def inbound_domains():
         steps = Steps()
         domain = f'sentinel-{uuid.uuid4().hex[:8]}.invalid'
@@ -6725,8 +6760,24 @@ def _normalize_domain(value):
     return domain if re.fullmatch(rf'(?:{label}\.)+{label}', domain) else None
 
 
-def _conversation_ticket(from_addr, conversation):
-    """The open ticket an earlier mail of the same thread and sender went into."""
+def _mail_employee(address):
+    return Employee.query.filter(db.func.lower(Employee.email) == address,
+                                 Employee.is_active.is_(True)).first()
+
+
+def _may_join_thread(from_addr, ticket, allowed=None):
+    """Whether a mail of the ticket's thread belongs into it: from the submitter,
+    from staff, or from a colleague of the submitter (same domain) who passes
+    ``allowed``, if given."""
+    submitter = ticket.submitter_email.strip().lower()
+    if from_addr == submitter or _mail_employee(from_addr):
+        return True
+    return (from_addr.rpartition('@')[2] == submitter.rpartition('@')[2]
+            and (allowed is None or allowed(from_addr)))
+
+
+def _conversation_ticket(from_addr, conversation, allowed=None):
+    """The open ticket an earlier mail of the same thread went into."""
     if not conversation:
         return None
     records = InboundMail.query.filter(
@@ -6735,9 +6786,26 @@ def _conversation_ticket(from_addr, conversation):
     for record in records:
         ticket = db.session.get(Ticket, record.ticket_id)
         if (ticket and ticket.status != 'closed'
-                and ticket.submitter_email.strip().lower() == from_addr):
+                and _may_join_thread(from_addr, ticket, allowed)):
             return ticket
     return None
+
+
+def _add_thread_mail(ticket, from_addr, body_html, received=None):
+    """Add a mail to its ticket (the caller commits). True if the customer side
+    wrote it; a mail from staff becomes an internal note."""
+    if from_addr != ticket.submitter_email.strip().lower():
+        body_html = f'<p><em>E-Mail von {escape(from_addr)}</em></p>' + body_html
+        employee = _mail_employee(from_addr)
+        if employee:
+            when = received or datetime.utcnow()
+            db.session.add(Message(ticket_id=ticket.id, employee_id=employee.id,
+                                   body=body_html, is_customer_visible=False,
+                                   created_at=when))
+            ticket.updated_at = max(filter(None, (ticket.updated_at, when)))
+            return False
+    _add_inbound_reply(ticket, body_html, received)
+    return True
 
 
 def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text='',
@@ -6757,17 +6825,18 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     if reason:
         app.logger.warning(f'[Mail] Ignored mail from {from_addr or "?"} ({reason}): {subject}')
         return
-    replied = (_replied_ticket(from_addr, subject)
-               or _conversation_ticket(from_addr, conversation))
     if customers_only is None:
         customers_only = app.config['INBOUND_CUSTOMERS_ONLY']
-    if customers_only and not replied and not _sender_allowlist()(from_addr):
+    allowed = _sender_allowlist() if customers_only else None
+    replied = (_replied_ticket(from_addr, subject)
+               or _conversation_ticket(from_addr, conversation, allowed))
+    if allowed and not replied and not allowed(from_addr):
         app.logger.info(f'[Mail] Sender not allowed, left in the mailbox: {from_addr}')
         return 'not_customer'
     if replied:
         ticket = replied
         text = _strip_quoted_text(reply_text or _html_body_to_text(body_html))
-        _add_inbound_reply(ticket, _text_to_html(text), received)
+        from_customer = _add_thread_mail(ticket, from_addr, _text_to_html(text), received)
     else:
         ticket = Ticket(submitter_email=from_addr, subject=subject, body=body_html,
                         status='open', created_at=received or datetime.utcnow(),
@@ -6787,7 +6856,8 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
             if not replied:
                 _apply_sender_project(ticket)
         elif replied:
-            _notify_inbound_reply(ticket)
+            if from_customer:
+                _notify_inbound_reply(ticket)
         else:
             _confirm_inbound_ticket(ticket)
     except Exception:
@@ -7174,7 +7244,7 @@ def _process_graph_inbox():
         else:
             sender = _graph_sender(msg)
             # Spares a request per poll for strangers who answer no ticket
-            if (allowed and not allowed(sender)
+            if (allowed and not allowed(sender) and not _mail_employee(sender)
                     and not Ticket.query.filter(
                         db.func.lower(Ticket.submitter_email) == sender).first()):
                 continue
@@ -7213,7 +7283,7 @@ def _import_graph_history(since, apply, customers_only):
             counts['known'] += 1
         elif _ignore_reason(sender, []):
             counts['ignored'] += 1
-        elif (customers_only and not allowed(sender)
+        elif (customers_only and not allowed(sender) and not _mail_employee(sender)
                 and not _replied_ticket(sender, subject)):
             strangers[sender] = strangers.get(sender, 0) + 1
         elif not apply:
@@ -7284,6 +7354,63 @@ def cli_import_mail(since, apply, customers_only):
     if not apply:
         click.echo('\nPreview only, nothing was changed. Automatic mails are only '
                    'filtered during the import. Add --apply to import.')
+
+
+def _split_mail_threads():
+    """(ticket to keep, ticket to merge into it) for mail threads spread over
+    several tickets. Only tickets nobody has worked on are merged away."""
+    conversations = {}
+    for record in InboundMail.query.filter(InboundMail.conversation.isnot(None),
+                                           InboundMail.ticket_id.isnot(None)):
+        conversations.setdefault(record.conversation, set()).add(record.ticket_id)
+    pairs = []
+    for ids in conversations.values():
+        tickets = sorted(Ticket.query.filter(Ticket.id.in_(ids)).all(),
+                         key=lambda t: (t.created_at, t.id))
+        keep = tickets[:1]
+        for ticket in tickets[1:]:
+            untouched = (
+                ticket.status == 'open' and not ticket.assignment
+                and not TicketWatch.query.filter_by(ticket_id=ticket.id).count()
+                and not Attachment.query.filter_by(ticket_id=ticket.id).count()
+                and not InlineImage.query.filter_by(ticket_id=ticket.id).count()
+                and not TicketEvent.query.filter(
+                    TicketEvent.ticket_id == ticket.id,
+                    TicketEvent.event_type.notin_(
+                        ('email_received', 'customer_reply', 'group'))).count()
+                and all(m.is_customer_reply for m in ticket.messages))
+            target = next((t for t in keep if t.status != 'closed' and _may_join_thread(
+                ticket.submitter_email.strip().lower(), t)), None)
+            if untouched and target:
+                pairs.append((target, ticket))
+            else:
+                keep.append(ticket)
+    return pairs
+
+
+def _merge_mail_ticket(target, ticket):
+    sender = ticket.submitter_email.strip().lower()
+    mails = [(ticket.body, ticket.created_at)]
+    mails += [(m.body, m.created_at) for m in ticket.messages.order_by(Message.created_at)]
+    for body, when in mails:
+        _add_thread_mail(target, sender, body, when)
+    InboundMail.query.filter_by(ticket_id=ticket.id).update({'ticket_id': target.id})
+    db.session.flush()
+    _hard_delete_ticket(ticket.id)   # commits everything together
+
+
+@app.cli.command('merge-mail-threads')
+@click.option('--apply', is_flag=True, help='Really merge; without it only a preview')
+def cli_merge_mail_threads(apply):
+    """Merge tickets that were created from mails of the same thread."""
+    with app.app_context(), _file_lock('mail-poll') as _locked:
+        pairs = _split_mail_threads()
+        for target, ticket in pairs:
+            click.echo(f'  #{ticket.id} ({ticket.submitter_email}) -> #{target.id} '
+                       f'({target.submitter_email})  {target.subject}')
+            if apply:
+                _merge_mail_ticket(target, ticket)
+    click.echo(f"{'Merged' if apply else 'Would merge'}: {len(pairs)}")
 
 
 def _startup_checks():
