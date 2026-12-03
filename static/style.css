@@ -412,6 +412,17 @@ code { --bs-code-color: var(--bs-secondary-color); }
   vertical-align: baseline;
 }
 
+.mail-signature {
+  margin: .25rem 0 .75rem;
+  color: var(--bs-secondary-color);
+  font-size: .875em;
+}
+
+.mail-signature > summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
 /* Collapse chevron rotation */
 [data-bs-toggle="collapse"] .bi-chevron-up {
   transition: transform 0.2s ease;

@@ -2429,3 +2429,6 @@ msgstr "Einträge im Verlauf: %(n)d (Kunde: %(c)d, Team: %(t)d)"
 
 msgid "Support mailbox"
 msgstr "Support-Postfach"
+
+msgid "Signature"
+msgstr "Signatur"

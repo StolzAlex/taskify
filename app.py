@@ -162,6 +162,63 @@ def clean_html(value):
     ))
 
 
+_SIGNATURE_RULE = re.compile(r'^(?:--|[-_]{5,})$')
+_CLOSING = re.compile(
+    r'^(?:(?:mit )?(?:(?:vielen|besten|danke) (?:dank )?und )?'
+    r'(?:(?:freundlichen?|besten?|herzlichen?|vielen?|lieben?|schönen?|sonnigen?|danke und viele) )?'
+    r'gr(?:ü|ue)(?:ß|ss)en?|mfg|(?:best |kind |warm )?regards)\b.{0,40}$', re.IGNORECASE)
+# Where an earlier mail is quoted below a signature; that part stays visible
+_QUOTE_HEADER = re.compile(
+    r'^(?:(?:Von|From):\s|-{3,}\s*(?:Original|Ursprüngliche|Weitergeleitete|Forwarded)'
+    r'|(?:Am|On)\b.*(?:schrieb|wrote).*:$)', re.IGNORECASE)
+_SIGNATURE_MIN_LINES = 6
+
+
+@app.template_filter('fold_signature')
+def fold_signature(value):
+    """Collapse a long signature in the text of a mail. Takes sanitised HTML and
+    only touches the plain structure mails are stored in (paragraphs, line
+    breaks, images); anything else is returned unchanged."""
+    source = str(value).strip()
+    if (not (source.startswith('<p>') and source.endswith('</p>'))
+            or set(re.findall(r'</?([a-z0-9]+)', source)) - {'p', 'br', 'em', 'img'}):
+        return value
+    parts = re.split(r'(<br\s*/?>|</p>\s*<p>)', source[3:-4])
+    lines, breaks = parts[::2], parts[1::2]
+    texts = [html.unescape(re.sub(r'<[^>]+>', '', line)).replace('\xa0', ' ').strip()
+             for line in lines]
+    filled = [bool(text) or '<img' in line for text, line in zip(texts, lines)]
+    start = None
+    for i, text in enumerate(texts):
+        if _SIGNATURE_RULE.match(text):
+            start = i
+        elif _CLOSING.match(text):
+            # The closing and the name below it stay visible
+            name = next((j for j in range(i + 1, len(lines)) if filled[j]), None)
+            start = None if name is None else name + 1
+        if start is not None:
+            break
+    if start is None or start == 0:
+        return value
+    end = next((j for j in range(start, len(lines)) if _QUOTE_HEADER.match(texts[j])),
+               len(lines))
+    if sum(filled[start:end]) < _SIGNATURE_MIN_LINES:
+        return value
+
+    def render(first, last):
+        chunk = lines[first]
+        for j in range(first + 1, last):
+            chunk += breaks[j - 1] + lines[j]
+        return f'<p>{chunk}</p>'
+
+    folded = (render(0, start)
+              + f'<details class="mail-signature"><summary>{escape(_("Signature"))}</summary>'
+              + render(start, end) + '</details>')
+    if end < len(lines):
+        folded += render(end, len(lines))
+    return Markup(folded)
+
+
 @contextmanager
 def _file_lock(name, blocking=True):
     """Lock shared by all processes (e.g. Gunicorn workers) on this server.
@@ -5584,11 +5641,32 @@ def admin_tests():
             old = '<p>a\r<br>\r<br>\r<br>\r<br>b\r<br>c</p>'
             assert _tidy_mail_body(old) == '<p>a</p><p>b<br>c</p>'
             steps.add('Stored entries can be tidied ✓')
+            assert _text_to_html('Tel<tel:+49%201> +49 1, a@b.de<mailto:a@b.de>') == '<p>Tel +49 1, a@b.de</p>'
+            assert _tidy_mail_body('<p>a@b.de&lt;mailto:a@b.de&gt; &lt;b&gt;</p>') == '<p>a@b.de &lt;b&gt;</p>'
+            steps.add('Phone and mail link suffixes removed ✓')
             return 'pass', 'Empty lines of mails are reduced', steps
         except Exception as e:
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
     check('Inbound email: Processing', 'Empty lines', inbound_empty_lines)
+
+    def inbound_signature():
+        steps = Steps()
+        try:
+            tail = '<br>'.join(f'Zeile {n}' for n in range(8))
+            body = Markup(f'<p>Hallo</p><p>Viele Grüße<br>Name<br>{tail}</p><p>Von: x<br>alt</p>')
+            with app.test_request_context():
+                got = str(fold_signature(body))
+                assert re.search(r'Name</p><details.*Zeile 7</p></details><p>Von: x', got), got
+                steps.add('Long signature folded, quoted mail stays visible ✓')
+                short = Markup('<p>Hallo</p><p>Viele Grüße<br>Name<br>Tel</p>')
+                assert fold_signature(short) == short
+                steps.add('Short signature left as it is ✓')
+            return 'pass', 'Long signatures are folded', steps
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+    check('Inbound email: Processing', 'Signatures', inbound_signature)
 
     def inbound_domains():
         steps = Steps()
@@ -6814,10 +6892,16 @@ def _strip_quoted_text(text):
     return '\n'.join(lines).strip() or text
 
 
+# What Outlook adds after phone numbers and addresses in the text of a mail
+_LINK_SUFFIX_RE = re.compile(r'<(?:mailto|tel):[^<>\n]*>', re.IGNORECASE)
+_STORED_LINK_SUFFIX_RE = re.compile(r'&lt;(?:mailto|tel):(?:(?!&[lg]t;)[^<>\r\n])*&gt;',
+                                    re.IGNORECASE)
+
+
 def _tidy_lines(text):
     """Unix line breaks, no trailing blanks, never more than one empty line in a
-    row. Mail programs (Outlook above all) produce long runs of them."""
-    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    row (Outlook produces long runs of them) and no ``<tel:…>`` / ``<mailto:…>``."""
+    text = _LINK_SUFFIX_RE.sub('', text.replace('\r\n', '\n').replace('\r', '\n'))
     text = re.sub(r'[ \t\xa0\u200b]+(?=\n)', '', text)
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
@@ -7887,8 +7971,10 @@ def cli_fetch_mail_attachments(since, apply):
 
 def _tidy_mail_body(body):
     """Apply ``_tidy_lines`` to the HTML of a mail that was stored without it."""
-    if '\r' not in (body or ''):
+    body = body or ''
+    if '\r' not in body and not _STORED_LINK_SUFFIX_RE.search(body):
         return body
+    body = _STORED_LINK_SUFFIX_RE.sub('', body)
     text = body.replace('\r', '').replace('</p><p>', '\n\n').replace('<br>', '\n')
     text = _tidy_lines(text.removeprefix('<p>').removesuffix('</p>'))
     return '<p>' + text.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
@@ -7897,7 +7983,7 @@ def _tidy_mail_body(body):
 @app.cli.command('tidy-mail-text')
 @click.option('--apply', is_flag=True, help='Really change; without it only a preview')
 def cli_tidy_mail_text(apply):
-    """Remove superfluous empty lines from tickets and messages imported by mail."""
+    """Remove superfluous empty lines and link suffixes from mailed-in entries."""
     with app.app_context(), _file_lock('mail-poll') as _locked:
         ids = {row[0] for row in db.session.query(InboundMail.ticket_id)
                .filter(InboundMail.ticket_id.isnot(None))}

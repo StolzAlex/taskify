@@ -97,7 +97,7 @@
           </div>
         </div>
         {% endif %}
-        <div class="ticket-body">{{ ticket.body|clean_html }}</div>
+        <div class="ticket-body">{{ ticket.body|clean_html|fold_signature }}</div>
         {% set ticket_attachments = ticket.attachments.filter_by(message_id=None).all() %}
         {% if ticket_attachments %}
         <div class="mt-3 pt-2 border-top">
@@ -127,7 +127,7 @@
             </span>
             <span class="text-muted small">{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
           </div>
-          <div class="message-body">{{ msg.body|clean_html }}</div>
+          <div class="message-body">{{ msg.body|clean_html|fold_signature }}</div>
           {% set cr_attachments = msg.attachments.all() %}
           {% if cr_attachments %}
           <div class="mt-2 pt-2 border-top">
@@ -185,7 +185,8 @@
             </div>
           </div>
           <!-- View mode -->
-          <div class="message-body" id="msgBody-{{ msg.id }}">{{ msg.body|clean_html }}</div>
+          <div class="message-body" id="msgBody-{{ msg.id }}">{{ msg.body|clean_html|fold_signature }}</div>
+          {% if msg.employee_id == current_user.id %}<template id="msgSource-{{ msg.id }}">{{ msg.body|clean_html }}</template>{% endif %}
           <!-- Edit mode -->
           <div id="editPanel-{{ msg.id }}" class="d-none mt-2">
             <form method="post"
@@ -1061,7 +1062,7 @@
         theme: 'snow',
         modules: { toolbar: TOOLBAR }
       });
-      q.root.innerHTML = bodyEl.innerHTML;
+      q.root.innerHTML = document.getElementById('msgSource-' + msgId).innerHTML;
       editQuills[msgId] = q;
       attachMentionAutocomplete(q, document.getElementById('editQuill-' + msgId));
 

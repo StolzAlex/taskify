@@ -256,7 +256,7 @@ flask --app app import-mail --since 2026-11-01 --apply
 
 Create missing customers from the list of skipped senders, then run it again; nothing is imported twice.
 
-Runs of empty lines are reduced to one. For entries imported earlier: `flask --app app tidy-mail-text` (preview; `--apply` to change).
+Runs of empty lines are reduced to one, and Outlook's `<tel:…>` / `<mailto:…>` suffixes are removed. Long signatures (six lines or more after the closing and name, or after a `--` / `_____` rule) are shown collapsed; the stored text is not changed. For entries imported earlier: `flask --app app tidy-mail-text` (preview; `--apply` to change).
 
 ### Mail loops
 
