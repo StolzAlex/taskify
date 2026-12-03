@@ -5552,6 +5552,11 @@ def admin_tests():
                 assert _sent_mail_ticket(msg) == t
                 assert not _sent_mail_ticket({'subject': 'x', 'toRecipients': []})
                 steps.add('Ticket of a sent answer found ✓')
+                auth = 'X-MS-Exchange-Organization-AuthAs'
+                assert _is_authentic_answer({}, [(auth, 'Internal')])
+                assert not _is_authentic_answer({}, [(auth, 'Anonymous')])
+                assert not _is_authentic_answer({}, [])
+                steps.add('Forged sender address is not trusted ✓')
                 with patch_send() as mock_send:
                     _add_sent_mail(key, t, _graph_recipients(msg), 'Antwort', [], '', None,
                                    conversation)
@@ -7410,10 +7415,19 @@ def _graph_recipients(msg):
     return [a for a in addresses if a]
 
 
-def _is_sent_by_us(msg):
-    """A mail in "Sent Items" of the mailbox. The folder matters: anybody can
-    write our address into the sender of a mail they send to us."""
-    return bool(msg.get('sent')) and _is_own_address(_graph_sender(msg))
+def _is_from_us(msg):
+    """A mail that names our own address as sender: possibly an answer written
+    in the mail program. ``_is_authentic_answer`` decides whether it is one."""
+    return _is_own_address(_graph_sender(msg))
+
+
+def _is_authentic_answer(msg, headers):
+    """Anybody can write our address into the sender of a mail. Trusted are mails
+    in "Sent Items" and copies Exchange marks as sent by an authenticated user of
+    the organisation (it removes such headers from mails coming from outside)."""
+    values = [str(value).strip().lower() for name, value in headers
+              if name.lower() == 'x-ms-exchange-organization-authas']
+    return bool(msg.get('sent')) or values == ['internal']
 
 
 def _sent_mail_ticket(msg):
@@ -7470,7 +7484,11 @@ def _store_sent_message(key, msg, url, headers, ticket):
     if _inbound_done(key):
         return
     text, unique, mail_headers = _graph_details(url, headers)
-    if _is_automatic_mail(mail_headers):   # our own notifications, out-of-office notes
+    authentic = _is_authentic_answer(msg, mail_headers)
+    if not authentic:
+        app.logger.warning(f'[Mail] Ignored mail claiming our address: {msg.get("subject")}')
+    # Also left out: our own notifications and out-of-office notes
+    if not authentic or _is_automatic_mail(mail_headers):
         db.session.add(InboundMail(key=key, processed_at=datetime.utcnow()))
         db.session.commit()
         return
@@ -7572,7 +7590,7 @@ def _process_graph_inbox():
         url = f'{root}/messages/{msg_id}'
         key = _graph_key(msg)
         record = db.session.get(InboundMail, key)
-        if _is_sent_by_us(msg):
+        if _is_from_us(msg):
             given_up = (record and record.attempts >= _INBOUND_MIN_ATTEMPTS
                         and datetime.utcnow() - record.created_at >= _INBOUND_RETRY_PERIOD)
             ticket = None if given_up or _inbound_done(key) else _sent_mail_ticket(msg)
@@ -7629,7 +7647,7 @@ def _import_graph_history(since, apply, customers_only):
         subject = (msg.get('subject') or '(No Subject)').strip()
         if _inbound_done(key):
             counts['known'] += 1
-        elif _is_sent_by_us(msg):
+        elif _is_from_us(msg):
             ticket = _sent_mail_ticket(msg)
             if not ticket:
                 counts['ignored'] += 1
@@ -7640,7 +7658,8 @@ def _import_graph_history(since, apply, customers_only):
             else:
                 try:
                     _store_sent_message(key, msg, f"{root}/messages/{msg['id']}", headers, ticket)
-                    counts['import'] += 1
+                    stored = db.session.get(InboundMail, key)
+                    counts['import' if stored and stored.ticket_id else 'ignored'] += 1
                 except Exception:
                     db.session.rollback()
                     app.logger.exception(f'[Graph] Import of sent mail "{subject}" failed')
