@@ -224,6 +224,7 @@ class InboundMail(db.Model):
     key          = db.Column(db.String(64), primary_key=True)   # hash identifying the mail
     ticket_id    = db.Column(db.Integer, nullable=True)         # where the mail ended up
     conversation = db.Column(db.String(64), nullable=True, index=True)  # hash of the mail thread
+    files_fetched = db.Column(db.Boolean, nullable=True)        # images and attachments imported
     attempts     = db.Column(db.Integer, nullable=False, default=0)
     processed_at = db.Column(db.DateTime, nullable=True)
     created_at   = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)

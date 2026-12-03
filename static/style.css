@@ -371,11 +371,25 @@ code { --bs-code-color: var(--bs-secondary-color); }
 }
 
 /* Images pasted/inserted via the editor never exceed the container width */
-.ql-editor img,
-.ticket-body img,
-.message-body img {
+.ql-editor img {
   max-width: 100%;
   height: auto;
+}
+
+/* In the thread large images are shown as a preview; a click opens the original */
+.ticket-body img,
+.message-body img {
+  max-width: min(100%, 32rem);
+  max-height: 20rem;
+  width: auto;
+  height: auto;
+}
+
+.ticket-body :not(a) > img,
+.message-body :not(a) > img,
+.ticket-body > img,
+.message-body > img {
+  cursor: zoom-in;
 }
 
 /* Validation state for Quill editors */
@@ -386,6 +400,16 @@ code { --bs-code-color: var(--bs-secondary-color); }
 
 .ql-toolbar.ql-snow:has(+ .ql-container .ql-editor.is-invalid) {
   border-color: #dc3545;
+}
+
+.thread-size {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: baseline;
 }
 
 /* Collapse chevron rotation */

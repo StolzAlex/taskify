@@ -231,7 +231,7 @@ Text in the forms for a new ticket, a customer reply and a ticket message is kep
 
 ## Incoming mail
 
-A mail stays unread until it has been stored as a ticket or reply. A failing mail is retried at every poll; after 24 hours (and at least 5 attempts) it is marked read and **flagged** in the mailbox. Mark it unread to try again. With Microsoft Graph the app registration needs the application permission **Mail.ReadWrite**. Attachments of incoming mails are not imported.
+A mail stays unread until it has been stored as a ticket or reply. A failing mail is retried at every poll; after 24 hours (and at least 5 attempts) it is marked read and **flagged** in the mailbox. Mark it unread to try again. With Microsoft Graph the app registration needs the application permission **Mail.ReadWrite**. With Microsoft Graph and IMAP, images within the text and attached files are imported (up to 16 MB each; attached mails and cloud links are left out). In an IMAP mail whose plain text part does not mark the place of an image, the image becomes an attachment. For tickets imported without their files: `flask --app app fetch-mail-attachments --since 2026-11-01` (preview; `--apply` to fetch). Run `merge-mail-threads` before it.
 
 ### Which mails are fetched
 

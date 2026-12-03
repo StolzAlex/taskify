@@ -48,6 +48,7 @@ from werkzeug.utils import secure_filename
 from config import Config
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.attributes import flag_modified
 from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
 
 app = Flask(__name__)
@@ -1670,6 +1671,19 @@ def toggle_heatmap():
 NO_PROJECT = '__none__'
 
 
+def _thread_sizes(ticket_ids):
+    """{ticket id: (entries, of these from the customer)}; the description counts
+    as the first entry from the customer."""
+    sizes = {ticket_id: (1, 1) for ticket_id in ticket_ids}
+    rows = (db.session.query(Message.ticket_id, Message.is_customer_reply, db.func.count(Message.id))
+            .filter(Message.ticket_id.in_(ticket_ids))
+            .group_by(Message.ticket_id, Message.is_customer_reply))
+    for ticket_id, from_customer, n in rows:
+        entries, customer = sizes[ticket_id]
+        sizes[ticket_id] = (entries + n, customer + (n if from_customer else 0))
+    return sizes
+
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -1808,6 +1822,8 @@ def dashboard():
         .filter(Attachment.ticket_id.in_(ticket_ids))
         .distinct().all()
     } if ticket_ids else set()
+
+    thread_sizes = _thread_sizes(ticket_ids)
 
     # Build name lookups for the submitter column
     submitter_emails = [t.submitter_email.lower() for t in tickets]
@@ -1963,6 +1979,7 @@ def dashboard():
                            watched_ids=watched_ids,
                            awaiting_reply_ids=awaiting_reply_ids,
                            has_attachment_ids=has_attachment_ids,
+                           thread_sizes=thread_sizes,
                            hide_closed=hide_closed,
                            heatmap_weeks=heatmap_weeks,
                            show_heatmap=show_heatmap,
@@ -5456,6 +5473,73 @@ def admin_tests():
             steps.cleanup('Sentinel tickets and mail records deleted')
     check('Inbound email: Processing', 'Thread with several senders', inbound_thread_senders)
 
+    def thread_size():
+        def body(t, steps):
+            assert _thread_sizes([t.id])[t.id] == (1, 1)
+            for from_customer in (True, False, False):
+                db.session.add(Message(ticket_id=t.id, body='x', is_customer_reply=from_customer))
+            db.session.commit()
+            assert _thread_sizes([t.id])[t.id] == (4, 2)
+            steps.add('Description and messages counted, split by side ✓')
+            return 'pass', 'Thread size is correct', steps
+        return _with_ticket('Thread size self-test', body)
+    check('Tickets: Overview', 'Thread size', thread_size)
+
+    def inbound_files():
+        steps = Steps()
+        sender = f'sentinel-files{SENTINEL_SUFFIX}'
+        key = _inbound_key('selftest', uuid.uuid4().hex)
+        mine = Ticket.query.filter_by(submitter_email=sender)
+        try:
+            files = [{'name': 'bild.png', 'type': 'image/png', 'cid': 'img@x', 'inline': True,
+                      'data': b'png'},
+                     {'name': 'liste.txt', 'type': 'text/plain', 'cid': None, 'inline': False,
+                      'data': b'text'}]
+            _store_inbound_mail(key, sender, 'Files self-test', '<p>[cid:img@x]</p>', [],
+                                notify=False, customers_only=False,
+                                load_files=lambda: files, full_text='[cid:img@x]')
+            ticket = mine.one()
+            assert '<img src="/inline/' in ticket.body and '[cid:' not in ticket.body
+            assert InlineImage.query.filter_by(ticket_id=ticket.id).count() == 1
+            steps.add('Image shown within the text ✓')
+            names = [a.original_filename for a in ticket.attachments.all()]
+            assert names == ['liste.txt'], names
+            steps.add('Other file stored as attachment ✓')
+            return 'pass', 'Images and attachments of mails are imported', steps
+        except Exception as e:
+            db.session.rollback()
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        finally:
+            for t in mine.all():
+                _hard_delete_ticket(t.id)
+            InboundMail.query.filter_by(key=key).delete()
+            db.session.commit()
+            steps.cleanup('Sentinel ticket, files and mail record deleted')
+    check('Inbound email: Processing', 'Images and attachments', inbound_files)
+
+    def inbound_imap_files():
+        steps = Steps()
+        try:
+            mail_ = EmailMessage()
+            mail_.set_content('x')
+            mail_.clear_content()
+            mail_.set_content('<p>Hi <img src="cid:img@x"></p>', subtype='html')
+            mail_.add_related(b'png', maintype='image', subtype='png', cid='<img@x>')
+            mail_.add_attachment(b'data', maintype='application', subtype='pdf',
+                                 filename='Übersicht.pdf')
+            parsed = _email_lib.message_from_bytes(mail_.as_bytes())
+            assert '[cid:img@x]' in _extract_email_body(parsed)
+            steps.add('Place of the embedded image kept ✓')
+            found = [(f['name'], f['cid'], f['inline']) for f in _imap_files(parsed)]
+            assert found == [('image.png', 'img@x', True), ('Übersicht.pdf', None, False)], found
+            steps.add('Image and attachment read from the mail ✓')
+            return 'pass', 'Files of IMAP mails are recognised', steps
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+    check('Inbound email: Processing', 'IMAP images and attachments', inbound_imap_files)
+
     def inbound_domains():
         steps = Steps()
         domain = f'sentinel-{uuid.uuid4().hex[:8]}.invalid'
@@ -6573,13 +6657,24 @@ def _mail_html_to_text(source):
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
 
+def _own_parts(msg):
+    """The parts of a mail, without those of mails attached to it."""
+    if msg.get_content_type() == 'message/rfc822':
+        return
+    if not msg.is_multipart():
+        yield msg
+        return
+    for part in msg.get_payload():
+        yield from _own_parts(part)
+
+
 def _extract_email_body(msg):
     """Return the text content of an email as safe HTML ready for ticket storage."""
     plain = None
     html_raw = None
 
     if msg.is_multipart():
-        for part in msg.walk():
+        for part in _own_parts(msg):
             ct = part.get_content_type()
             disp = str(part.get('Content-Disposition', ''))
             if 'attachment' in disp:
@@ -6605,7 +6700,10 @@ def _extract_email_body(msg):
     if plain:
         text = plain.strip()
     elif html_raw:
-        text = _mail_html_to_text(html_raw)
+        # Keep the places of embedded images, written like Outlook does in plain text
+        marked = re.sub(r"""(?is)<img\b[^>]*?\bsrc\s*=\s*["']cid:([^"']+)["'][^>]*>""",
+                        r' [cid:\1] ', html_raw)
+        text = _mail_html_to_text(marked)
     else:
         text = ''
 
@@ -6615,6 +6713,31 @@ def _extract_email_body(msg):
     # Escape and convert newlines to HTML paragraphs/breaks
     safe = str(escape(text))
     return '<p>' + safe.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
+
+
+def _imap_files(msg):
+    """The attached files of a mail, see ``_attach_mail_files``. Attached mails
+    are left out."""
+    if msg.get_content_type() == 'message/rfc822':
+        app.logger.info('[IMAP] Attached mail not imported')
+        return []
+    if msg.is_multipart():
+        return [item for part in msg.get_payload() for item in _imap_files(part)]
+    kind = msg.get_content_type()
+    disposition = msg.get_content_disposition()
+    name = _decode_mime_words(msg.get_filename())
+    cid = str(msg.get('Content-ID') or '').strip().strip('<>') or None
+    # The text of the mail itself
+    if kind in ('text/plain', 'text/html') and disposition != 'attachment' and not name:
+        return []
+    data = msg.get_payload(decode=True)
+    if not data:
+        return []
+    if not name:
+        name = f"{'image' if cid else 'attachment'}{mimetypes.guess_extension(kind) or ''}"
+    return [{'name': name, 'type': kind, 'cid': cid,
+             'inline': bool(cid) and disposition != 'attachment',
+             'data': data if len(data) <= app.config['MAX_CONTENT_LENGTH'] else None}]
 
 
 # Lines that start the quoted history below a reply
@@ -6697,14 +6820,16 @@ def _ignore_reason(from_addr, headers):
 
 def _add_inbound_reply(ticket, body_html, received=None):
     """Attach a mailed-in reply to its ticket (the caller commits)."""
-    db.session.add(Message(ticket_id=ticket.id, employee_id=None, body=body_html,
-                           is_customer_visible=False, is_customer_reply=True,
-                           created_at=received or datetime.utcnow()))
+    message = Message(ticket_id=ticket.id, employee_id=None, body=body_html,
+                      is_customer_visible=False, is_customer_reply=True,
+                      created_at=received or datetime.utcnow())
+    db.session.add(message)
     if ticket.status == 'resolved':
         log_event(ticket, 'status', from_value='resolved', to_value='open')
         ticket.status = 'open'
     ticket.updated_at = max(filter(None, (ticket.updated_at, received or datetime.utcnow())))
     log_event(ticket, 'customer_reply')
+    return message
 
 
 def _notify_inbound_reply(ticket):
@@ -6792,24 +6917,83 @@ def _conversation_ticket(from_addr, conversation, allowed=None):
 
 
 def _add_thread_mail(ticket, from_addr, body_html, received=None):
-    """Add a mail to its ticket (the caller commits). True if the customer side
-    wrote it; a mail from staff becomes an internal note."""
+    """Add a mail to its ticket (the caller commits) and return the message.
+    A mail from staff becomes an internal note, any other a customer reply."""
     if from_addr != ticket.submitter_email.strip().lower():
         body_html = f'<p><em>E-Mail von {escape(from_addr)}</em></p>' + body_html
         employee = _mail_employee(from_addr)
         if employee:
             when = received or datetime.utcnow()
-            db.session.add(Message(ticket_id=ticket.id, employee_id=employee.id,
-                                   body=body_html, is_customer_visible=False,
-                                   created_at=when))
+            note = Message(ticket_id=ticket.id, employee_id=employee.id, body=body_html,
+                           is_customer_visible=False, is_customer_reply=False,
+                           created_at=when)
+            db.session.add(note)
             ticket.updated_at = max(filter(None, (ticket.updated_at, when)))
-            return False
-    _add_inbound_reply(ticket, body_html, received)
-    return True
+            return note
+    return _add_inbound_reply(ticket, body_html, received)
+
+
+_MAIL_IMAGE_TYPES = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
+                     'image/webp': 'webp'}
+
+
+def _attach_mail_files(target, files, full_text, written):
+    """Store the files of a mail with ``target``, its ticket or message (flushed,
+    not committed). An image is shown where the text refers to it, anything else
+    becomes an attachment. Paths of new files are added to ``written``.
+
+    ``files`` are dicts with name, type, cid, inline and data (None: too large).
+    """
+    is_ticket = isinstance(target, Ticket)
+    ticket_id = target.id if is_ticket else target.ticket_id
+    folder = os.path.join(app.config['UPLOAD_FOLDER'], str(ticket_id))
+    body, skipped = target.body, []
+
+    def write(path, data):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        written.append(path)
+        with open(path, 'wb') as fh:
+            fh.write(data)
+
+    for item in files:
+        marker = f"[cid:{escape(item['cid'])}]" if item['cid'] else None
+        shown = bool(marker and marker in body)
+        # An image of the quoted history that was cut off a reply
+        if not shown and item['inline'] and item['cid'] and f"[cid:{item['cid']}]" in full_text:
+            continue
+        if item['data'] is None:
+            skipped.append(item['name'])
+            continue
+        ext = _MAIL_IMAGE_TYPES.get(item['type'])
+        if shown and ext:
+            image_id = uuid.uuid4().hex
+            write(os.path.join(folder, 'inline', f'{image_id}.{ext}'), item['data'])
+            db.session.add(InlineImage(id=image_id, ticket_id=ticket_id, ext=ext))
+            body = body.replace(marker, f'<img src="/inline/{image_id}.{ext}" alt="">')
+            continue
+        name = secure_filename(item['name']) or 'attachment'
+        suffix = os.path.splitext(name)[1][:16]
+        stored = f'{uuid.uuid4().hex}{suffix}'
+        write(os.path.join(folder, stored), item['data'])
+        db.session.add(Attachment(
+            ticket_id=ticket_id, message_id=None if is_ticket else target.id,
+            filename=stored, original_filename=name[-200:], size=len(item['data'])))
+    if skipped:
+        body += f"<p><em>Nicht übernommen, zu groß: {escape(', '.join(skipped))}</em></p>"
+    target.body = body
+
+
+def _remove_files(paths):
+    for path in paths:
+        try:
+            os.remove(path)
+        except OSError:
+            app.logger.warning('Could not remove file: %s', path)
 
 
 def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text='',
-                        conversation=None, received=None, notify=True, customers_only=None):
+                        conversation=None, received=None, notify=True, customers_only=None,
+                        load_files=None, full_text=''):
     """Turn one incoming mail into a ticket or a reply, exactly once.
 
     The result and the note that the mail is done are committed together, so a
@@ -6817,6 +7001,7 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     Returns 'not_customer' for a sender who may not open a ticket; nothing is
     noted then, so the mail can be imported once the customer exists.
     ``received`` dates mails from the past; ``notify=False`` imports silently.
+    ``load_files`` returns the files of the mail, see ``_attach_mail_files``.
     Raises if nothing could be stored.
     """
     if _inbound_done(key):
@@ -6833,10 +7018,12 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     if allowed and not replied and not allowed(from_addr):
         app.logger.info(f'[Mail] Sender not allowed, left in the mailbox: {from_addr}')
         return 'not_customer'
+    files = load_files() if load_files else []
     if replied:
         ticket = replied
         text = _strip_quoted_text(reply_text or _html_body_to_text(body_html))
-        from_customer = _add_thread_mail(ticket, from_addr, _text_to_html(text), received)
+        target = _add_thread_mail(ticket, from_addr, _text_to_html(text), received)
+        from_customer = bool(target.is_customer_reply)
     else:
         ticket = Ticket(submitter_email=from_addr, subject=subject, body=body_html,
                         status='open', created_at=received or datetime.utcnow(),
@@ -6844,11 +7031,22 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
         db.session.add(ticket)
         db.session.flush()
         log_event(ticket, 'email_received')
+        target = ticket
     record = db.session.get(InboundMail, key) or InboundMail(key=key)
     record.processed_at = datetime.utcnow()
     record.ticket_id, record.conversation = ticket.id, conversation
+    record.files_fetched = load_files is not None
     db.session.add(record)
-    db.session.commit()
+    written = []
+    try:
+        if files:
+            db.session.flush()
+            _attach_mail_files(target, files, full_text, written)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        _remove_files(written)
+        raise
     app.logger.info(f'[Mail] {"Reply" if replied else "New ticket"} #{ticket.id} from {from_addr}')
     # The mail is stored; a failing notification must not make it count as unprocessed
     try:
@@ -6976,8 +7174,11 @@ def _process_imap_inbox():
                     from_addr = _email_lib.utils.parseaddr(msg.get('From', ''))[1].lower().strip()
                     subject = _decode_mime_words(msg.get('Subject', '')).strip() or '(No Subject)'
                     subject = ' '.join(subject.split())[:200]
-                    return _store_inbound_mail(key, from_addr, subject, _extract_email_body(msg),
-                                               msg.items())
+                    body_html = _extract_email_body(msg)
+                    return _store_inbound_mail(
+                        key, from_addr, subject, body_html, msg.items(),
+                        load_files=lambda: _imap_files(msg),
+                        full_text=_html_body_to_text(body_html))
 
                 result = _try_inbound(key, f'[IMAP] Message {msg_num}:', process)
                 if result == 'done':
@@ -7148,6 +7349,31 @@ def _graph_received(msg):
     return datetime.strptime(value[:19], '%Y-%m-%dT%H:%M:%S') if value else None
 
 
+def _graph_files(msg, url, headers, text):
+    """The attached files of a mail. Attached mails and cloud links are left out."""
+    # hasAttachments is false for a mail that only has images within its text
+    if not (msg.get('hasAttachments') or '[cid:' in text):
+        return []
+    files, page = [], f'{url}/attachments'
+    while page:
+        resp = http_requests.get(page, headers=headers, timeout=60)
+        resp.raise_for_status()
+        data = resp.json()
+        for item in data.get('value', []):
+            if item.get('@odata.type') != '#microsoft.graph.fileAttachment':
+                app.logger.info(f"[Graph] Attachment not imported: {item.get('name')}")
+                continue
+            content = base64.b64decode(item.get('contentBytes') or '')
+            if len(content) > app.config['MAX_CONTENT_LENGTH']:
+                content = None
+            files.append({'name': item.get('name') or 'attachment',
+                          'type': (item.get('contentType') or '').lower(),
+                          'cid': item.get('contentId'), 'inline': bool(item.get('isInline')),
+                          'data': content})
+        page = data.get('@odata.nextLink')
+    return files
+
+
 def _store_graph_message(key, msg, url, headers, **options):
     if _inbound_done(key):
         return None
@@ -7157,6 +7383,7 @@ def _store_graph_message(key, msg, url, headers, **options):
     conversation = msg.get('conversationId')
     return _store_inbound_mail(
         key, from_addr, subject, _text_to_html(text), mail_headers, reply_text=unique,
+        full_text=text, load_files=lambda: _graph_files(msg, url, headers, text),
         conversation=_inbound_key('graph', conversation) if conversation else None, **options)
 
 
@@ -7178,7 +7405,7 @@ def _graph_messages(headers, root, since=None):
         excluded.add(resp.json()['id'])
     params = {
         '$select': 'id,internetMessageId,conversationId,parentFolderId,subject,from,'
-                   'receivedDateTime,isRead,isDraft',
+                   'receivedDateTime,isRead,isDraft,hasAttachments',
         '$top': 50,
     }
     if since:
@@ -7413,6 +7640,70 @@ def cli_merge_mail_threads(apply):
     click.echo(f"{'Merged' if apply else 'Would merge'}: {len(pairs)}")
 
 
+def _fetch_mail_files(since, apply):
+    """Add images and attachments to mails that were imported without them."""
+    headers, root = _graph_connect()
+    counts = {'mails': 0, 'files': 0, 'unmatched': 0, 'failed': 0}
+    for msg in _graph_messages(headers, root, since):
+        record = db.session.get(InboundMail, _graph_key(msg))
+        if not record or not record.processed_at or record.files_fetched:
+            continue
+        received = _graph_received(msg)
+        ticket = db.session.get(Ticket, record.ticket_id) if record.ticket_id else None
+        target = None
+        if ticket:
+            # Imported mails carry the time of arrival as their creation time
+            target = (ticket if ticket.created_at == received
+                      else ticket.messages.filter(Message.created_at == received).first())
+        if not target:
+            counts['unmatched'] += 1
+            continue
+        if not (msg.get('hasAttachments') or '[cid:' in target.body):
+            continue
+        subject = msg.get('subject') or '(No Subject)'
+        if not apply:
+            counts['mails'] += 1
+            click.echo(f'  #{ticket.id}  {_graph_sender(msg)}  {subject}')
+            continue
+        written = []
+        try:
+            url = f"{root}/messages/{msg['id']}"
+            text = _graph_details(url, headers)[0]
+            files = _graph_files(msg, url, headers, text)
+            changed = ticket.updated_at   # loaded, so that it can be kept
+            _attach_mail_files(target, files, text, written)
+            ticket.updated_at = changed
+            flag_modified(ticket, 'updated_at')
+            record.files_fetched = True
+            db.session.commit()
+            counts['mails'] += 1
+            counts['files'] += len(written)
+        except Exception:
+            db.session.rollback()
+            _remove_files(written)
+            app.logger.exception(f'[Graph] Files of "{subject}" could not be imported')
+            counts['failed'] += 1
+    return counts
+
+
+@app.cli.command('fetch-mail-attachments')
+@click.option('--since', required=True, type=click.DateTime(['%Y-%m-%d']),
+              help='Mails received from this date on (YYYY-MM-DD, UTC)')
+@click.option('--apply', is_flag=True, help='Really fetch; without it only a preview')
+def cli_fetch_mail_attachments(since, apply):
+    """Add missing images and attachments to tickets imported from the mailbox."""
+    if not (app.config.get('AZURE_TENANT_ID') and app.config.get('GRAPH_MAILBOX')):
+        raise click.ClickException('Microsoft Graph is not configured.')
+    with app.app_context(), _file_lock('mail-poll') as _locked:
+        try:
+            counts = _fetch_mail_files(since, apply)
+        except http_requests.RequestException as exc:
+            raise click.ClickException(f'Mailbox not reachable: {exc}')
+    click.echo(f"{'Updated' if apply else 'Would check'}: {counts['mails']} mails   "
+               f"files stored: {counts['files']}   without matching entry: "
+               f"{counts['unmatched']}   failed: {counts['failed']}")
+
+
 def _startup_checks():
     """Run critical pre-flight checks and log warnings to the app logger.
 
@@ -7491,6 +7782,7 @@ def _startup_checks():
         ('ticket_watches', 'customer_id',      'INTEGER REFERENCES customers(id)'),
         ('inbound_mails',  'ticket_id',        'INTEGER'),
         ('inbound_mails',  'conversation',     'VARCHAR(64)'),
+        ('inbound_mails',  'files_fetched',    'BOOLEAN'),
     ]:
         try:
             db.session.execute(_text(f'ALTER TABLE {table} ADD COLUMN {col} {defn}'))

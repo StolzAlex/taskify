@@ -349,6 +349,13 @@
 </script>
 <script src="{{ url_for('static', filename='drafts.js') }}"></script>
 <script>
+  // Images in a thread are scaled down; open the original in a new tab
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest('.ticket-body img, .message-body img');
+    if (img && !img.closest('a')) window.open(img.src, '_blank', 'noopener');
+  });
+</script>
+<script>
   {{ pop_accepted_drafts()|tojson }}.forEach(Drafts.remove);
 </script>
 {% block scripts %}{% endblock %}
