@@ -243,6 +243,8 @@ By default only **unread** mails are fetched: whatever somebody has already open
 | `GRAPH_SYNC_LOOKBACK_DAYS` | `7` | A poll looks back no further than this; after a longer outage use `import-mail` |
 | `INBOUND_CUSTOMERS_ONLY` | `false` | Only active customer accounts open new tickets (IMAP too). Replies to a sender's own ticket are still accepted. Other mails stay untouched in the mailbox |
 
+**Allowed domains:** under **Admin → Mail Domains** an admin can list domains such as `@example.com`. With `INBOUND_CUSTOMERS_ONLY=true`, their senders may open tickets without a customer account (exact domain, no subdomains; deactivated customers stay blocked). The list also applies to `import-mail`.
+
 All folders are searched except junk, deleted items and drafts. Mails of one Outlook conversation from the same sender go into one ticket. Replies your team sent from Outlook are not imported.
 
 To import past mails once (no mail is sent, the mailbox is not changed, tickets keep the mail's date):

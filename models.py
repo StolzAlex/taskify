@@ -229,6 +229,14 @@ class InboundMail(db.Model):
     created_at   = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
+class MailDomain(db.Model):
+    """A domain whose senders may open tickets by mail although they have no account."""
+    __tablename__ = 'mail_domains'
+
+    domain     = db.Column(db.String(253), primary_key=True)    # lower case, without "@"
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
 class Attachment(db.Model):
     __tablename__ = 'attachments'
 

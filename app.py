@@ -48,7 +48,7 @@ from werkzeug.utils import secure_filename
 from config import Config
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
-from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail
+from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -3623,6 +3623,48 @@ def admin_view_as():
 
 
 # ---------------------------------------------------------------------------
+# Allowed mail domains (admin only)
+# ---------------------------------------------------------------------------
+
+@app.route('/admin/mail-domains', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def admin_mail_domains():
+    if request.method == 'POST':
+        added, invalid = [], []
+        for value in re.split(r'[\s,;]+', request.form.get('domains', '').strip()):
+            if not value:
+                continue
+            domain = _normalize_domain(value)
+            if not domain:
+                invalid.append(value)
+            elif not db.session.get(MailDomain, domain):
+                db.session.add(MailDomain(domain=domain))
+                db.session.flush()
+                added.append(domain)
+        db.session.commit()
+        if added:
+            flash(_('Added: %(domains)s', domains=', '.join(added)), 'success')
+        if invalid:
+            flash(_('Not a valid domain: %(domains)s', domains=', '.join(invalid)), 'danger')
+        return redirect(url_for('admin_mail_domains'))
+    return render_template('admin/mail_domains.html',
+                           domains=MailDomain.query.order_by(MailDomain.domain).all(),
+                           active=app.config['INBOUND_CUSTOMERS_ONLY'])
+
+
+@app.route('/admin/mail-domains/delete', methods=['POST'])
+@login_required
+@admin_required
+def admin_mail_domain_delete():
+    row = db.session.get(MailDomain, request.form.get('domain', '')) or abort(404)
+    db.session.delete(row)
+    db.session.commit()
+    flash(_('Removed: %(domain)s', domain=row.domain), 'success')
+    return redirect(url_for('admin_mail_domains'))
+
+
+# ---------------------------------------------------------------------------
 # Mail test (admin only)
 # ---------------------------------------------------------------------------
 
@@ -5379,6 +5421,40 @@ def admin_tests():
             steps.cleanup('Sentinel customer, ticket and mail records deleted')
     check('Inbound email: Processing', 'Customers only, threads, silent import', inbound_customers)
 
+    def inbound_domains():
+        steps = Steps()
+        domain = f'sentinel-{uuid.uuid4().hex[:8]}.invalid'
+        sender = f'someone@{domain}'
+        customer = None
+        try:
+            assert _normalize_domain(f' @{domain.upper()} ') == domain
+            assert not _normalize_domain('no domain') and not _normalize_domain('a@b.com')
+            steps.add('Input is normalised, nonsense rejected ✓')
+            assert not _sender_allowlist()(sender)
+            db.session.add(MailDomain(domain=domain))
+            db.session.commit()
+            assert _sender_allowlist()(sender)
+            assert not _sender_allowlist()(f'someone@sub.{domain}')
+            steps.add('Only senders of exactly this domain are allowed ✓')
+            customer = Customer(name='Sentinel', email=sender, is_active=False)
+            customer.set_password(secrets.token_hex(16))
+            db.session.add(customer)
+            db.session.commit()
+            assert not _sender_allowlist()(sender)
+            steps.add('Deactivated customer stays blocked ✓')
+            return 'pass', 'Allowed mail domains work', steps
+        except Exception as e:
+            db.session.rollback()
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        finally:
+            if customer and customer.id:
+                _delete_customer_record(customer)
+            MailDomain.query.filter_by(domain=domain).delete()
+            db.session.commit()
+            steps.cleanup('Sentinel domain and customer deleted')
+    check('Inbound email: Processing', 'Allowed mail domains', inbound_domains)
+
     # --- Unsent drafts are only dropped once the server has the text ----------
     def draft_handling():
         from unittest.mock import patch
@@ -6623,9 +6699,30 @@ def _inbound_done(key):
     return bool(record and record.processed_at)
 
 
-def _active_customer_addresses():
-    rows = db.session.query(Customer.email).filter(Customer.is_active.is_(True))
-    return {address.strip().lower() for (address,) in rows}
+def _sender_allowlist():
+    """Test whether an address may open a ticket while only customers may do so:
+    an active customer account, or a listed domain. A deactivated account stays
+    blocked even if its domain is listed."""
+    accounts = {address.strip().lower(): active for address, active in
+                db.session.query(Customer.email, Customer.is_active)}
+    domains = {row.domain for row in MailDomain.query}
+
+    def allowed(address):
+        if address in accounts:
+            return accounts[address]
+        return address.rpartition('@')[2] in domains
+    return allowed
+
+
+def _normalize_domain(value):
+    """``example.com`` from "@Example.com"; None if it is no mail domain."""
+    domain = (value or '').strip().lower().removeprefix('@').rstrip('.')
+    try:
+        domain = domain.encode('idna').decode('ascii')
+    except UnicodeError:
+        return None
+    label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+    return domain if re.fullmatch(rf'(?:{label}\.)+{label}', domain) else None
 
 
 def _conversation_ticket(from_addr, conversation):
@@ -6664,8 +6761,8 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
                or _conversation_ticket(from_addr, conversation))
     if customers_only is None:
         customers_only = app.config['INBOUND_CUSTOMERS_ONLY']
-    if customers_only and not replied and from_addr not in _active_customer_addresses():
-        app.logger.info(f'[Mail] Not a customer, left in the mailbox: {from_addr}')
+    if customers_only and not replied and not _sender_allowlist()(from_addr):
+        app.logger.info(f'[Mail] Sender not allowed, left in the mailbox: {from_addr}')
         return 'not_customer'
     if replied:
         ticket = replied
@@ -7060,7 +7157,7 @@ def _process_graph_inbox():
         app.logger.error(f'[Graph] Failed to fetch messages: {exc}')
         return
 
-    customers = _active_customer_addresses() if app.config['INBOUND_CUSTOMERS_ONLY'] else None
+    allowed = _sender_allowlist() if app.config['INBOUND_CUSTOMERS_ONLY'] else None
     for msg in messages:
         msg_id = msg.get('id')
         url = f'{root}/messages/{msg_id}'
@@ -7077,7 +7174,7 @@ def _process_graph_inbox():
         else:
             sender = _graph_sender(msg)
             # Spares a request per poll for strangers who answer no ticket
-            if (customers is not None and sender not in customers
+            if (allowed and not allowed(sender)
                     and not Ticket.query.filter(
                         db.func.lower(Ticket.submitter_email) == sender).first()):
                 continue
@@ -7106,7 +7203,7 @@ def _process_graph_inbox():
 def _import_graph_history(since, apply, customers_only):
     """One-off import of past mails. Sends no mail and leaves the mailbox unchanged."""
     headers, root = _graph_connect()
-    customers = _active_customer_addresses()
+    allowed = _sender_allowlist()
     counts = {'import': 0, 'known': 0, 'ignored': 0, 'failed': 0}
     strangers = {}
     for msg in _graph_messages(headers, root, since):
@@ -7116,7 +7213,7 @@ def _import_graph_history(since, apply, customers_only):
             counts['known'] += 1
         elif _ignore_reason(sender, []):
             counts['ignored'] += 1
-        elif (customers_only and sender not in customers
+        elif (customers_only and not allowed(sender)
                 and not _replied_ticket(sender, subject)):
             strangers[sender] = strangers.get(sender, 0) + 1
         elif not apply:
@@ -7181,7 +7278,7 @@ def cli_import_mail(since, apply, customers_only):
                f"already imported: {counts['known']}   ignored: {counts['ignored']}   "
                f"failed: {counts['failed']}")
     if strangers:
-        click.echo('\nSkipped, no active customer account (mails per sender):')
+        click.echo('\nSkipped, neither customer nor listed domain (mails per sender):')
         for sender, n in sorted(strangers.items(), key=lambda item: (-item[1], item[0])):
             click.echo(f'  {n:4}  {sender}')
     if not apply:

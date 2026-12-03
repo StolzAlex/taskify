@@ -64,6 +64,11 @@
               </li>
               <li><hr class="dropdown-divider"></li>
               <li>
+                <a class="dropdown-item" href="{{ url_for('admin_mail_domains') }}">
+                  <i class="bi bi-at me-2"></i>{{ _('Mail Domains') }}
+                </a>
+              </li>
+              <li>
                 <a class="dropdown-item" href="{{ url_for('admin_mail_test') }}">
                   <i class="bi bi-envelope-check me-2"></i>{{ _('Mail Test') }}
                 </a>

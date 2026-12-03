@@ -2392,3 +2392,33 @@ msgstr "Ihr nicht gesendeter Entwurf wurde wiederhergestellt. Angehängte Dateie
 #: templates/_draft_notice.html:3
 msgid "Discard draft"
 msgstr "Entwurf verwerfen"
+
+msgid "Mail Domains"
+msgstr "Mail-Domains"
+
+msgid "Mails from these domains open tickets, even if the sender has no customer account. Subdomains have to be listed separately. Do not list public providers such as gmail.com."
+msgstr "Mails von diesen Domains erzeugen Tickets, auch wenn der Absender kein Kundenkonto hat. Subdomains müssen einzeln eingetragen werden. Tragen Sie keine öffentlichen Anbieter wie gmail.com ein."
+
+msgid "The list has no effect at the moment: mails from every sender are accepted. Set INBOUND_CUSTOMERS_ONLY=true to restrict them."
+msgstr "Die Liste wirkt derzeit nicht: Mails aller Absender werden angenommen. Zum Einschränken INBOUND_CUSTOMERS_ONLY=true setzen."
+
+msgid "Add domains"
+msgstr "Domains hinzufügen"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "No domains listed."
+msgstr "Keine Domains eingetragen."
+
+#, python-format
+msgid "Added: %(domains)s"
+msgstr "Hinzugefügt: %(domains)s"
+
+#, python-format
+msgid "Not a valid domain: %(domains)s"
+msgstr "Keine gültige Domain: %(domains)s"
+
+#, python-format
+msgid "Removed: %(domain)s"
+msgstr "Entfernt: %(domain)s"
