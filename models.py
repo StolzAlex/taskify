@@ -174,6 +174,7 @@ class Message(db.Model):
     is_customer_reply = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     edited_at = db.Column(db.DateTime, nullable=True)
+    from_mailbox = db.Column(db.Boolean, nullable=True)   # sent from the support mailbox
 
     attachments = db.relationship('Attachment', backref='message', lazy='dynamic')
 

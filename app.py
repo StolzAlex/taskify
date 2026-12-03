@@ -1345,7 +1345,7 @@ def customer_dashboard():
         Ticket.submitter_email.ilike(customer.email)
     )
     latest_msg_sq = (
-        db.session.query(Message.ticket_id, db.func.max(Message.id).label('max_id'))
+        db.session.query(Message.ticket_id, db.func.max(Message.created_at).label('latest'))
         .filter(db.or_(Message.is_customer_visible == True, Message.is_customer_reply == True))
         .group_by(Message.ticket_id)
         .subquery()
@@ -1355,7 +1355,7 @@ def customer_dashboard():
         db.session.query(Message.ticket_id)
         .join(latest_msg_sq, db.and_(
             Message.ticket_id == latest_msg_sq.c.ticket_id,
-            Message.id == latest_msg_sq.c.max_id,
+            Message.created_at == latest_msg_sq.c.latest,
         ))
         .filter(
             Message.is_customer_reply == False,
@@ -1779,7 +1779,7 @@ def dashboard():
 
     # Tickets where the most recent message is a customer reply (needs a response)
     latest_msg_sq = (
-        db.session.query(Message.ticket_id, db.func.max(Message.id).label('max_id'))
+        db.session.query(Message.ticket_id, db.func.max(Message.created_at).label('latest'))
         .group_by(Message.ticket_id).subquery()
     )
     awaiting_reply_ids = {
@@ -1787,7 +1787,7 @@ def dashboard():
         db.session.query(Message.ticket_id)
         .join(latest_msg_sq, db.and_(
             Message.ticket_id == latest_msg_sq.c.ticket_id,
-            Message.id == latest_msg_sq.c.max_id,
+            Message.created_at == latest_msg_sq.c.latest,
         ))
         .filter(Message.is_customer_reply == True)
         .all()
@@ -3040,6 +3040,8 @@ def _ticket_thread(ticket, include_internal=True):
             sender = 'Customer'
         elif msg.author:
             sender = msg.author.username
+        elif msg.from_mailbox:
+            sender = 'Support mailbox'
         else:
             sender = 'Staff'
         parts.append(f"\n[{sender}]: {strip(msg.body)}")
@@ -5540,6 +5542,34 @@ def admin_tests():
             return 'fail', f'{type(e).__name__}: {e}', steps
     check('Inbound email: Processing', 'IMAP images and attachments', inbound_imap_files)
 
+    def inbound_sent():
+        def body(t, steps):
+            key = _inbound_key('selftest', uuid.uuid4().hex)
+            conversation = _inbound_key('selftest', key)
+            msg = {'toRecipients': [{'emailAddress': {'address': t.submitter_email}}],
+                   'subject': f"AW: [{app.config['APP_NAME']}] x #{t.id}"}
+            try:
+                assert _sent_mail_ticket(msg) == t
+                assert not _sent_mail_ticket({'subject': 'x', 'toRecipients': []})
+                steps.add('Ticket of a sent answer found ✓')
+                with patch_send() as mock_send:
+                    _add_sent_mail(key, t, _graph_recipients(msg), 'Antwort', [], '', None,
+                                   conversation)
+                    assert not mock_send.called
+                message = t.messages.one()
+                assert message.is_customer_visible and message.from_mailbox
+                steps.add('Added as visible answer, nobody mailed ✓')
+                return 'pass', 'Answers sent from the mailbox are imported', steps
+            finally:
+                InboundMail.query.filter_by(key=key).delete()
+                db.session.commit()
+
+        def patch_send():
+            from unittest.mock import patch
+            return patch('app.send_email')
+        return _with_ticket('Sent mail self-test', body)
+    check('Inbound email: Processing', 'Answers sent from the mailbox', inbound_sent)
+
     def inbound_domains():
         steps = Steps()
         domain = f'sentinel-{uuid.uuid4().hex[:8]}.invalid'
@@ -7374,6 +7404,84 @@ def _graph_files(msg, url, headers, text):
     return files
 
 
+def _graph_recipients(msg):
+    found = (msg.get('toRecipients') or []) + (msg.get('ccRecipients') or [])
+    addresses = ((r.get('emailAddress') or {}).get('address', '').strip().lower() for r in found)
+    return [a for a in addresses if a]
+
+
+def _is_sent_by_us(msg):
+    """A mail in "Sent Items" of the mailbox. The folder matters: anybody can
+    write our address into the sender of a mail they send to us."""
+    return bool(msg.get('sent')) and _is_own_address(_graph_sender(msg))
+
+
+def _sent_mail_ticket(msg):
+    """The ticket a mail sent from the mailbox belongs to, or None. A ticket
+    whose submitter received the mail comes first."""
+    recipients = _graph_recipients(msg)
+    conversation = msg.get('conversationId')
+    tickets = []
+    if conversation:
+        records = InboundMail.query.filter(
+            InboundMail.conversation == _inbound_key('graph', conversation),
+            InboundMail.ticket_id.isnot(None)).order_by(InboundMail.processed_at.desc())
+        tickets = [t for t in (db.session.get(Ticket, r.ticket_id) for r in records) if t]
+    for ticket in tickets:
+        if ticket.submitter_email.strip().lower() in recipients:
+            return ticket
+    for address in recipients:
+        ticket = _replied_ticket(address, msg.get('subject'))
+        if ticket:
+            return ticket
+    return tickets[0] if tickets else None
+
+
+def _add_sent_mail(key, ticket, recipients, text, files, full_text, received, conversation):
+    """Add an answer written in the mail program to its ticket, exactly once. It
+    is visible to the customer if the submitter received it. Nobody is mailed."""
+    when = received or datetime.utcnow()
+    note = f"<p><em>Aus dem Support-Postfach an {escape(', '.join(recipients))}</em></p>"
+    message = Message(
+        ticket_id=ticket.id, employee_id=None, body=note + _text_to_html(text),
+        is_customer_visible=ticket.submitter_email.strip().lower() in recipients,
+        is_customer_reply=False, from_mailbox=True, created_at=when)
+    db.session.add(message)
+    changed = max(filter(None, (ticket.updated_at, when)))
+    ticket.updated_at = changed
+    flag_modified(ticket, 'updated_at')
+    record = db.session.get(InboundMail, key) or InboundMail(key=key)
+    record.processed_at, record.files_fetched = datetime.utcnow(), True
+    record.ticket_id, record.conversation = ticket.id, conversation
+    db.session.add(record)
+    written = []
+    try:
+        if files:
+            db.session.flush()
+            _attach_mail_files(message, files, full_text, written)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        _remove_files(written)
+        raise
+
+
+def _store_sent_message(key, msg, url, headers, ticket):
+    if _inbound_done(key):
+        return
+    text, unique, mail_headers = _graph_details(url, headers)
+    if _is_automatic_mail(mail_headers):   # our own notifications, out-of-office notes
+        db.session.add(InboundMail(key=key, processed_at=datetime.utcnow()))
+        db.session.commit()
+        return
+    conversation = msg.get('conversationId')
+    new = unique or _strip_quoted_text(text)
+    _add_sent_mail(key, ticket, _graph_recipients(msg), new,
+                   _graph_files(msg, url, headers, text), text, _graph_received(msg),
+                   _inbound_key('graph', conversation) if conversation else None)
+    app.logger.info(f'[Mail] Sent answer added to ticket #{ticket.id}')
+
+
 def _store_graph_message(key, msg, url, headers, **options):
     if _inbound_done(key):
         return None
@@ -7397,15 +7505,17 @@ def _graph_connect():
 def _graph_messages(headers, root, since=None):
     """Mails without their text: unread ones, or with ``since`` all from then on,
     oldest first. Junk, deleted mails and drafts are left out."""
-    excluded = set()
-    for name in ('junkemail', 'deleteditems', 'drafts'):
+    folders = {}
+    for name in ('junkemail', 'deleteditems', 'drafts', 'sentitems'):
         resp = http_requests.get(f'{root}/mailFolders/{name}', headers=headers,
                                  params={'$select': 'id'}, timeout=20)
         resp.raise_for_status()
-        excluded.add(resp.json()['id'])
+        folders[name] = resp.json()['id']
+    sent = folders.pop('sentitems')
+    excluded = set(folders.values())
     params = {
         '$select': 'id,internetMessageId,conversationId,parentFolderId,subject,from,'
-                   'receivedDateTime,isRead,isDraft,hasAttachments',
+                   'receivedDateTime,isRead,isDraft,hasAttachments,toRecipients,ccRecipients',
         '$top': 50,
     }
     if since:
@@ -7423,6 +7533,8 @@ def _graph_messages(headers, root, since=None):
         found += [m for m in data.get('value', [])
                   if not m.get('isDraft') and m.get('parentFolderId') not in excluded]
         url, params = data.get('@odata.nextLink'), None
+    for msg in found:
+        msg['sent'] = msg.get('parentFolderId') == sent
     return sorted(found, key=lambda m: m.get('receivedDateTime') or '')
 
 
@@ -7460,6 +7572,15 @@ def _process_graph_inbox():
         url = f'{root}/messages/{msg_id}'
         key = _graph_key(msg)
         record = db.session.get(InboundMail, key)
+        if _is_sent_by_us(msg):
+            given_up = (record and record.attempts >= _INBOUND_MIN_ATTEMPTS
+                        and datetime.utcnow() - record.created_at >= _INBOUND_RETRY_PERIOD)
+            ticket = None if given_up or _inbound_done(key) else _sent_mail_ticket(msg)
+            if ticket:
+                _try_inbound(key, f'[Graph] Sent message {msg_id}:',
+                             lambda: _store_sent_message(key, msg, url, headers, ticket),
+                             keep=True)
+            continue
         read = msg.get('isRead')
         if record and record.processed_at:
             if read:
@@ -7508,6 +7629,22 @@ def _import_graph_history(since, apply, customers_only):
         subject = (msg.get('subject') or '(No Subject)').strip()
         if _inbound_done(key):
             counts['known'] += 1
+        elif _is_sent_by_us(msg):
+            ticket = _sent_mail_ticket(msg)
+            if not ticket:
+                counts['ignored'] += 1
+            elif not apply:
+                counts['import'] += 1
+                click.echo(f"  {(msg.get('receivedDateTime') or '')[:10]}  sent answer "
+                           f"to #{ticket.id}  {subject}")
+            else:
+                try:
+                    _store_sent_message(key, msg, f"{root}/messages/{msg['id']}", headers, ticket)
+                    counts['import'] += 1
+                except Exception:
+                    db.session.rollback()
+                    app.logger.exception(f'[Graph] Import of sent mail "{subject}" failed')
+                    counts['failed'] += 1
         elif _ignore_reason(sender, []):
             counts['ignored'] += 1
         elif (customers_only and not allowed(sender) and not _mail_employee(sender)
@@ -7783,6 +7920,7 @@ def _startup_checks():
         ('inbound_mails',  'ticket_id',        'INTEGER'),
         ('inbound_mails',  'conversation',     'VARCHAR(64)'),
         ('inbound_mails',  'files_fetched',    'BOOLEAN'),
+        ('messages',       'from_mailbox',     'BOOLEAN'),
     ]:
         try:
             db.session.execute(_text(f'ALTER TABLE {table} ADD COLUMN {col} {defn}'))

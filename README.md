@@ -245,7 +245,7 @@ By default only **unread** mails are fetched: whatever somebody has already open
 
 **Allowed domains:** under **Admin → Mail Domains** an admin can list domains such as `@example.com`. With `INBOUND_CUSTOMERS_ONLY=true`, their senders may open tickets without a customer account (exact domain, no subdomains; deactivated customers stay blocked). The list also applies to `import-mail`.
 
-All folders are searched except junk, deleted items and drafts. Mails of one Outlook conversation go into one ticket if they come from the submitter, from a colleague with the same domain, or from an active employee (added as an internal note). A thread that an employee started and an outsider answers still yields two tickets. `flask --app app merge-mail-threads` (preview; `--apply` to merge) repairs tickets that were split earlier and that nobody has worked on. Replies your team sent from Outlook are not imported.
+All folders are searched except junk, deleted items and drafts. Mails of one Outlook conversation go into one ticket if they come from the submitter, from a colleague with the same domain, or from an active employee (added as an internal note). A thread that an employee started and an outsider answers still yields two tickets. `flask --app app merge-mail-threads` (preview; `--apply` to merge) repairs tickets that were split earlier and that nobody has worked on. Answers sent from the mailbox itself ("Sent Items") are added to the ticket of their conversation, visible to the customer if the submitter received them; this needs `GRAPH_SYNC_SINCE` or `import-mail`. Mails sent from other mailboxes are only seen if the support mailbox receives a copy.
 
 To import past mails once (no mail is sent, the mailbox is not changed, tickets keep the mail's date):
 

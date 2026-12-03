@@ -2426,3 +2426,6 @@ msgstr "Entfernt: %(domain)s"
 #, python-format
 msgid "Entries in the thread: %(n)d (customer: %(c)d, team: %(t)d)"
 msgstr "Einträge im Verlauf: %(n)d (Kunde: %(c)d, Team: %(t)d)"
+
+msgid "Support mailbox"
+msgstr "Support-Postfach"
