@@ -233,6 +233,27 @@ Text in the forms for a new ticket, a customer reply and a ticket message is kep
 
 A mail stays unread until it has been stored as a ticket or reply. A failing mail is retried at every poll; after 24 hours (and at least 5 attempts) it is marked read and **flagged** in the mailbox. Mark it unread to try again. With Microsoft Graph the app registration needs the application permission **Mail.ReadWrite**. Attachments of incoming mails are not imported.
 
+### Which mails are fetched
+
+By default only **unread** mails are fetched: whatever somebody has already opened in the mailbox is missed. With Microsoft Graph:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `GRAPH_SYNC_SINCE` | *(empty)* | `YYYY-MM-DD`: each poll also takes read mails from this date on. Mails older than 24 hours are imported without any notification |
+| `GRAPH_SYNC_LOOKBACK_DAYS` | `7` | A poll looks back no further than this; after a longer outage use `import-mail` |
+| `INBOUND_CUSTOMERS_ONLY` | `false` | Only active customer accounts open new tickets (IMAP too). Replies to a sender's own ticket are still accepted. Other mails stay untouched in the mailbox |
+
+All folders are searched except junk, deleted items and drafts. Mails of one Outlook conversation from the same sender go into one ticket. Replies your team sent from Outlook are not imported.
+
+To import past mails once (no mail is sent, the mailbox is not changed, tickets keep the mail's date):
+
+```bash
+flask --app app import-mail --since 2026-11-01            # preview, also lists skipped senders
+flask --app app import-mail --since 2026-11-01 --apply
+```
+
+Create missing customers from the list of skipped senders, then run it again; nothing is imported twice.
+
 ### Mail loops
 
 - Taskify never mails its own addresses (`MAIL_DEFAULT_SENDER`, `IMAP_USER`, `GRAPH_MAILBOX`, `MAIL_OWN_ADDRESSES`) and ignores mail sent from them.

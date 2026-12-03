@@ -59,6 +59,13 @@ class Config:
     GRAPH_MAILBOX       = os.environ.get('GRAPH_MAILBOX', '')   # e.g. support@example.com
     GRAPH_POLL_INTERVAL = int(os.environ.get('GRAPH_POLL_INTERVAL', 60))
 
+    # Also fetch mails already read in the mailbox, from this date on (YYYY-MM-DD)
+    GRAPH_SYNC_SINCE         = os.environ.get('GRAPH_SYNC_SINCE', '').strip()
+    # ... but each poll looks back no further than this many days
+    GRAPH_SYNC_LOOKBACK_DAYS = int(os.environ.get('GRAPH_SYNC_LOOKBACK_DAYS', 7))
+    # Only mails from active customer accounts open new tickets
+    INBOUND_CUSTOMERS_ONLY   = os.environ.get('INBOUND_CUSTOMERS_ONLY', 'false').lower() == 'true'
+
     # ── MantisBT synchronisation ─────────────────────────────────────────────
     MANTIS_DB_HOST   = os.environ.get('MANTIS_DB_HOST', '')
     MANTIS_DB_PORT   = int(os.environ.get('MANTIS_DB_PORT', 3306))

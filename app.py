@@ -2969,6 +2969,8 @@ def _hard_delete_ticket(ticket_id):
         for att in Attachment.query.filter_by(ticket_id=ticket_id).all():
             db.session.delete(att)
         InlineImage.query.filter_by(ticket_id=ticket_id).delete()
+        # The ticket number may be reused; later mails must not follow it
+        InboundMail.query.filter_by(ticket_id=ticket_id).update({'ticket_id': None})
         for msg in Message.query.filter_by(ticket_id=ticket_id).all():
             db.session.delete(msg)
         TicketEvent.query.filter_by(ticket_id=ticket_id).delete()
@@ -3306,7 +3308,7 @@ def admin_renumber_tickets():
         return redirect(url_for('admin_employees'))
 
     child_tables = ['messages', 'assignments', 'ticket_events', 'ticket_watches', 'attachments',
-                    'inline_images']
+                    'inline_images', 'inbound_mails']
     max_id = max(mapping.keys())
     offset = max_id + 10000
 
@@ -4076,6 +4078,8 @@ def admin_tests():
                 (f'Tenant ID:      {tid[:8]}…' if tid else 'Tenant ID:      (not set)'),
                 (f'Client ID:      {cid[:8]}…' if cid else 'Client ID:      (not set)'),
                 f'Poll interval:  {app.config.get("GRAPH_POLL_INTERVAL", 60)}s',
+                f'Sync since:     {app.config.get("GRAPH_SYNC_SINCE") or "(unread mails only)"}',
+                f'Customers only: {app.config.get("INBOUND_CUSTOMERS_ONLY")}',
             ]
         if use_imap:
             return 'info', f'IMAP configured: {app.config.get("IMAP_HOST")}', [
@@ -5329,6 +5333,52 @@ def admin_tests():
             steps.cleanup('Sentinel tickets and mail record deleted')
     check('Inbound email: Processing', 'Stored once, sender limit', inbound_once)
 
+    # --- Mail import: customers only, threads, silent ------------------------
+    def inbound_customers():
+        from unittest.mock import patch
+        steps = Steps()
+        run = uuid.uuid4().hex
+        sender = f'sentinel-import-{run[:8]}{SENTINEL_SUFFIX}'
+        keys = [_inbound_key('selftest', run, n) for n in range(2)]
+        thread = _inbound_key('selftest', run)
+        mine = Ticket.query.filter_by(submitter_email=sender)
+        customer = None
+        try:
+            with patch('app.send_email') as mock_send:
+                def store(key):
+                    return _store_inbound_mail(
+                        key, sender, 'Import self-test', '<p>x</p>', [], conversation=thread,
+                        received=datetime(2020, 1, 1), notify=False, customers_only=True)
+                assert store(keys[0]) == 'not_customer' and not mine.count()
+                steps.add('Sender without customer account → no ticket ✓')
+                customer = Customer(name='Sentinel', email=sender)
+                customer.set_password(secrets.token_hex(16))
+                db.session.add(customer)
+                db.session.commit()
+                for key in keys:
+                    store(key)
+                assert mine.count() == 1, f'{mine.count()} tickets from one thread'
+                ticket = mine.first()
+                assert Message.query.filter_by(ticket_id=ticket.id).count() == 1
+                steps.add('Same mail again once the customer exists; thread → one ticket ✓')
+                assert ticket.created_at == datetime(2020, 1, 1)
+                assert not mock_send.called, 'a mail was sent during a silent import'
+                steps.add('Original date kept, no mail sent ✓')
+            return 'pass', 'Customer list, threading and silent import work', steps
+        except Exception as e:
+            db.session.rollback()
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        finally:
+            for t in mine.all():
+                _hard_delete_ticket(t.id)
+            InboundMail.query.filter(InboundMail.key.in_(keys)).delete()
+            if customer and customer.id:
+                _delete_customer_record(customer)
+            db.session.commit()
+            steps.cleanup('Sentinel customer, ticket and mail records deleted')
+    check('Inbound email: Processing', 'Customers only, threads, silent import', inbound_customers)
+
     # --- Unsent drafts are only dropped once the server has the text ----------
     def draft_handling():
         from unittest.mock import patch
@@ -6299,6 +6349,7 @@ def admin_mantis_revert():
                     db.session.delete(ev)
                 if ticket.assignment:
                     db.session.delete(ticket.assignment)
+                InboundMail.query.filter_by(ticket_id=ticket.id).update({'ticket_id': None})
                 db.session.delete(ticket)
                 stats['tickets'] += 1
                 # Remove the upload directory if now empty
@@ -6533,14 +6584,15 @@ def _ignore_reason(from_addr, headers):
     return None
 
 
-def _add_inbound_reply(ticket, body_html):
+def _add_inbound_reply(ticket, body_html, received=None):
     """Attach a mailed-in reply to its ticket (the caller commits)."""
     db.session.add(Message(ticket_id=ticket.id, employee_id=None, body=body_html,
-                           is_customer_visible=False, is_customer_reply=True))
+                           is_customer_visible=False, is_customer_reply=True,
+                           created_at=received or datetime.utcnow()))
     if ticket.status == 'resolved':
         log_event(ticket, 'status', from_value='resolved', to_value='open')
         ticket.status = 'open'
-    ticket.updated_at = datetime.utcnow()
+    ticket.updated_at = max(filter(None, (ticket.updated_at, received or datetime.utcnow())))
     log_event(ticket, 'customer_reply')
 
 
@@ -6571,11 +6623,35 @@ def _inbound_done(key):
     return bool(record and record.processed_at)
 
 
-def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=''):
+def _active_customer_addresses():
+    rows = db.session.query(Customer.email).filter(Customer.is_active.is_(True))
+    return {address.strip().lower() for (address,) in rows}
+
+
+def _conversation_ticket(from_addr, conversation):
+    """The open ticket an earlier mail of the same thread and sender went into."""
+    if not conversation:
+        return None
+    records = InboundMail.query.filter(
+        InboundMail.conversation == conversation,
+        InboundMail.ticket_id.isnot(None)).order_by(InboundMail.processed_at.desc())
+    for record in records:
+        ticket = db.session.get(Ticket, record.ticket_id)
+        if (ticket and ticket.status != 'closed'
+                and ticket.submitter_email.strip().lower() == from_addr):
+            return ticket
+    return None
+
+
+def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text='',
+                        conversation=None, received=None, notify=True, customers_only=None):
     """Turn one incoming mail into a ticket or a reply, exactly once.
 
     The result and the note that the mail is done are committed together, so a
     mail that stays unread in the mailbox is never processed a second time.
+    Returns 'not_customer' for a sender who may not open a ticket; nothing is
+    noted then, so the mail can be imported once the customer exists.
+    ``received`` dates mails from the past; ``notify=False`` imports silently.
     Raises if nothing could be stored.
     """
     if _inbound_done(key):
@@ -6584,25 +6660,36 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     if reason:
         app.logger.warning(f'[Mail] Ignored mail from {from_addr or "?"} ({reason}): {subject}')
         return
-    replied = _replied_ticket(from_addr, subject)
+    replied = (_replied_ticket(from_addr, subject)
+               or _conversation_ticket(from_addr, conversation))
+    if customers_only is None:
+        customers_only = app.config['INBOUND_CUSTOMERS_ONLY']
+    if customers_only and not replied and from_addr not in _active_customer_addresses():
+        app.logger.info(f'[Mail] Not a customer, left in the mailbox: {from_addr}')
+        return 'not_customer'
     if replied:
         ticket = replied
         text = _strip_quoted_text(reply_text or _html_body_to_text(body_html))
-        _add_inbound_reply(ticket, _text_to_html(text))
+        _add_inbound_reply(ticket, _text_to_html(text), received)
     else:
         ticket = Ticket(submitter_email=from_addr, subject=subject, body=body_html,
-                        status='open')
+                        status='open', created_at=received or datetime.utcnow(),
+                        updated_at=received or datetime.utcnow())
         db.session.add(ticket)
         db.session.flush()
         log_event(ticket, 'email_received')
     record = db.session.get(InboundMail, key) or InboundMail(key=key)
     record.processed_at = datetime.utcnow()
+    record.ticket_id, record.conversation = ticket.id, conversation
     db.session.add(record)
     db.session.commit()
     app.logger.info(f'[Mail] {"Reply" if replied else "New ticket"} #{ticket.id} from {from_addr}')
     # The mail is stored; a failing notification must not make it count as unprocessed
     try:
-        if replied:
+        if not notify:
+            if not replied:
+                _apply_sender_project(ticket)
+        elif replied:
             _notify_inbound_reply(ticket)
         else:
             _confirm_inbound_ticket(ticket)
@@ -6615,7 +6702,7 @@ _INBOUND_MIN_ATTEMPTS = 5
 _INBOUND_RETRY_PERIOD = timedelta(hours=24)
 
 
-def _inbound_failed(key):
+def _inbound_failed(key, keep=False):
     """Count a failed attempt. True once the mail has to be left to a person."""
     record = db.session.get(InboundMail, key) or InboundMail(
         key=key, attempts=0, created_at=datetime.utcnow())
@@ -6623,23 +6710,23 @@ def _inbound_failed(key):
     give_up = (record.attempts >= _INBOUND_MIN_ATTEMPTS
                and datetime.utcnow() - record.created_at >= _INBOUND_RETRY_PERIOD)
     db.session.add(record)
-    if give_up:
+    if give_up and not keep:
         db.session.flush()
         db.session.delete(record)   # marking the mail unread starts over
     db.session.commit()
     return give_up
 
 
-def _try_inbound(key, label, process):
-    """Run ``process``; returns 'done', 'retry' (leave unread) or 'give_up'."""
+def _try_inbound(key, label, process, keep=False):
+    """Run ``process``; returns its result or 'done', else 'retry' (leave unread)
+    or 'give_up'. ``keep`` keeps the failure record of a mail that was given up."""
     try:
-        process()
-        return 'done'
+        return process() or 'done'
     except Exception:
         db.session.rollback()
         app.logger.exception(f'{label} Processing failed; the mail stays unread')
     try:
-        if _inbound_failed(key):
+        if _inbound_failed(key, keep):
             app.logger.error(f'{label} Giving up on this mail; it is flagged in the mailbox')
             return 'give_up'
     except Exception:
@@ -6722,8 +6809,8 @@ def _process_imap_inbox():
                     from_addr = _email_lib.utils.parseaddr(msg.get('From', ''))[1].lower().strip()
                     subject = _decode_mime_words(msg.get('Subject', '')).strip() or '(No Subject)'
                     subject = ' '.join(subject.split())[:200]
-                    _store_inbound_mail(key, from_addr, subject, _extract_email_body(msg),
-                                        msg.items())
+                    return _store_inbound_mail(key, from_addr, subject, _extract_email_body(msg),
+                                               msg.items())
 
                 result = _try_inbound(key, f'[IMAP] Message {msg_num}:', process)
                 if result == 'done':
@@ -6863,95 +6950,189 @@ def _get_graph_token() -> str:
 
 
 def _graph_details(url, headers):
-    """The new text of a mail and its mail headers. Raises if unavailable:
+    """Text, new part of the text and headers of a mail. Raises if unavailable:
     without the headers an automatic mail cannot be recognised."""
     resp = http_requests.get(
-        url, params={'$select': 'uniqueBody,internetMessageHeaders'},
+        url, params={'$select': 'body,uniqueBody,internetMessageHeaders'},
         headers={**headers, 'Prefer': 'outlook.body-content-type="text"'}, timeout=20)
     resp.raise_for_status()
     data = resp.json()
-    body = data.get('uniqueBody') or {}
-    text = body.get('content', '') if body.get('contentType', '').lower() == 'text' else ''
-    return text.strip(), [(h.get('name', ''), h.get('value', ''))
-                          for h in data.get('internetMessageHeaders') or []]
+    body, unique = (data.get(name) or {} for name in ('body', 'uniqueBody'))
+    text = body.get('content', '')
+    if body.get('contentType', '').lower() == 'html':
+        text = _mail_html_to_text(text)
+    new = unique.get('content', '') if unique.get('contentType', '').lower() == 'text' else ''
+    return text.strip(), new.strip(), [(h.get('name', ''), h.get('value', ''))
+                                       for h in data.get('internetMessageHeaders') or []]
 
 
-def _store_graph_message(key, msg, url, headers):
+def _graph_sender(msg):
+    return ((msg.get('from') or {}).get('emailAddress') or {}).get('address', '').lower().strip()
+
+
+def _graph_key(msg):
+    return _inbound_key('graph', msg.get('internetMessageId') or msg.get('id'),
+                        msg.get('subject'), msg.get('receivedDateTime'))
+
+
+def _graph_received(msg):
+    """Arrival time as naive UTC, like all times in the database."""
+    value = msg.get('receivedDateTime')
+    return datetime.strptime(value[:19], '%Y-%m-%dT%H:%M:%S') if value else None
+
+
+def _store_graph_message(key, msg, url, headers, **options):
     if _inbound_done(key):
-        return
-    from_addr = ((msg.get('from') or {}).get('emailAddress') or {}).get('address', '').lower().strip()
+        return None
+    from_addr = _graph_sender(msg)
     subject = (msg.get('subject') or '(No Subject)').strip()[:200]
-    body_obj = msg.get('body') or {}
-    content = body_obj.get('content', '')
-    # Strip tags for a plain-text basis, then re-wrap in safe HTML
-    text = (_mail_html_to_text(content) if body_obj.get('contentType') == 'html'
-            else content.strip())
-    if text:
-        body_html = '<p>' + str(escape(text)).replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
+    text, unique, mail_headers = _graph_details(url, headers)
+    conversation = msg.get('conversationId')
+    return _store_inbound_mail(
+        key, from_addr, subject, _text_to_html(text), mail_headers, reply_text=unique,
+        conversation=_inbound_key('graph', conversation) if conversation else None, **options)
+
+
+def _graph_connect():
+    """(request headers, mailbox URL). Raises if no token is available."""
+    headers = {'Authorization': f'Bearer {_get_graph_token()}',
+               'Content-Type': 'application/json'}
+    return headers, f"https://graph.microsoft.com/v1.0/users/{app.config['GRAPH_MAILBOX'].strip()}"
+
+
+def _graph_messages(headers, root, since=None):
+    """Mails without their text: unread ones, or with ``since`` all from then on,
+    oldest first. Junk, deleted mails and drafts are left out."""
+    excluded = set()
+    for name in ('junkemail', 'deleteditems', 'drafts'):
+        resp = http_requests.get(f'{root}/mailFolders/{name}', headers=headers,
+                                 params={'$select': 'id'}, timeout=20)
+        resp.raise_for_status()
+        excluded.add(resp.json()['id'])
+    params = {
+        '$select': 'id,internetMessageId,conversationId,parentFolderId,subject,from,'
+                   'receivedDateTime,isRead,isDraft',
+        '$top': 50,
+    }
+    if since:
+        params['$filter'] = f'receivedDateTime ge {since:%Y-%m-%dT%H:%M:%SZ}'
+        params['$orderby'] = 'receivedDateTime asc'
     else:
-        body_html = '<p>(Empty message)</p>'
-    unique, mail_headers = _graph_details(url, headers)
-    _store_inbound_mail(key, from_addr, subject, body_html, mail_headers, reply_text=unique)
+        params['$filter'] = 'isRead eq false'
+    url = f'{root}/messages'
+    found = []
+    # Collect all pages first: marking mails read would shift the unread list
+    while url:
+        resp = http_requests.get(url, headers=headers, params=params, timeout=20)
+        resp.raise_for_status()
+        data = resp.json()
+        found += [m for m in data.get('value', [])
+                  if not m.get('isDraft') and m.get('parentFolderId') not in excluded]
+        url, params = data.get('@odata.nextLink'), None
+    return sorted(found, key=lambda m: m.get('receivedDateTime') or '')
+
+
+def _graph_sync_start():
+    """Start of the window of a poll, or None to fetch unread mails only."""
+    value = app.config.get('GRAPH_SYNC_SINCE')
+    if not value:
+        return None
+    try:
+        since = datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        app.logger.error(f'[Graph] GRAPH_SYNC_SINCE must be YYYY-MM-DD, not "{value}"; '
+                         'fetching unread mails only')
+        return None
+    return max(since, datetime.utcnow() - timedelta(days=app.config['GRAPH_SYNC_LOOKBACK_DAYS']))
 
 
 def _process_graph_inbox():
-    """Fetch unread messages from the M365 shared mailbox and create tickets."""
-    mailbox = app.config.get('GRAPH_MAILBOX', '').strip()
-    if not mailbox:
+    """Fetch new messages from the M365 shared mailbox and create tickets."""
+    if not app.config.get('GRAPH_MAILBOX', '').strip():
         app.logger.warning('[Graph] GRAPH_MAILBOX is not set.')
         return
 
+    since = _graph_sync_start()
     try:
-        token = _get_graph_token()
+        headers, root = _graph_connect()
+        messages = _graph_messages(headers, root, since)
     except Exception as exc:
-        app.logger.error(f'[Graph] Failed to obtain access token: {exc}')
+        app.logger.error(f'[Graph] Failed to fetch messages: {exc}')
         return
 
-    headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
-    base = f'https://graph.microsoft.com/v1.0/users/{mailbox}/messages'
-    page_url = base
-    params = {
-        '$filter': 'isRead eq false',
-        '$select': 'id,internetMessageId,subject,from,body,receivedDateTime',
-        '$top': 50,
-    }
-
-    while True:
-        try:
-            resp = http_requests.get(page_url, headers=headers, params=params, timeout=20)
-            resp.raise_for_status()
-        except Exception as exc:
-            app.logger.error(f'[Graph] Failed to fetch messages: {exc}')
-            return
-
-        data = resp.json()
-        messages = data.get('value', [])
-
-        for msg in messages:
-            msg_id = msg.get('id')
-            url = f'{base}/{msg_id}'
-            key = _inbound_key('graph', msg.get('internetMessageId') or msg_id,
-                               msg.get('subject'), msg.get('receivedDateTime'))
-            result = _try_inbound(key, f'[Graph] Message {msg_id}:',
-                                  lambda: _store_graph_message(key, msg, url, headers))
-            if result == 'retry':
+    customers = _active_customer_addresses() if app.config['INBOUND_CUSTOMERS_ONLY'] else None
+    for msg in messages:
+        msg_id = msg.get('id')
+        url = f'{root}/messages/{msg_id}'
+        key = _graph_key(msg)
+        record = db.session.get(InboundMail, key)
+        read = msg.get('isRead')
+        if record and record.processed_at:
+            if read:
                 continue
-            change = {'isRead': True}
-            if result == 'give_up':
-                change['flag'] = {'flagStatus': 'flagged'}
-            try:
-                http_requests.patch(url, headers=headers, json=change,
-                                    timeout=10).raise_for_status()
-            except Exception as exc:
-                app.logger.warning(f'[Graph] Could not mark message {msg_id} as read '
-                                   f'(needs Mail.ReadWrite): {exc}')
+            result = 'done'   # stored earlier; only the mailbox still says unread
+        elif since and read and record and record.attempts >= _INBOUND_MIN_ATTEMPTS \
+                and datetime.utcnow() - record.created_at >= _INBOUND_RETRY_PERIOD:
+            continue          # given up; marking it unread tries again
+        else:
+            sender = _graph_sender(msg)
+            # Spares a request per poll for strangers who answer no ticket
+            if (customers is not None and sender not in customers
+                    and not Ticket.query.filter(
+                        db.func.lower(Ticket.submitter_email) == sender).first()):
+                continue
+            received = _graph_received(msg)
+            # Older mails have probably been dealt with: nobody is mailed about them
+            old = bool(since and received
+                       and datetime.utcnow() - received > timedelta(hours=24))
+            result = _try_inbound(
+                key, f'[Graph] Message {msg_id}:',
+                lambda: _store_graph_message(key, msg, url, headers, received=received,
+                                             notify=not old),
+                keep=bool(since))
+        if result in ('retry', 'not_customer') or (read and result != 'give_up'):
+            continue
+        change = {'isRead': True}
+        if result == 'give_up':
+            change['flag'] = {'flagStatus': 'flagged'}
+        try:
+            http_requests.patch(url, headers=headers, json=change,
+                                timeout=10).raise_for_status()
+        except Exception as exc:
+            app.logger.warning(f'[Graph] Could not mark message {msg_id} as read '
+                               f'(needs Mail.ReadWrite): {exc}')
 
-        # Follow @odata.nextLink for pagination
-        next_link = data.get('@odata.nextLink')
-        if not next_link:
-            break
-        page_url = next_link
-        params = {}
+
+def _import_graph_history(since, apply, customers_only):
+    """One-off import of past mails. Sends no mail and leaves the mailbox unchanged."""
+    headers, root = _graph_connect()
+    customers = _active_customer_addresses()
+    counts = {'import': 0, 'known': 0, 'ignored': 0, 'failed': 0}
+    strangers = {}
+    for msg in _graph_messages(headers, root, since):
+        key, sender = _graph_key(msg), _graph_sender(msg)
+        subject = (msg.get('subject') or '(No Subject)').strip()
+        if _inbound_done(key):
+            counts['known'] += 1
+        elif _ignore_reason(sender, []):
+            counts['ignored'] += 1
+        elif (customers_only and sender not in customers
+                and not _replied_ticket(sender, subject)):
+            strangers[sender] = strangers.get(sender, 0) + 1
+        elif not apply:
+            counts['import'] += 1
+            click.echo(f"  {(msg.get('receivedDateTime') or '')[:10]}  {sender}  {subject}")
+        else:
+            try:
+                _store_graph_message(key, msg, f"{root}/messages/{msg['id']}", headers,
+                                     received=_graph_received(msg), notify=False,
+                                     customers_only=customers_only)
+                counts['import' if _inbound_done(key) else 'ignored'] += 1
+            except Exception:
+                db.session.rollback()
+                app.logger.exception(f'[Graph] Import of "{subject}" from {sender} failed')
+                counts['failed'] += 1
+    return counts, strangers
 
 
 def _graph_poll_loop():
@@ -6977,6 +7158,35 @@ def cli_poll_graph():
     with app.app_context():
         done = _poll_exclusively(_process_graph_inbox)
     print('Done.' if done else 'Skipped: another poll is currently running.')
+
+
+@app.cli.command('import-mail')
+@click.option('--since', required=True, type=click.DateTime(['%Y-%m-%d']),
+              help='Import mails received from this date on (YYYY-MM-DD, UTC)')
+@click.option('--apply', is_flag=True, help='Really import; without it only a preview')
+@click.option('--customers-only/--all-senders', default=None,
+              help='Default: INBOUND_CUSTOMERS_ONLY')
+def cli_import_mail(since, apply, customers_only):
+    """Import past mails from the Microsoft 365 mailbox, without sending any mail."""
+    if not (app.config.get('AZURE_TENANT_ID') and app.config.get('GRAPH_MAILBOX')):
+        raise click.ClickException('Microsoft Graph is not configured.')
+    if customers_only is None:
+        customers_only = app.config['INBOUND_CUSTOMERS_ONLY']
+    with app.app_context(), _file_lock('mail-poll') as _locked:
+        try:
+            counts, strangers = _import_graph_history(since, apply, customers_only)
+        except http_requests.RequestException as exc:
+            raise click.ClickException(f'Mailbox not reachable: {exc}')
+    click.echo(f"\n{'Imported' if apply else 'Would import'}: {counts['import']}   "
+               f"already imported: {counts['known']}   ignored: {counts['ignored']}   "
+               f"failed: {counts['failed']}")
+    if strangers:
+        click.echo('\nSkipped, no active customer account (mails per sender):')
+        for sender, n in sorted(strangers.items(), key=lambda item: (-item[1], item[0])):
+            click.echo(f'  {n:4}  {sender}')
+    if not apply:
+        click.echo('\nPreview only, nothing was changed. Automatic mails are only '
+                   'filtered during the import. Add --apply to import.')
 
 
 def _startup_checks():
@@ -7055,6 +7265,8 @@ def _startup_checks():
         ('employees',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
         ('customers',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
         ('ticket_watches', 'customer_id',      'INTEGER REFERENCES customers(id)'),
+        ('inbound_mails',  'ticket_id',        'INTEGER'),
+        ('inbound_mails',  'conversation',     'VARCHAR(64)'),
     ]:
         try:
             db.session.execute(_text(f'ALTER TABLE {table} ADD COLUMN {col} {defn}'))
