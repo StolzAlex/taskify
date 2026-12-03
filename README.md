@@ -112,7 +112,8 @@ All settings are loaded from a **`.env` file** in the project root (via `python-
 | `MAIL_USE_TLS` | `false` | Enable STARTTLS |
 | `MAIL_USERNAME` | _(none)_ | SMTP username |
 | `MAIL_PASSWORD` | _(none)_ | SMTP password |
-| `MAIL_DEFAULT_SENDER` | `noreply@taskify.local` | From address |
+| `MAIL_DEFAULT_SENDER` | `noreply@taskify.local` | From address; `Name <address>` is accepted too |
+| `MAIL_SENDER_NAME` | _(`APP_NAME`)_ | Sender name shown to recipients; overrides a name in `MAIL_DEFAULT_SENDER`. Mails with an employee's reply show `employee name (name)`; the address stays the same |
 | `MAIL_USE_SSL` | `false` | Enable SSL/TLS on connect (port 465). Use instead of `MAIL_USE_TLS` for implicit TLS |
 | `MAIL_SUPPRESS_SEND` | `false` | Set to `true` to silently drop all emails (dev mode) |
 | `BABEL_DEFAULT_LOCALE` | `en` | Default UI language (`en` or `de`) |
@@ -659,6 +660,7 @@ MAIL_USE_TLS=true
 MAIL_USERNAME=your_smtp_user
 MAIL_PASSWORD=your_smtp_password
 MAIL_DEFAULT_SENDER=support@yourdomain.com
+MAIL_SENDER_NAME="Your Company Support"
 
 BABEL_DEFAULT_LOCALE=en
 

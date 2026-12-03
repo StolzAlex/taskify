@@ -19,6 +19,8 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from email.header import decode_header as _decode_header
+from email.headerregistry import Address
+from email.message import EmailMessage
 from functools import wraps
 from urllib.parse import urlparse, urljoin
 
@@ -456,7 +458,41 @@ def load_user(user_id):
 # Email helpers
 # ---------------------------------------------------------------------------
 
-def send_email(subject, recipients, body_text, body_html=None, silent=False, files=None):
+def mail_sender(author=None):
+    """Sender of outgoing mails as ``(name, address)``; the name is never empty.
+
+    MAIL_SENDER_NAME wins over a name given as ``Name <address>`` in
+    MAIL_DEFAULT_SENDER; without either, APP_NAME is used. ``author`` is the
+    employee whose reply is being mailed: shown in the name, never the address.
+    """
+    raw = (app.config.get('MAIL_DEFAULT_SENDER') or '').strip()
+    embedded, address = '', raw
+    if raw.endswith('>') and '<' in raw:
+        embedded, address = raw[:-1].rsplit('<', 1)
+    name = next((n for n in (
+        (app.config.get('MAIL_SENDER_NAME') or '').strip(),
+        embedded.strip().strip('"').strip(),
+        (app.config.get('APP_NAME') or '').strip(),
+    ) if n), 'Taskify')
+    if author:
+        name = f'{author} ({name})'
+    # Line breaks would end the From header
+    return ' '.join(name.split()), address.strip()
+
+
+def _flask_mail_sender(author=None):
+    """``mail_sender(author)`` as the string Flask-Mail expects.
+
+    The name is quoted (it may contain commas) but not encoded: Flask-Mail
+    encodes it itself, so ``formataddr`` would encode umlauts twice.
+    """
+    name, address = mail_sender(author)
+    quoted = name.replace('\\', '\\\\').replace('"', '\\"')
+    return f'"{quoted}" <{address}>'
+
+
+def send_email(subject, recipients, body_text, body_html=None, silent=False, files=None,
+               author=None):
     """Send an email and flash the result unless silent=True.
 
     silent=True is used for background notifications (watchers, customer-side
@@ -464,7 +500,8 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False, fil
     """
     try:
         msg = MailMessage(subject=subject, recipients=recipients, body=body_text,
-                          html=body_html)
+                          html=body_html,
+                          sender=_flask_mail_sender(author))
         for name, content_type, data in (files.files if files else []):
             msg.attach(name, content_type, data)
         mail.send(msg)
@@ -543,7 +580,7 @@ def notify_submitter_confirmation(ticket):
         )
 
 
-def notify_submitter_update(ticket, extra_message=None, files=None):
+def notify_submitter_update(ticket, extra_message=None, files=None, author=None):
     status_url = url_for('ticket_status', token=ticket.token, _external=True)
     locale = getattr(ticket, 'locale', None) or 'en'
     with force_locale(locale):
@@ -567,6 +604,7 @@ def notify_submitter_update(ticket, extra_message=None, files=None):
             recipients=[ticket.submitter_email],
             body_text=body,
             files=files,
+            author=author,
         )
 
 
@@ -639,7 +677,8 @@ def notify_assignee_assigned(ticket, employee):
 
 
 def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=False,
-                    customer_extra_message=None, notify_customers=True, files=None):
+                    customer_extra_message=None, notify_customers=True, files=None,
+                    author=None):
     """Notify all watchers of a ticket update.
 
     Employee watchers receive the internal ``subject``/``body`` email.
@@ -690,6 +729,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                 body_text=cust_body,
                 silent=True,
                 files=files,
+                author=author,
             )
             notified.append(w.customer.name)
     if notified and not silent:
@@ -2101,8 +2141,9 @@ def add_message(ticket_id):
     plain     = _html_to_text(body)
     mentioned = set(re.findall(r'data-mention="([^"]+)"', body))
     mail_files = _message_mail_files(msg) if is_visible else None
+    author = current_user.username if is_visible else None
     if is_visible:
-        notify_submitter_update(ticket, extra_message=plain, files=mail_files)
+        notify_submitter_update(ticket, extra_message=plain, files=mail_files, author=author)
     notify_watchers(
         ticket,
         subject=f"[{app.config['APP_NAME']}] Neue Nachricht \u2013 Ticket #{ticket.id}: {ticket.subject}",
@@ -2113,6 +2154,7 @@ def add_message(ticket_id):
         notify_customers=is_visible,
         customer_extra_message=plain if is_visible else None,
         files=mail_files,
+        author=author,
     )
     notify_mentions(ticket, mentioned, sender_id=current_user.id)
     flash(_('Message added.'), 'success')
@@ -3495,6 +3537,8 @@ def admin_mail_test():
         'MAIL_USERNAME':        cfg.get('MAIL_USERNAME') or '(not set)',
         'MAIL_PASSWORD':        '***' if cfg.get('MAIL_PASSWORD') else '(not set)',
         'MAIL_DEFAULT_SENDER':  cfg.get('MAIL_DEFAULT_SENDER'),
+        'MAIL_SENDER_NAME':     cfg.get('MAIL_SENDER_NAME') or '(not set)',
+        'From':                 '{} <{}>'.format(*mail_sender()),
         'MAIL_SUPPRESS_SEND':   cfg.get('MAIL_SUPPRESS_SEND'),
         'TESTING':              cfg.get('TESTING'),
     }
@@ -3527,14 +3571,17 @@ def admin_mail_test():
                 if user and pw:
                     smtp.login(user, pw)
 
-                sender = cfg.get('MAIL_DEFAULT_SENDER', user)
-                smtp.sendmail(sender, [recipient],
-                    f"From: {sender}\r\nTo: {recipient}\r\n"
-                    f"Subject: [{app.config['APP_NAME']}] Mail test\r\n\r\n"
-                    f"This is a test email from {app.config['APP_NAME']}.\r\n"
-                    f"Server: {host}:{port}  TLS={use_tls}  SSL={use_ssl}\r\n"
-                    f"Sender: {sender}\r\n"
+                name, address = mail_sender()
+                probe = EmailMessage()
+                probe['From']    = Address(name, addr_spec=address)
+                probe['To']      = recipient
+                probe['Subject'] = f"[{app.config['APP_NAME']}] Mail test"
+                probe.set_content(
+                    f"This is a test email from {app.config['APP_NAME']}.\n"
+                    f"Server: {host}:{port}  TLS={use_tls}  SSL={use_ssl}\n"
+                    f"Sender: {name} <{address}>\n"
                 )
+                smtp.send_message(probe, from_addr=address, to_addrs=[recipient])
                 smtp.quit()
                 result = ('success', f'SMTP accepted the message for {recipient}. Check inbox (and spam).')
                 app.logger.info(f'Mail test to {recipient} succeeded via {host}:{port}')
@@ -3801,6 +3848,30 @@ def admin_tests():
             return 'warn', 'MAIL_SERVER is not set — outbound email disabled', detail
         return 'pass', f'Mail server: {server}:{cfg.get("MAIL_PORT", 25)}', detail
     check('Email', 'Configuration', mail_configured)
+
+    def mail_sender_name():
+        name, address = mail_sender()
+        header = MailMessage(subject='test', sender=_flask_mail_sender(),
+                             recipients=['test@example.com'], body='test').as_string()
+        sent = _email_lib.message_from_string(header)['From']
+        parsed_name, parsed_address = email.utils.parseaddr(sent)
+        parsed_name = str(_email_lib.header.make_header(_decode_header(parsed_name)))
+        detail = [f'Name:    {name}', f'Address: {address or "(not set)"}', f'From:    {sent}']
+        if '@' not in address:
+            return 'fail', 'MAIL_DEFAULT_SENDER contains no e-mail address', detail
+        if parsed_address != address or parsed_name != name:
+            return 'fail', 'The From header does not carry the configured name and address', detail
+        return 'pass', f'Mails are sent as {name} <{address}>', detail
+    check('Email', 'Sender name', mail_sender_name)
+
+    def mail_sender_author():
+        name, address = mail_sender()
+        reply_name, reply_address = mail_sender(current_user.username)
+        detail = [f'Reply from: {reply_name} <{reply_address}>']
+        if reply_name != f'{current_user.username} ({name})' or reply_address != address:
+            return 'fail', 'Replies must name the employee and keep the central address', detail
+        return 'pass', 'Replies name the employee and keep the central address', detail
+    check('Email', 'Sender name on replies', mail_sender_author)
 
     def mail_suppress():
         suppressed = app.config.get('MAIL_SUPPRESS_SEND', False)

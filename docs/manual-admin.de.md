@@ -200,7 +200,8 @@ Die gesamte Konfiguration erfolgt über Umgebungsvariablen (oder eine `.env`-Dat
 | `MAIL_USE_SSL` | `false` | SMTP_SSL aktivieren (Alternative zu TLS) |
 | `MAIL_USERNAME` | — | SMTP-Authentifizierungsbenutzername |
 | `MAIL_PASSWORD` | — | SMTP-Authentifizierungspasswort |
-| `MAIL_DEFAULT_SENDER` | — | Absenderadresse für ausgehende E-Mails |
+| `MAIL_DEFAULT_SENDER` | — | Absenderadresse für ausgehende E-Mails; auch `Name <Adresse>` ist möglich |
+| `MAIL_SENDER_NAME` | Wert von `APP_NAME` | Absendername, den Empfänger sehen; hat Vorrang vor einem Namen in `MAIL_DEFAULT_SENDER`. Mails mit der Antwort eines Mitarbeiters zeigen `Mitarbeitername (Name)`; die Adresse bleibt gleich |
 | `MAIL_SUPPRESS_SEND` | `true` | Auf `false` setzen, um echten E-Mail-Versand zu aktivieren |
 | `GITHUB_CLIENT_ID` | — | GitHub-OAuth-App-Client-ID |
 | `GITHUB_CLIENT_SECRET` | — | GitHub-OAuth-App-Client-Secret |

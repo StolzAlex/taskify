@@ -201,7 +201,8 @@ All configuration is done via environment variables (or a `.env` file in the pro
 | `MAIL_USE_SSL` | `false` | Enable SMTP_SSL (alternative to TLS) |
 | `MAIL_USERNAME` | — | SMTP authentication username |
 | `MAIL_PASSWORD` | — | SMTP authentication password |
-| `MAIL_DEFAULT_SENDER` | — | From address for outgoing emails |
+| `MAIL_DEFAULT_SENDER` | — | From address for outgoing emails; `Name <address>` is accepted too |
+| `MAIL_SENDER_NAME` | value of `APP_NAME` | Sender name shown to recipients; overrides a name in `MAIL_DEFAULT_SENDER`. Mails with an employee's reply show `employee name (name)`; the address stays the same |
 | `MAIL_SUPPRESS_SEND` | `true` | Set to `false` to enable real email sending |
 | `GITHUB_CLIENT_ID` | — | GitHub OAuth App client ID |
 | `GITHUB_CLIENT_SECRET` | — | GitHub OAuth App client secret |
