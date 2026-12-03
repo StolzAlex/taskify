@@ -4401,6 +4401,14 @@ def admin_tests():
                 status = app.test_client().get(m.group(0)).status_code
             assert status == 200, f'Image URL returned HTTP {status}'
             steps.add('Image URL served (HTTP 200) ✓')
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            with app.app_context():
+                page = c.get(f'/tickets/{t.id}').get_data(as_text=True)
+            assert m.group(0) in page and 'id="imageViewer"' in page
+            steps.add('Ticket page shows the image and has the large view ✓')
             _hard_delete_ticket(t.id)
             assert InlineImage.query.filter_by(ticket_id=t.id).count() == 0
             assert not os.path.exists(path)

@@ -269,6 +269,17 @@
   </div>
 </footer>
 
+<!-- Large view of an image in a thread -->
+<div class="modal fade image-viewer" id="imageViewer" tabindex="-1" aria-label="{{ _('Image') }}" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen">
+    <div class="modal-content">
+      <div class="modal-body">
+        <img src="data:," alt="">
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 <script>
   // Shared password strength checker — used by any form with a password field.
@@ -349,11 +360,21 @@
 </script>
 <script src="{{ url_for('static', filename='drafts.js') }}"></script>
 <script>
-  // Images in a thread are scaled down; open the original in a new tab
-  document.addEventListener('click', function (e) {
-    var img = e.target.closest('.ticket-body img, .message-body img');
-    if (img && !img.closest('a')) window.open(img.src, '_blank', 'noopener');
-  });
+  // Images in a thread are scaled down; show them large above the page, the next click closes
+  (function () {
+    var viewer = document.getElementById('imageViewer');
+    var large = viewer.querySelector('img');
+    document.addEventListener('click', function (e) {
+      var img = e.target.closest('.ticket-body img, .message-body img');
+      if (!img || img.closest('a')) return;
+      large.src = img.src;
+      large.alt = img.alt;
+      bootstrap.Modal.getOrCreateInstance(viewer).show();
+    });
+    viewer.addEventListener('click', function () {
+      bootstrap.Modal.getOrCreateInstance(viewer).hide();
+    });
+  })();
 </script>
 <script>
   {{ pop_accepted_drafts()|tojson }}.forEach(Drafts.remove);

@@ -2432,3 +2432,7 @@ msgstr "Support-Postfach"
 
 msgid "Signature"
 msgstr "Signatur"
+
+#: templates/base.html
+msgid "Image"
+msgstr "Bild"
