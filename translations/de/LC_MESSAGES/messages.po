@@ -2696,3 +2696,12 @@ msgstr "Der Link ist 72 Stunden gültig. Falls Sie diese E-Mail nicht erwartet h
 
 msgid "The e-mail was sent, but no copy could be put into \"Sent Items\"."
 msgstr "Die E-Mail wurde versendet, konnte aber nicht unter „Gesendete Elemente“ abgelegt werden."
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Language updated."
+msgstr "Sprache geändert."
+
+msgid "Language of the e-mails to the submitter about this ticket."
+msgstr "Sprache der E-Mails an den Einreicher zu diesem Ticket."

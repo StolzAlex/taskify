@@ -9,6 +9,7 @@ import io
 import os
 import shutil
 import click
+from contextvars import ContextVar
 import markdown as _md_lib
 from markdown.extensions.toc import TocExtension as _TocExtension
 import re
@@ -1110,7 +1111,25 @@ def _watcher_mail(ticket, event):
             'body_html': mail_['body_html']}
 
 
+# Lets the self-tests decide for their own thread, whatever is configured
+_customer_auto_mails_override = ContextVar('customer_auto_mails', default=None)
+
+
+def _customer_auto_mails():
+    override = _customer_auto_mails_override.get()
+    return app.config['CUSTOMER_AUTO_MAILS'] if override is None else override
+
+
+def _wants_auto_mail(address):
+    """Whether confirmations and status mails go to this submitter. Employees
+    get them even while CUSTOMER_AUTO_MAILS is off."""
+    return bool(_customer_auto_mails() or _mail_employee(address.strip().lower()))
+
+
 def notify_submitter_confirmation(ticket):
+    if not _wants_auto_mail(ticket.submitter_email):
+        app.logger.info(f'No confirmation for ticket #{ticket.id}: CUSTOMER_AUTO_MAILS is off')
+        return
     if _over_sender_limit(ticket):
         app.logger.warning(f'No confirmation for ticket #{ticket.id}: too many tickets '
                            f'from {ticket.submitter_email} within an hour')
@@ -1133,6 +1152,10 @@ def notify_submitter_confirmation(ticket):
 
 def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
                             extra_html=None):
+    # Without an author nobody has written anything: a mere status mail
+    if not author and not _wants_auto_mail(ticket.submitter_email):
+        app.logger.info(f'No status mail for ticket #{ticket.id}: CUSTOMER_AUTO_MAILS is off')
+        return
     status_url = external_url('ticket_status', token=ticket.token)
     locale = getattr(ticket, 'locale', None) or 'en'
     with force_locale(locale):
@@ -1254,7 +1277,8 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                 send_email(subject=subject, recipients=[w.employee.email], body_text=body,
                            body_html=body_html, silent=True)
                 notified.append(w.employee.username)
-        elif notify_customers and w.customer_id is not None \
+        elif notify_customers and (author or _customer_auto_mails()) \
+                and w.customer_id is not None \
                 and w.customer_id not in excluded_cust and w.customer.is_active:
             portal_url = external_url('customer_dashboard')
             locale = getattr(ticket, 'locale', None) or 'en'
@@ -1502,7 +1526,7 @@ def submit():
         elif customer and not current_user.is_authenticated and len(customer_projects) == 1:
             group_id = customer_projects[0].id
         ticket = Ticket(submitter_email=email, subject=subject, body=body,
-                        locale=session.get('lang', 'en'), group_id=group_id)
+                        locale=get_locale_selector(), group_id=group_id)
         db.session.add(ticket)
         db.session.commit()
         _draft_accepted('new')
@@ -2908,6 +2932,27 @@ def set_ticket_group(ticket_id):
     if new_group and new_group != old_group:
         notify_responsible_new_ticket(ticket, current_user.id)
     flash(_('Project updated.'), 'success')
+    return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+
+
+def _set_locale_silently(ticket, locale):
+    """Change the language of a ticket; this is no activity on it."""
+    kept = ticket.updated_at
+    ticket.locale = locale
+    ticket.updated_at = kept
+    flag_modified(ticket, 'updated_at')
+
+
+@app.route('/tickets/<int:ticket_id>/language', methods=['POST'])
+@login_required
+def set_ticket_language(ticket_id):
+    ticket = db.session.get(Ticket, ticket_id) or abort(404)
+    locale = request.form.get('locale', '')
+    if locale not in app.config['BABEL_SUPPORTED_LOCALES']:
+        abort(400)
+    _set_locale_silently(ticket, locale)
+    db.session.commit()
+    flash(_('Language updated.'), 'success')
     return redirect(url_for('ticket_detail', ticket_id=ticket_id))
 
 
@@ -4848,6 +4893,15 @@ def admin_mail_test():
 @login_required
 @admin_required
 def admin_tests():
+    # The mail tests expect confirmations and status mails
+    token = _customer_auto_mails_override.set(True)
+    try:
+        return _run_admin_tests()
+    finally:
+        _customer_auto_mails_override.reset(token)
+
+
+def _run_admin_tests():
     import smtplib
     import ssl as _ssl
     import threading
@@ -7250,6 +7304,62 @@ def admin_tests():
         return _with_employee('test-outreach', body)
     check('Inbound email: Processing', 'Mails of employees to outsiders', inbound_outreach)
 
+    def customer_auto_mails():
+        from unittest.mock import patch
+
+        def body(t, steps):
+            token = _customer_auto_mails_override.set(False)
+            try:
+                with app.test_request_context(), patch('app.send_email') as mock_send:
+                    notify_submitter_confirmation(t)
+                    notify_submitter_update(t)
+                    assert not mock_send.called, 'automatic mail to a customer'
+                    steps.add('Off: no confirmation and no status mail to customers ✓')
+                    notify_submitter_update(t, extra_message='x', author='x')
+                    assert mock_send.call_count == 1
+                    steps.add('Off: an answer written by an employee is still sent ✓')
+                    assert _wants_auto_mail(_admin_emp.email)
+                    steps.add('Off: employees still get automatic mails ✓')
+            finally:
+                _customer_auto_mails_override.reset(token)
+            state = 'on' if app.config['CUSTOMER_AUTO_MAILS'] else 'off'
+            return 'pass', f'CUSTOMER_AUTO_MAILS is {state}; the switch works', steps
+        return _with_ticket('Customer mail switch self-test', body)
+    check('Email: Ticket events', 'Automatic mails to customers', customer_auto_mails)
+
+    def ticket_language():
+        from unittest.mock import patch
+        steps = Steps()
+        run = uuid.uuid4().hex
+        sender = f'sentinel-lang-{run[:8]}{SENTINEL_SUFFIX}'
+        key = _inbound_key('selftest', run)
+        mine = Ticket.query.filter_by(submitter_email=sender)
+        try:
+            with patch('app.send_email'):
+                _store_inbound_mail(key, sender, 'Language self-test', '<p>x</p>', [],
+                                    notify=False, customers_only=False)
+            ticket = mine.one()
+            assert ticket.locale == _default_ticket_locale(), ticket.locale
+            steps.add(f'Mailed-in ticket gets the default language ({ticket.locale}) ✓')
+            assert ticket in _mailed_in_tickets().all()
+            before = ticket.updated_at
+            _set_locale_silently(ticket, 'en')
+            db.session.commit()
+            assert ticket.locale == 'en' and ticket.updated_at == before
+            steps.add('Language changed without counting as activity ✓')
+            return 'pass', 'Ticket language is set and can be changed', steps
+        except Exception as e:
+            db.session.rollback()
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        finally:
+            for t in mine.all():
+                _hard_delete_ticket(t.id)
+            InboundMail.query.filter_by(key=key).delete()
+            db.session.commit()
+            steps.cleanup('Sentinel ticket and mail record deleted')
+    check('Inbound email: Processing', 'Ticket language', ticket_language)
+
     def inbound_empty_lines():
         steps = Steps()
         try:
@@ -8867,6 +8977,12 @@ def _remove_files(paths):
             app.logger.warning('Could not remove file: %s', path)
 
 
+def _default_ticket_locale():
+    """Language of a ticket nobody chose one for, such as a mailed-in one."""
+    value = app.config.get('BABEL_DEFAULT_LOCALE')
+    return value if value in app.config['BABEL_SUPPORTED_LOCALES'] else 'en'
+
+
 def _external_recipients(from_addr, recipients):
     """The recipients of a mail who belong neither to us nor to the sender's
     organisation, in the order To, Cc."""
@@ -8884,7 +9000,7 @@ def _add_outreach_ticket(employee, customer, subject, body_html, received=None):
     when = received or datetime.utcnow()
     note = f'<p><em>Per E-Mail von {escape(employee.email)} begonnen</em></p>'
     ticket = Ticket(submitter_email=customer, subject=subject, body=note, status='open',
-                    created_at=when, updated_at=when)
+                    locale=_default_ticket_locale(), created_at=when, updated_at=when)
     db.session.add(ticket)
     db.session.flush()
     message = _add_thread_mail(ticket, employee.email.strip().lower(), body_html, when,
@@ -8939,7 +9055,7 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
                                               received)
     else:
         ticket = Ticket(submitter_email=from_addr, subject=subject, body=body_html,
-                        status='open', created_at=received or datetime.utcnow(),
+                        status='open', locale=_default_ticket_locale(), created_at=received or datetime.utcnow(),
                         updated_at=received or datetime.utcnow())
         db.session.add(ticket)
         db.session.flush()
@@ -9398,6 +9514,7 @@ def _store_sent_message(key, msg, url, headers, ticket, customer=None, notify=Fa
         when = received or datetime.utcnow()
         subject = (msg.get('subject') or '(No Subject)').strip()[:200]
         ticket = Ticket(submitter_email=customer, subject=subject, status='open',
+                        locale=_default_ticket_locale(),
                         body='<p><em>Per E-Mail aus dem Support-Postfach begonnen</em></p>',
                         created_at=when, updated_at=when)
         db.session.add(ticket)
@@ -9913,6 +10030,31 @@ def _imported_entries():
                 # MantisBT notes, unlike the editor, separate elements with line breaks
                 or (msg.ticket_id in mantis and '</p>\n<' in body)):
             yield msg
+
+
+def _mailed_in_tickets():
+    """Tickets that were opened by a mail."""
+    received = db.session.query(TicketEvent.ticket_id).filter(
+        TicketEvent.event_type == 'email_received')
+    return Ticket.query.filter(db.or_(
+        Ticket.id.in_(received),
+        Ticket.body.like('<p><em>Per E-Mail %'))).order_by(Ticket.id)
+
+
+@app.cli.command('set-mail-ticket-language')
+@click.option('--apply', is_flag=True, help='Really change; without it only a preview')
+def cli_set_mail_ticket_language(apply):
+    """Give tickets opened by mail the language of BABEL_DEFAULT_LOCALE."""
+    with app.app_context(), _file_lock('mail-poll') as _locked:
+        locale = _default_ticket_locale()
+        changed = [t for t in _mailed_in_tickets() if t.locale != locale]
+        for ticket in changed:
+            click.echo(f'  #{ticket.id}  {ticket.locale} -> {locale}')
+            if apply:
+                _set_locale_silently(ticket, locale)
+        if apply:
+            db.session.commit()
+    click.echo(f"{'Changed' if apply else 'Would change'}: {len(changed)} tickets")
 
 
 @app.cli.command('add-empty-lines')

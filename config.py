@@ -93,6 +93,9 @@ class Config:
     SUBMIT_RATE_LIMIT = os.environ.get('SUBMIT_RATE_LIMIT', '5 per minute;20 per hour')
     # Put a copy of employees' answers into "Sent Items" of the mailbox (Microsoft Graph)
     MAIL_SENT_COPY = os.environ.get('MAIL_SENT_COPY', 'true').lower() == 'true'
+    # false: no confirmations and status mails to customers; answers that employees
+    # write for them and password mails are still sent
+    CUSTOMER_AUTO_MAILS = os.environ.get('CUSTOMER_AUTO_MAILS', 'true').strip().lower() != 'false'
     # Beyond this many tickets per sender and hour, no more confirmations are sent
     CONFIRMATION_LIMIT_PER_HOUR = int(os.environ.get('CONFIRMATION_LIMIT_PER_HOUR', 5))
 
