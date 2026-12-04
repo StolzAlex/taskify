@@ -6928,10 +6928,10 @@ def admin_tests():
         steps = Steps()
         try:
             got = _text_to_html('a\r\n\r\n\r\n \r\n\xa0\r\nb\r\nc')
-            assert got == '<p>a</p><p>b<br>c</p>', got
+            assert got == '<p>a</p><p><br></p><p>b<br>c</p>', got
             steps.add('Windows line breaks and runs of empty lines reduced ✓')
             old = '<p>a\r<br>\r<br>\r<br>\r<br>b\r<br>c</p>'
-            assert _tidy_mail_body(old) == '<p>a</p><p>b<br>c</p>'
+            assert _tidy_mail_body(old) == '<p>a</p><p><br></p><p>b<br>c</p>'
             steps.add('Stored entries can be tidied ✓')
             assert _text_to_html('Tel<tel:+49%201> +49 1, a@b.de<mailto:a@b.de>') == '<p>Tel +49 1, a@b.de</p>'
             assert _tidy_mail_body('<p>a@b.de&lt;mailto:a@b.de&gt; &lt;b&gt;</p>') == '<p>a@b.de &lt;b&gt;</p>'
@@ -6984,6 +6984,24 @@ def admin_tests():
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
     check('Inbound email: Processing', 'Distribution lists', inbound_recipients)
+
+    def empty_lines():
+        steps = Steps()
+        try:
+            old = '<p>a</p><p>b<br>c</p>'
+            new = _add_empty_lines(old)
+            assert new == _text_to_html('a\n\nb\nc') and _add_empty_lines(new) == new, new
+            steps.add('Imported paragraphs keep their empty line; applying twice changes nothing ✓')
+            assert _add_empty_lines('<p>a</p>\n<ul><li>b</li></ul>') \
+                == '<p>a</p>\n<p><br></p>\n<ul><li>b</li></ul>'
+            steps.add('MantisBT texts: empty line before a list ✓')
+            assert _html_body_to_text(new) == 'a\n\nb\nc', _html_body_to_text(new)
+            steps.add('Back to plain text: one empty line ✓')
+            return 'pass', 'Empty lines are stored as the editor stores them', steps
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+    check('Inbound email: Processing', 'Empty lines', empty_lines)
 
     def inbound_links():
         steps = Steps()
@@ -7330,7 +7348,7 @@ def _mantis_wiki_to_html(text: str) -> str:
             parts.append(para)
         else:
             parts.append('<p>' + para.replace('\n', '<br>') + '</p>')
-    return '\n'.join(parts) or '<p></p>'
+    return _add_empty_lines('\n'.join(parts)) or '<p></p>'
 
 
 # Keep the old name as an alias so nothing else breaks
@@ -8175,13 +8193,7 @@ def _extract_email_body(msg):
     else:
         text = ''
 
-    text = _tidy_lines(text)
-    if not text:
-        return '<p>(Empty message)</p>'
-
-    # Escape and convert newlines to HTML paragraphs/breaks
-    safe = str(escape(text))
-    return '<p>' + safe.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
+    return _text_to_html(text)
 
 
 def _imap_files(msg):
@@ -8246,17 +8258,35 @@ def _tidy_lines(text):
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
 
+# Paragraphs are shown without a gap, as in the editor; an empty line is stored
+# the way the editor stores it
+_EMPTY_LINE = '<p><br></p>'
+# The end of a filled paragraph that another filled element follows directly
+_PARAGRAPH_GAP = re.compile(r'(?<!<p><br>)</p>(\n?)(?=<(?!p><br></p>)[a-z])')
+
+
+def _add_empty_lines(body):
+    """Put an empty line after every paragraph of an imported text. Changes
+    nothing if applied again."""
+    return _PARAGRAPH_GAP.sub(lambda m: f'</p>{m[1]}{_EMPTY_LINE}{m[1]}', body or '')
+
+
+def _paragraphs_to_html(text):
+    """HTML of tidied and escaped text: empty lines separate paragraphs."""
+    return _add_empty_lines('<p>' + text.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>')
+
+
 def _text_to_html(text):
     text = _tidy_lines(text)
     if not text:
         return '<p>(Empty message)</p>'
-    safe = str(escape(text))
-    return '<p>' + safe.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
+    return _paragraphs_to_html(str(escape(text)))
 
 
 def _html_body_to_text(body_html):
     """Plain text with line breaks from the HTML produced for a mailed-in ticket."""
-    text = re.sub(r'(?i)<br\s*/?>', '\n', body_html)
+    text = body_html.replace(_EMPTY_LINE, '')   # the paragraph end already makes one
+    text = re.sub(r'(?i)<br\s*/?>', '\n', text)
     text = re.sub(r'(?i)</p>', '\n\n', text)
     return html.unescape(re.sub(r'<[^>]+>', '', text)).strip()
 
@@ -8407,7 +8437,7 @@ def _add_thread_mail(ticket, from_addr, body_html, received=None, recipients=())
     Pass ``recipients`` only for mails whose sender is proven: the sender of a
     mail can be forged."""
     if from_addr != ticket.submitter_email.strip().lower():
-        body_html = f'<p><em>E-Mail von {escape(from_addr)}</em></p>' + body_html
+        body_html = f'<p><em>E-Mail von {escape(from_addr)}</em></p>{_EMPTY_LINE}' + body_html
         employee = _mail_employee(from_addr)
         if employee:
             when = received or datetime.utcnow()
@@ -8467,7 +8497,8 @@ def _attach_mail_files(target, files, full_text, written):
             ticket_id=ticket_id, message_id=None if is_ticket else target.id,
             filename=stored, original_filename=name[-200:], size=len(item['data'])))
     if skipped:
-        body += f"<p><em>Nicht übernommen, zu groß: {escape(', '.join(skipped))}</em></p>"
+        body += (f"{_EMPTY_LINE}<p><em>Nicht übernommen, zu groß: "
+                 f"{escape(', '.join(skipped))}</em></p>")
     target.body = body
 
 
@@ -8914,7 +8945,7 @@ def _add_sent_mail(key, ticket, recipients, text, files, full_text, received, co
     when = received or datetime.utcnow()
     note = f"<p><em>Aus dem Support-Postfach an {escape(', '.join(recipients))}</em></p>"
     message = Message(
-        ticket_id=ticket.id, employee_id=None, body=note + _text_to_html(text),
+        ticket_id=ticket.id, employee_id=None, body=note + _EMPTY_LINE + _text_to_html(text),
         is_customer_visible=ticket.submitter_email.strip().lower() in recipients,
         is_customer_reply=False, from_mailbox=True, created_at=when)
     db.session.add(message)
@@ -9386,9 +9417,9 @@ def _tidy_mail_body(body):
     if '\r' not in body and not _STORED_LINK_SUFFIX_RE.search(body):
         return body
     body = _STORED_LINK_SUFFIX_RE.sub('', body)
-    text = body.replace('\r', '').replace('</p><p>', '\n\n').replace('<br>', '\n')
-    text = _tidy_lines(text.removeprefix('<p>').removesuffix('</p>'))
-    return '<p>' + text.replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
+    text = body.replace('\r', '').replace(_EMPTY_LINE, '')
+    text = text.replace('</p><p>', '\n\n').replace('<br>', '\n')
+    return _paragraphs_to_html(_tidy_lines(text.removeprefix('<p>').removesuffix('</p>')))
 
 
 @app.cli.command('tidy-mail-text')
@@ -9417,6 +9448,57 @@ def cli_tidy_mail_text(apply):
         if apply:
             db.session.commit()
     click.echo(f"{'Changed' if apply else 'Would change'}: {changed} entries")
+
+
+def _imported_entries():
+    """Tickets and messages whose text came from a mail or from MantisBT. Texts
+    written by employees in the editor are left out. A customer's reply in such a
+    ticket cannot always be told apart from a mail; adding empty lines to it only
+    keeps it looking as it did before."""
+    mailed = {row[0] for row in db.session.query(TicketEvent.ticket_id)
+              .filter(TicketEvent.event_type == 'email_received')}
+    replied = {row[0] for row in db.session.query(InboundMail.ticket_id)
+               .filter(InboundMail.ticket_id.isnot(None))}
+    mantis = {row[0] for row in db.session.query(Ticket.id)
+              .filter(Ticket.internal_title.like('%[mantis:%'))}
+    for ticket in Ticket.query.filter(Ticket.id.in_(mailed | mantis)):
+        yield ticket
+    for msg in Message.query.filter(Message.ticket_id.in_(mailed | replied | mantis),
+                                    Message.edited_at.is_(None)):
+        body = msg.body or ''
+        if (msg.from_mailbox or body.startswith('<p><em>E-Mail von ')
+                or (msg.is_customer_reply and msg.ticket_id in mailed | replied | mantis)
+                # MantisBT notes, unlike the editor, separate elements with line breaks
+                or (msg.ticket_id in mantis and '</p>\n<' in body)):
+            yield msg
+
+
+@app.cli.command('add-empty-lines')
+@click.option('--apply', is_flag=True, help='Really change; without it only a preview')
+def cli_add_empty_lines(apply):
+    """Store the empty lines between paragraphs of imported entries."""
+    with app.app_context(), _file_lock('mail-poll') as _locked:
+        changed = []
+        for entry in _imported_entries():
+            body = _add_empty_lines(entry.body)
+            if body == entry.body:
+                continue
+            is_ticket = isinstance(entry, Ticket)
+            changed.append(f'#{entry.id}  ticket text' if is_ticket else
+                           f'#{entry.ticket_id}  message {entry.created_at:%Y-%m-%d %H:%M}')
+            if apply:
+                if is_ticket:
+                    kept = entry.updated_at   # reformatting is no activity on the ticket
+                    entry.updated_at = kept
+                    flag_modified(entry, 'updated_at')
+                entry.body = body
+        for line in changed:
+            click.echo(f'  {line}')
+        if apply:
+            db.session.commit()
+    click.echo(f"{'Changed' if apply else 'Would change'}: {len(changed)} entries")
+    if not apply:
+        click.echo('Preview only, nothing was changed. Add --apply to change.')
 
 
 def _startup_checks():

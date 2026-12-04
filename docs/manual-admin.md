@@ -240,6 +240,15 @@ When configured, Taskify polls an IMAP mailbox and routes replies back to the co
 3. Point `MAIL_DEFAULT_SENDER` to the same address so replies arrive in the right mailbox.
 4. Restart the app. The System Tests page will show whether the IMAP thread is running and can authenticate.
 
+### Empty lines
+
+Texts are shown as typed in the editor: no gap between lines, empty lines as written. Entries imported from mail or MantisBT earlier have to be converted once (back up the database first):
+
+```bash
+flask --app app add-empty-lines          # preview
+flask --app app add-empty-lines --apply  # convert
+```
+
 ### Thread health
 
 The inbound email thread is shown on the **System Tests** page under *Inbound email*. If it shows *not running*, check IMAP credentials and restart the app.

@@ -239,6 +239,15 @@ Bei entsprechender Konfiguration fragt Taskify ein IMAP-Postfach ab und leitet A
 3. Setzen Sie `MAIL_DEFAULT_SENDER` auf dieselbe Adresse, damit Antworten im richtigen Postfach ankommen.
 4. Starten Sie die App neu. Die Systemtests zeigen, ob der IMAP-Thread läuft und sich authentifizieren kann.
 
+### Leerzeilen
+
+Texte werden so angezeigt wie im Editor getippt: kein Abstand zwischen den Zeilen, Leerzeilen wie geschrieben. Früher aus Mails oder MantisBT importierte Einträge müssen einmalig umgestellt werden (vorher die Datenbank sichern):
+
+```bash
+flask --app app add-empty-lines          # Vorschau
+flask --app app add-empty-lines --apply  # umstellen
+```
+
 ### Thread-Zustand
 
 Der Thread für eingehende E-Mails wird auf der Seite **Systemtests** unter *Eingehende E-Mails* angezeigt. Wenn er als *nicht aktiv* angezeigt wird, überprüfen Sie die IMAP-Zugangsdaten und starten Sie die App neu.

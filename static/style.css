@@ -311,8 +311,9 @@ code { --bs-code-color: var(--bs-secondary-color); }
   word-break: break-word;
 }
 
-.ticket-body p:last-child,
-.message-body p:last-child {
+/* As in the editor: no gap between paragraphs, empty lines are stored as such */
+.ticket-body p,
+.message-body p {
   margin-bottom: 0;
 }
 
