@@ -340,3 +340,62 @@ BEDROCK_MODEL_ID=eu.anthropic.claude-haiku-5-5
 Schränken Sie die Ressourcen auf die tatsächlich genutzten Modelle ein.
 
 Meldet ein Knopf einen Fehler, stehen die Einzelheiten im Server-Log (`journalctl -u taskify`). Betreff, Beschreibung und Nachrichten eines Tickets, **auch interne Notizen**, werden an AWS gesendet. Ein Inference-Profil kann sie in anderen Regionen als der eingestellten verarbeiten.
+
+---
+
+## Datenbank
+
+Ohne Einstellung nutzt Taskify SQLite (`instance/taskify.db`). Stattdessen kann es einen Datenbankserver verwenden, mit eigener Datenbank oder **gemeinsam mit einer anderen Anwendung** wie MantisBT. Eingestellt wird das in der `.env`; die `TASKIFY_DB_*`-Werte sind unabhängig von `MANTIS_DB_*`, die nur dem Mantis-Import dienen.
+
+```ini
+TASKIFY_DB_TYPE=mariadb
+TASKIFY_DB_HOST=dbserver
+TASKIFY_DB_PORT=3306
+TASKIFY_DB_NAME=bugtracker
+TASKIFY_DB_USER=taskify
+TASKIFY_DB_PASS=geheim
+TASKIFY_TABLE_PREFIX=taskify_
+```
+
+- **Präfix:** steht auf einem Server vor allen Taskify-Tabellen; SQLite verwendet keines (Kleinbuchstaben, Ziffern, `_`) und muss sich vom Mantis-Präfix unterscheiden. Wird es später geändert, beginnt Taskify mit neuen, leeren Tabellen.
+- **Rechte:** Geben Sie Taskify einen eigenen Datenbankbenutzer. In einer gemeinsamen Datenbank möglichst nur mit Rechten auf die Taskify-Tabellen; er muss seine Tabellen anlegen und ändern dürfen.
+- **Vorrang:** Ist `DATABASE_URL` gesetzt, gilt sie statt `TASKIFY_DB_*`.
+- **PostgreSQL** benötigt zusätzlich das Paket `psycopg2-binary`; ein Datenimport dorthin wird nicht unterstützt.
+
+### Zwischen SQLite und Datenbankserver umschalten
+
+Eine Zeile in der `.env` entscheidet; Server-Einstellungen und Präfix können stehen bleiben:
+
+```ini
+TASKIFY_DB_TYPE=sqlite       # lokale Datei (instance/taskify.db bzw. TASKIFY_SQLITE_PATH)
+# TASKIFY_DB_TYPE=mariadb    # Datenbankserver
+```
+
+`DATABASE_URL` darf nicht gesetzt sein, sonst hat sie Vorrang. Danach den Dienst neu starten. **Die Daten wandern nicht mit:** Jede Datenbank behält ihren eigenen Stand. Um den aktuellen Stand mitzunehmen, *vor* dem Umstellen exportieren und *danach* importieren:
+
+```bash
+sudo systemctl stop taskify
+.venv/bin/python dbtool.py export wechsel.sqlite3             # aus der bisherigen Datenbank
+# jetzt TASKIFY_DB_TYPE in der .env ändern
+.venv/bin/python dbtool.py info                               # neues Ziel?
+.venv/bin/python dbtool.py import wechsel.sqlite3 --replace   # überschreibt das Ziel
+sudo systemctl start taskify
+rm wechsel.sqlite3                                            # enthält alle Daten
+```
+
+Hochgeladene Dateien nutzen beide gemeinsam; sie sind davon nicht betroffen. Arbeiten Sie nicht in einem veralteten Stand der anderen Datenbank weiter, sonst passen Ticketnummern und Dateien nicht mehr zusammen.
+
+### Vorhandene Daten übernehmen
+
+Dienst stoppen, die alte SQLite-Datei behalten, `.env` einrichten, dann:
+
+```bash
+.venv/bin/python dbtool.py info                          # welche Datenbank ist eingestellt?
+.venv/bin/python dbtool.py import instance/taskify.db    # SQLite -> eingestellte Datenbank
+```
+
+Der Import verweigert eine Datenbank, die schon Taskify-Daten enthält; `--replace` überschreibt sie. Er läuft in einer Transaktion. Hochgeladene Dateien bleiben, wo sie sind. `dbtool.py export DATEI` schreibt die eingestellte Datenbank in eine neue SQLite-Datei, womit auch der Weg zurück zum lokalen Betrieb offen ist.
+
+### Sicherung und Wiederherstellung
+
+`backup.sh` und `restore.sh` lesen dieselbe Konfiguration. Bei einem Datenbankserver schreiben und lesen sie SQLite-Dateien, die **nur die Taskify-Tabellen** enthalten; eine Wiederherstellung lässt Tabellen anderer Anwendungen unberührt. Die Sicherung der gesamten gemeinsamen Datenbank bleibt Aufgabe der Serveradministration.

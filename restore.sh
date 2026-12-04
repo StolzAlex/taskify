@@ -74,15 +74,14 @@ run()  {
 # ---------------------------------------------------------------------------
 # Locate target paths (same logic as backup.sh)
 # ---------------------------------------------------------------------------
-DB_PATH=""
-if [[ -n "${DATABASE_URL:-}" ]]; then
-  stripped="${DATABASE_URL#sqlite:///}"
-  stripped="${stripped#sqlite://}"
-  if [[ "$stripped" != "$DATABASE_URL" && -n "$stripped" ]]; then
-    DB_PATH="$stripped"
-  fi
+# dbtool.py reads the configuration (environment and .env) as the app does.
+PYTHON="${PYTHON:-${TASKIFY_DIR}/.venv/bin/python}"
+[[ -x "$PYTHON" ]] || PYTHON=python3
+if ! DB_INFO="$("$PYTHON" "${TASKIFY_DIR}/dbtool.py" info)"; then
+  echo "ERROR: could not read the database configuration (set PYTHON to Taskify's interpreter)." >&2
+  exit 1
 fi
-[[ -z "$DB_PATH" ]] && DB_PATH="${TASKIFY_DIR}/instance/taskify.db"
+IFS=$'\t' read -r DB_KIND DB_PATH <<< "${DB_INFO%%$'\n'*}"
 
 UPLOADS_PATH="${UPLOAD_FOLDER:-${TASKIFY_DIR}/uploads}"
 
@@ -90,7 +89,7 @@ UPLOADS_PATH="${UPLOAD_FOLDER:-${TASKIFY_DIR}/uploads}"
 # Preflight checks
 # ---------------------------------------------------------------------------
 [[ -d "$BACKUP_DIR" ]] || die "Backup directory not found: $BACKUP_DIR"
-command -v sqlite3 &>/dev/null || die "sqlite3 is not installed."
+[[ "$DB_KIND" != sqlite ]] || command -v sqlite3 &>/dev/null || die "sqlite3 is not installed."
 
 # ---------------------------------------------------------------------------
 # Discover available timestamps
@@ -205,7 +204,12 @@ if [[ $DRY_RUN -eq 0 ]]; then
   SNAP_DIR="${BACKUP_DIR}/pre-restore-${SNAP_TS}"
   mkdir -p "$SNAP_DIR"
 
-  if [[ -f "$DB_PATH" ]]; then
+  if [[ "$DB_KIND" != sqlite ]]; then
+    info "Saving current database to $SNAP_DIR"
+    "$PYTHON" "${TASKIFY_DIR}/dbtool.py" export "${SNAP_DIR}/taskify-db-${SNAP_TS}.sqlite3" > /dev/null \
+      || die "Safety snapshot failed — nothing was restored."
+    ok "Safety snapshot: $(basename "$SNAP_DIR")/taskify-db-${SNAP_TS}.sqlite3"
+  elif [[ -f "$DB_PATH" ]]; then
     info "Saving current database to $SNAP_DIR"
     sqlite3 "$DB_PATH" ".backup '${SNAP_DIR}/taskify-db-${SNAP_TS}.sqlite3'" \
       && ok "Safety snapshot: $(basename "$SNAP_DIR")/taskify-db-${SNAP_TS}.sqlite3"
@@ -223,8 +227,12 @@ fi
 # Restore database
 # ---------------------------------------------------------------------------
 log "Restoring database…"
-run "mkdir -p '$(dirname "$DB_PATH")'"
-run "cp '$DB_BACKUP' '$DB_PATH'"
+if [[ "$DB_KIND" == sqlite ]]; then
+  run "mkdir -p '$(dirname "$DB_PATH")'"
+  run "cp '$DB_BACKUP' '$DB_PATH'"
+else
+  run "'$PYTHON' '${TASKIFY_DIR}/dbtool.py' import '$DB_BACKUP' --replace > /dev/null"
+fi
 ok "Database restored from $(basename "$DB_BACKUP")"
 
 # ---------------------------------------------------------------------------

@@ -341,3 +341,62 @@ BEDROCK_MODEL_ID=eu.anthropic.claude-haiku-5-5
 Narrow the resources to the models you actually use.
 
 If a button reports an error, the details are in the server log (`journalctl -u taskify`). Ticket subjects, descriptions and messages, **including internal notes**, are sent to AWS. An inference profile may process them in other regions than the one configured.
+
+---
+
+## Database
+
+Without any setting Taskify uses SQLite (`instance/taskify.db`). Instead, it can use a database server, either with a database of its own or **shared with another application** such as MantisBT. Configure it in `.env`; the `TASKIFY_DB_*` settings are independent of `MANTIS_DB_*`, which only serve the Mantis import.
+
+```ini
+TASKIFY_DB_TYPE=mariadb
+TASKIFY_DB_HOST=dbserver
+TASKIFY_DB_PORT=3306
+TASKIFY_DB_NAME=bugtracker
+TASKIFY_DB_USER=taskify
+TASKIFY_DB_PASS=secret
+TASKIFY_TABLE_PREFIX=taskify_
+```
+
+- **Prefix:** put in front of all Taskify tables on a server; SQLite uses none (lower-case letters, digits, `_`). It must differ from the Mantis prefix. Changing it later makes Taskify start with new, empty tables.
+- **Rights:** give Taskify its own database user. In a shared database, grant rights on the Taskify tables only, if your server administration allows it; the user needs to create and alter its tables.
+- **Priority:** `DATABASE_URL`, if set, wins over `TASKIFY_DB_*`.
+- **PostgreSQL** additionally needs the package `psycopg2-binary`; importing data into it is not supported.
+
+### Switching between SQLite and a database server
+
+One line in `.env` decides; the server settings and the prefix can stay:
+
+```ini
+TASKIFY_DB_TYPE=sqlite       # local file (instance/taskify.db, or TASKIFY_SQLITE_PATH)
+# TASKIFY_DB_TYPE=mariadb    # database server
+```
+
+`DATABASE_URL` must not be set, otherwise it wins. Restart the service afterwards. **The data does not move along:** each database keeps its own state. To take the current data with you, export *before* changing the setting and import *after* it:
+
+```bash
+sudo systemctl stop taskify
+.venv/bin/python dbtool.py export switch.sqlite3             # from the current database
+# now change TASKIFY_DB_TYPE in .env
+.venv/bin/python dbtool.py info                              # new target?
+.venv/bin/python dbtool.py import switch.sqlite3 --replace   # overwrites the target
+sudo systemctl start taskify
+rm switch.sqlite3                                            # contains all data
+```
+
+Uploaded files are used by both and are not part of this; after working in one database, do not continue in an outdated other one, or ticket numbers and files no longer match.
+
+### Moving the existing data
+
+Stop the service, keep the old SQLite file, set up `.env`, then:
+
+```bash
+.venv/bin/python dbtool.py info                          # which database is configured?
+.venv/bin/python dbtool.py import instance/taskify.db    # SQLite -> configured database
+```
+
+The import refuses a database that already holds Taskify data; `--replace` overwrites it. It runs in one transaction. Uploaded files stay where they are. `dbtool.py export FILE` writes the configured database into a new SQLite file, which also works for going back to local operation.
+
+### Backup and restore
+
+`backup.sh` and `restore.sh` read the same configuration. For a database server they write and read SQLite files containing **only Taskify's tables**; a restore leaves the tables of other applications untouched. A backup of the whole shared database remains the job of the server administration.

@@ -1,8 +1,63 @@
 import os
+import re
+
+from sqlalchemy.engine import URL
+
+_DB_DRIVERS = {'mariadb': 'mysql+pymysql', 'mysql': 'mysql+pymysql', 'postgresql': 'postgresql'}
+
+
+def database_url(env):
+    """Taskify's database: DATABASE_URL, else the TASKIFY_DB_* settings, else local SQLite."""
+    url = env.get('DATABASE_URL', '').strip()
+    if url:
+        return url          # explicit, so it also wins over TASKIFY_DB_* from .env
+    kind = env.get('TASKIFY_DB_TYPE', '').strip().lower()
+    host = env.get('TASKIFY_DB_HOST', '').strip()
+    name = env.get('TASKIFY_DB_NAME', '').strip()
+    if kind == 'sqlite' or not (kind or host):
+        # Its own setting, so that TASKIFY_DB_TYPE alone switches back and forth
+        return f'sqlite:///{env.get("TASKIFY_SQLITE_PATH", "").strip() or "taskify.db"}'
+    kind = kind or 'mariadb'
+    if kind not in _DB_DRIVERS:
+        raise RuntimeError(f'TASKIFY_DB_TYPE "{kind}" is unknown; use sqlite, mariadb, mysql or postgresql')
+    user = env.get('TASKIFY_DB_USER', '').strip()
+    if not (host and name and user):
+        raise RuntimeError('TASKIFY_DB_HOST, TASKIFY_DB_NAME and TASKIFY_DB_USER are all required')
+    port = env.get('TASKIFY_DB_PORT', '').strip()
+    return URL.create(
+        _DB_DRIVERS[kind], username=user, password=env.get('TASKIFY_DB_PASS') or None,
+        host=host, port=int(port) if port else None, database=name,
+        query={'charset': 'utf8mb4'} if kind != 'postgresql' else {},
+    ).render_as_string(hide_password=False)
+
+
+def table_prefix(env, url):
+    if url.startswith('sqlite'):
+        return ''       # a file of Taskify's own; switching to it finds the existing tables
+    prefix = env.get('TASKIFY_TABLE_PREFIX', '').strip()
+    if prefix and not re.fullmatch(r'[a-z][a-z0-9_]{0,19}', prefix):
+        raise RuntimeError('TASKIFY_TABLE_PREFIX: at most 20 lower-case letters, digits and "_", '
+                           'starting with a letter')
+    if prefix and prefix == env.get('MANTIS_TABLE_PREFIX', 'mantis_').strip():
+        raise RuntimeError('TASKIFY_TABLE_PREFIX must differ from MANTIS_TABLE_PREFIX')
+    return prefix
+
+
+def engine_options(url):
+    if url.startswith('sqlite'):
+        return {}
+    # Database servers drop idle connections: check before use and renew regularly
+    options = {'pool_pre_ping': True, 'pool_recycle': 1800}
+    if url.startswith(('mysql', 'mariadb')):
+        options['isolation_level'] = 'READ COMMITTED'
+    return options
+
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-change-in-production')
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', 'sqlite:///taskify.db')
+    SQLALCHEMY_DATABASE_URI = database_url(os.environ)
+    SQLALCHEMY_ENGINE_OPTIONS = engine_options(SQLALCHEMY_DATABASE_URI)
+    TABLE_PREFIX = table_prefix(os.environ, SQLALCHEMY_DATABASE_URI)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     MAIL_SERVER = os.environ.get('MAIL_SERVER', 'localhost')

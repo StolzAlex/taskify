@@ -2,7 +2,7 @@
 # =============================================================================
 # backup.sh — Taskify database and uploads backup
 #
-# Creates a timestamped SQLite backup and a compressed archive of uploaded
+# Creates a timestamped SQLite backup (also of a database server) and a compressed archive of uploaded
 # attachments, then prunes files older than KEEP_DAYS from the destination.
 #
 # Usage:
@@ -62,19 +62,14 @@ fail() { err "$*"; ERRORS=$((ERRORS + 1)); }
 # Locate source paths
 # ---------------------------------------------------------------------------
 
-# Database: prefer DATABASE_URL env var, fall back to default SQLite location.
-DB_PATH=""
-if [[ -n "${DATABASE_URL:-}" ]]; then
-  # Strip leading sqlite:/// (absolute) or sqlite:// (relative)
-  stripped="${DATABASE_URL#sqlite:///}"
-  stripped="${stripped#sqlite://}"
-  if [[ "$stripped" != "$DATABASE_URL" && -n "$stripped" ]]; then
-    DB_PATH="$stripped"
-  fi
+# Database: dbtool.py reads the configuration (environment and .env) as the app does.
+PYTHON="${PYTHON:-${TASKIFY_DIR}/.venv/bin/python}"
+[[ -x "$PYTHON" ]] || PYTHON=python3
+if ! DB_INFO="$("$PYTHON" "${TASKIFY_DIR}/dbtool.py" info)"; then
+  echo "ERROR: could not read the database configuration (set PYTHON to Taskify's interpreter)." >&2
+  exit 1
 fi
-if [[ -z "$DB_PATH" ]]; then
-  DB_PATH="${TASKIFY_DIR}/instance/taskify.db"
-fi
+IFS=$'\t' read -r DB_KIND DB_PATH <<< "${DB_INFO%%$'\n'*}"
 
 # Uploads: prefer UPLOAD_FOLDER env var, fall back to default.
 UPLOADS_PATH="${UPLOAD_FOLDER:-${TASKIFY_DIR}/uploads}"
@@ -82,13 +77,12 @@ UPLOADS_PATH="${UPLOAD_FOLDER:-${TASKIFY_DIR}/uploads}"
 # ---------------------------------------------------------------------------
 # Preflight checks
 # ---------------------------------------------------------------------------
-if ! command -v sqlite3 &>/dev/null; then
-  err "sqlite3 is not installed. Install it (e.g. 'apt install sqlite3') and retry."
-  exit 1
-fi
-
-if [[ ! -f "$DB_PATH" ]]; then
-  fail "Database not found: $DB_PATH"
+if [[ "$DB_KIND" == sqlite ]]; then
+  if ! command -v sqlite3 &>/dev/null; then
+    err "sqlite3 is not installed. Install it (e.g. 'apt install sqlite3') and retry."
+    exit 1
+  fi
+  [[ -f "$DB_PATH" ]] || fail "Database not found: $DB_PATH"
 fi
 
 # ---------------------------------------------------------------------------
@@ -107,11 +101,18 @@ TS="$(date '+%Y-%m-%dT%H%M')"
 # ---------------------------------------------------------------------------
 DB_BACKUP="${DEST_DIR}/taskify-db-${TS}.sqlite3"
 info "Backing up database $DB_PATH → $DB_BACKUP"
-if sqlite3 "$DB_PATH" ".backup '${DB_BACKUP}'"; then
+db_backup() {
+  if [[ "$DB_KIND" == sqlite ]]; then
+    sqlite3 "$DB_PATH" ".backup '${DB_BACKUP}'"
+  else    # database server: Taskify's own tables, written into an SQLite file
+    "$PYTHON" "${TASKIFY_DIR}/dbtool.py" export "$DB_BACKUP" > /dev/null
+  fi
+}
+if db_backup; then
   DB_SIZE="$(du -sh "$DB_BACKUP" 2>/dev/null | cut -f1)"
   ok "Database backup complete (${DB_SIZE}): $(basename "$DB_BACKUP")"
 else
-  fail "sqlite3 .backup failed"
+  fail "database backup failed"
 fi
 
 # ---------------------------------------------------------------------------

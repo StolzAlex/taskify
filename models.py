@@ -3,21 +3,37 @@ import uuid
 from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
+from sqlalchemy import event
+from sqlalchemy.dialects.mysql import DATETIME as MySQLDateTime, MEDIUMTEXT
 from werkzeug.security import generate_password_hash, check_password_hash
 
+from config import Config
+
 db = SQLAlchemy()
+
+# Prefix of all table names, so Taskify can share a database with another application
+PREFIX = Config.TABLE_PREFIX
+
+
+def _name(table):
+    return PREFIX + table
+
+
+# MySQL/MariaDB: TEXT ends at 64 KB, and DATETIME drops the fraction of a second
+LongText = db.Text().with_variant(MEDIUMTEXT(), 'mysql', 'mariadb')
+Timestamp = db.DateTime().with_variant(MySQLDateTime(fsp=6), 'mysql', 'mariadb')
 
 
 # Projects an employee is responsible for: their unassigned tickets count as "Mine"
 employee_groups = db.Table(
-    'employee_groups',
-    db.Column('employee_id', db.Integer, db.ForeignKey('employees.id'), primary_key=True),
-    db.Column('group_id',    db.Integer, db.ForeignKey('groups.id'),    primary_key=True),
+    _name('employee_groups'),
+    db.Column('employee_id', db.Integer, db.ForeignKey(_name('employees.id')), primary_key=True),
+    db.Column('group_id',    db.Integer, db.ForeignKey(_name('groups.id')),    primary_key=True),
 )
 
 
 class Employee(UserMixin, db.Model):
-    __tablename__ = 'employees'
+    __tablename__ = _name('employees')
 
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
@@ -28,10 +44,10 @@ class Employee(UserMixin, db.Model):
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     github_id = db.Column(db.String(50), unique=True, nullable=True)
     github_login = db.Column(db.String(100), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    preferences = db.Column(db.Text, nullable=True)
+    created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
+    preferences = db.Column(LongText, nullable=True)
     setup_token = db.Column(db.String(64), nullable=True)
-    setup_token_expires = db.Column(db.DateTime, nullable=True)
+    setup_token_expires = db.Column(Timestamp, nullable=True)
     mantis_imported = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     # Admins can switch the AI functions off for single employees
     ai_enabled = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
@@ -68,32 +84,32 @@ class Employee(UserMixin, db.Model):
 
 
 customer_groups = db.Table(
-    'customer_groups',
-    db.Column('customer_id', db.Integer, db.ForeignKey('customers.id'), primary_key=True),
-    db.Column('group_id',    db.Integer, db.ForeignKey('groups.id'),    primary_key=True),
+    _name('customer_groups'),
+    db.Column('customer_id', db.Integer, db.ForeignKey(_name('customers.id')), primary_key=True),
+    db.Column('group_id',    db.Integer, db.ForeignKey(_name('groups.id')),    primary_key=True),
 )
 
 
 class Group(db.Model):
-    __tablename__ = 'groups'
+    __tablename__ = _name('groups')
 
     id         = db.Column(db.Integer, primary_key=True)
     name       = db.Column(db.String(120), unique=True, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
 
 class Customer(db.Model):
-    __tablename__ = 'customers'
+    __tablename__ = _name('customers')
 
     id                  = db.Column(db.Integer, primary_key=True)
     email               = db.Column(db.String(120), unique=True, nullable=False)
     name                = db.Column(db.String(120), nullable=False)
     password_hash       = db.Column(db.String(256), nullable=False)
     is_active           = db.Column(db.Boolean, default=True, nullable=False)
-    created_by_id       = db.Column(db.Integer, db.ForeignKey('employees.id'), nullable=True)
-    created_at          = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_by_id       = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)
+    created_at          = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
     setup_token         = db.Column(db.String(64), nullable=True)
-    setup_token_expires = db.Column(db.DateTime, nullable=True)
+    setup_token_expires = db.Column(Timestamp, nullable=True)
     mantis_imported     = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
 
     created_by = db.relationship('Employee', backref='created_customers')
@@ -107,26 +123,26 @@ class Customer(db.Model):
 
 
 class Ticket(db.Model):
-    __tablename__ = 'tickets'
+    __tablename__ = _name('tickets')
 
     id = db.Column(db.Integer, primary_key=True)
     token = db.Column(db.String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
     submitter_email = db.Column(db.String(120), nullable=False)
     subject = db.Column(db.String(200), nullable=False)
-    body = db.Column(db.Text, nullable=False)
+    body = db.Column(LongText, nullable=False)
     status = db.Column(db.String(20), nullable=False, default='open')
     locale = db.Column(db.String(10), nullable=False, default='en', server_default='en')
     github_sync = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
     internal_title = db.Column(db.String(200), nullable=True)
     github_pr_url = db.Column(db.String(500), nullable=True)
     github_pr_title = db.Column(db.String(500), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(Timestamp, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     satisfaction_rating       = db.Column(db.Integer, nullable=True)
-    satisfaction_comment      = db.Column(db.Text, nullable=True)
-    satisfaction_submitted_at = db.Column(db.DateTime, nullable=True)
+    satisfaction_comment      = db.Column(LongText, nullable=True)
+    satisfaction_submitted_at = db.Column(Timestamp, nullable=True)
 
-    group_id = db.Column(db.Integer, db.ForeignKey('groups.id'), nullable=True)
+    group_id = db.Column(db.Integer, db.ForeignKey(_name('groups.id')), nullable=True)
 
     messages = db.relationship('Message', backref='ticket', lazy='dynamic', order_by='Message.created_at')
     attachments = db.relationship('Attachment', backref='ticket', lazy='dynamic')
@@ -157,51 +173,51 @@ class Ticket(db.Model):
 
 
 class Assignment(db.Model):
-    __tablename__ = 'assignments'
+    __tablename__ = _name('assignments')
 
     id = db.Column(db.Integer, primary_key=True)
-    ticket_id = db.Column(db.Integer, db.ForeignKey('tickets.id'), nullable=False, unique=True)
-    employee_id = db.Column(db.Integer, db.ForeignKey('employees.id'), nullable=False)
-    assigned_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    ticket_id = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False, unique=True)
+    employee_id = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=False)
+    assigned_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
 
 class Message(db.Model):
-    __tablename__ = 'messages'
+    __tablename__ = _name('messages')
 
     id = db.Column(db.Integer, primary_key=True)
-    ticket_id = db.Column(db.Integer, db.ForeignKey('tickets.id'), nullable=False)
-    employee_id = db.Column(db.Integer, db.ForeignKey('employees.id'), nullable=True)  # None for customer replies
-    body = db.Column(db.Text, nullable=False)
+    ticket_id = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False)
+    employee_id = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)  # None for customer replies
+    body = db.Column(LongText, nullable=False)
     is_customer_visible = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     is_customer_reply = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    edited_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
+    edited_at = db.Column(Timestamp, nullable=True)
     from_mailbox = db.Column(db.Boolean, nullable=True)   # sent from the support mailbox
 
     attachments = db.relationship('Attachment', backref='message', lazy='dynamic')
 
 
 class TicketEvent(db.Model):
-    __tablename__ = 'ticket_events'
+    __tablename__ = _name('ticket_events')
 
     id          = db.Column(db.Integer, primary_key=True)
-    ticket_id   = db.Column(db.Integer, db.ForeignKey('tickets.id'), nullable=False)
-    employee_id = db.Column(db.Integer, db.ForeignKey('employees.id'), nullable=True)
+    ticket_id   = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False)
+    employee_id = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)
     event_type  = db.Column(db.String(50),  nullable=False)  # status|assignment|github_link|attachment|customer_reply
     from_value  = db.Column(db.String(500), nullable=True)
     to_value    = db.Column(db.String(500), nullable=True)
-    created_at  = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at  = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
     actor = db.relationship('Employee')
 
 
 class TicketWatch(db.Model):
-    __tablename__ = 'ticket_watches'
+    __tablename__ = _name('ticket_watches')
     id          = db.Column(db.Integer, primary_key=True)
-    ticket_id   = db.Column(db.Integer, db.ForeignKey('tickets.id'), nullable=False)
-    employee_id = db.Column(db.Integer, db.ForeignKey('employees.id'), nullable=True)
-    customer_id = db.Column(db.Integer, db.ForeignKey('customers.id'), nullable=True)
-    created_at  = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    ticket_id   = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False)
+    employee_id = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey(_name('customers.id')), nullable=True)
+    created_at  = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
     __table_args__ = (
         db.UniqueConstraint('ticket_id', 'employee_id'),
         db.UniqueConstraint('ticket_id', 'customer_id'),
@@ -212,42 +228,77 @@ class TicketWatch(db.Model):
 
 class InlineImage(db.Model):
     """An image pasted into a rich-text body; the file lives in uploads/<ticket_id>/inline/."""
-    __tablename__ = 'inline_images'
+    __tablename__ = _name('inline_images')
 
     id = db.Column(db.String(32), primary_key=True)            # uuid4 hex, unguessable
-    ticket_id = db.Column(db.Integer, db.ForeignKey('tickets.id'), nullable=False, index=True)
+    ticket_id = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False, index=True)
     ext = db.Column(db.String(5), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
 
 class InboundMail(db.Model):
     """One incoming mail: how often it failed, or when it was turned into a ticket or reply."""
-    __tablename__ = 'inbound_mails'
+    __tablename__ = _name('inbound_mails')
 
     key          = db.Column(db.String(64), primary_key=True)   # hash identifying the mail
     ticket_id    = db.Column(db.Integer, nullable=True)         # where the mail ended up
     conversation = db.Column(db.String(64), nullable=True, index=True)  # hash of the mail thread
     files_fetched = db.Column(db.Boolean, nullable=True)        # images and attachments imported
     attempts     = db.Column(db.Integer, nullable=False, default=0)
-    processed_at = db.Column(db.DateTime, nullable=True)
-    created_at   = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    processed_at = db.Column(Timestamp, nullable=True)
+    created_at   = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
 
 class MailDomain(db.Model):
     """A domain whose senders may open tickets by mail although they have no account."""
-    __tablename__ = 'mail_domains'
+    __tablename__ = _name('mail_domains')
 
     domain     = db.Column(db.String(253), primary_key=True)    # lower case, without "@"
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
 
 class Attachment(db.Model):
-    __tablename__ = 'attachments'
+    __tablename__ = _name('attachments')
 
     id = db.Column(db.Integer, primary_key=True)
-    ticket_id = db.Column(db.Integer, db.ForeignKey('tickets.id'), nullable=False)
-    message_id = db.Column(db.Integer, db.ForeignKey('messages.id'), nullable=True)
+    ticket_id = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False)
+    message_id = db.Column(db.Integer, db.ForeignKey(_name('messages.id')), nullable=True)
     filename = db.Column(db.String(200), nullable=False)       # UUID name on disk
     original_filename = db.Column(db.String(200), nullable=False)
     size = db.Column(db.Integer, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
+
+
+# utf8mb4 even where the shared database defaults to something else
+for _table in db.metadata.tables.values():
+    _table.dialect_options['mysql']['engine'] = 'InnoDB'
+    _table.dialect_options['mysql']['charset'] = 'utf8mb4'
+
+
+# Free-text columns that may be cut off. Unlike SQLite, a database server rejects
+# values longer than the column (a long mail subject, for instance).
+TRUNCATABLE = {
+    Customer: ('name',),
+    Ticket: ('subject', 'internal_title', 'github_pr_title'),
+    TicketEvent: ('from_value', 'to_value'),
+    Attachment: ('original_filename',),
+}
+
+
+def fit(column, value):
+    length = getattr(column.type, 'length', None)
+    return value[:length] if length and isinstance(value, str) else value
+
+
+def _fit_row(mapper, connection, target):
+    if connection.dialect.name == 'sqlite':
+        return
+    for key in TRUNCATABLE[type(target)]:
+        value = getattr(target, key)
+        if value != (short := fit(mapper.columns[key], value)):
+            setattr(target, key, short)
+
+
+for _model in TRUNCATABLE:
+    event.listen(_model, 'before_insert', _fit_row)
+    event.listen(_model, 'before_update', _fit_row)

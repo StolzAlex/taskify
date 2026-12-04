@@ -9,7 +9,7 @@ A lightweight support ticket web app. Customers submit tickets via a public (or 
 | Layer | Choice |
 |---|---|
 | Backend | Python 3, Flask, Flask-SQLAlchemy, Flask-Login, Flask-Mail, Flask-Babel, Authlib |
-| Database | SQLite (single file, zero config) — PostgreSQL also supported |
+| Database | SQLite (single file, zero config) — or MariaDB/MySQL, also shared with another application via a table prefix; PostgreSQL |
 | UI | Bootstrap 5 + Bootstrap Icons, Quill.js rich-text editor (all CDN) |
 | Templates | Jinja2 (server-side, no build step) |
 | i18n | gettext/pybabel — English and German included |
@@ -111,6 +111,9 @@ All settings are loaded from a **`.env` file** in the project root (via `python-
 | `SUBMIT_RATE_LIMIT` | `5 per minute;20 per hour` | Anonymous ticket submissions per IP address and Gunicorn worker |
 | `CONFIRMATION_LIMIT_PER_HOUR` | `5` | Tickets per sender and hour that still get a confirmation |
 | `DATABASE_URL` | `sqlite:///taskify.db` | SQLAlchemy DB URI |
+| `TASKIFY_DB_TYPE` / `_HOST` / `_PORT` / `_NAME` / `_USER` / `_PASS` | _(none)_ | Taskify's own database settings; ignored if `DATABASE_URL` is set. See the admin manual, *Database* |
+| `TASKIFY_SQLITE_PATH` | `taskify.db` | SQLite file used with `TASKIFY_DB_TYPE=sqlite`; relative to `instance/` |
+| `TASKIFY_TABLE_PREFIX` | _(none)_ | Prefix of all Taskify tables on a database server, e.g. `taskify_`; SQLite uses none |
 | `PUBLIC_TICKETS` | `true` | Set to `false` to require login for ticket submission and status views |
 | `MAIL_SERVER` | `localhost` | SMTP host |
 | `MAIL_PORT` | `1025` | SMTP port |
@@ -530,7 +533,7 @@ Cron only sends mail when the script exits with a non-zero code, so failures are
 | `taskify-db-<timestamp>.sqlite3` | Hot copy of the database — safe to create while the app is running |
 | `taskify-uploads-<timestamp>.tar.gz` | All ticket attachments |
 
-The database path is read from the `DATABASE_URL` environment variable if set; otherwise defaults to `instance/taskify.db`. The uploads path is read from `UPLOAD_FOLDER`, defaulting to `uploads/`.
+The database is taken from the app's configuration (environment and `.env`, read through `dbtool.py`); the default is `instance/taskify.db`. A database server is saved into an SQLite file holding only Taskify's tables. The uploads path is read from `UPLOAD_FOLDER`, defaulting to `uploads/`.
 
 ### Restoring
 

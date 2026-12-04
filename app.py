@@ -47,8 +47,9 @@ from PIL import Image
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
-from config import Config
+from config import Config, database_url
 from sqlalchemy import event
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
 from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
@@ -3632,23 +3633,31 @@ def admin_renumber_tickets():
     # holding the session connection open while opening a second one deadlocks.
     db.session.close()
 
-    with db.engine.begin() as conn:
-        # Phase 1: move to safe temp IDs to avoid PK conflicts
-        for old_id, new_id in mapping.items():
-            if old_id == new_id:
-                continue
-            temp = old_id + offset
-            conn.execute(db.text(f'UPDATE tickets SET id={temp} WHERE id={old_id}'))
-            for tbl in child_tables:
-                conn.execute(db.text(f'UPDATE {tbl} SET ticket_id={temp} WHERE ticket_id={old_id}'))
-        # Phase 2: move from temp IDs to final IDs
-        for old_id, new_id in mapping.items():
-            if old_id == new_id:
-                continue
-            temp = old_id + offset
-            conn.execute(db.text(f'UPDATE tickets SET id={new_id} WHERE id={temp}'))
-            for tbl in child_tables:
-                conn.execute(db.text(f'UPDATE {tbl} SET ticket_id={new_id} WHERE ticket_id={temp}'))
+    quote = db.engine.dialect.identifier_preparer.quote
+    mysql = db.engine.dialect.name in ('mysql', 'mariadb')
+    prefix = app.config['TABLE_PREFIX']
+    tickets_table = quote(prefix + 'tickets')
+
+    def move(conn, old_id, new_id):
+        conn.execute(db.text(f'UPDATE {tickets_table} SET id={new_id} WHERE id={old_id}'))
+        for tbl in child_tables:
+            conn.execute(db.text(
+                f'UPDATE {quote(prefix + tbl)} SET ticket_id={new_id} WHERE ticket_id={old_id}'))
+
+    with db.engine.connect() as conn:
+        try:
+            with conn.begin():
+                if mysql:   # the rows are consistent again at the end of the transaction
+                    conn.exec_driver_sql('SET FOREIGN_KEY_CHECKS=0')
+                changed = [(old, new) for old, new in mapping.items() if old != new]
+                # Via temporary IDs, to avoid primary key conflicts
+                for old_id, new_id in changed:
+                    move(conn, old_id, old_id + offset)
+                for old_id, new_id in changed:
+                    move(conn, old_id + offset, new_id)
+        finally:
+            if mysql:       # the connection goes back into the pool
+                conn.exec_driver_sql('SET FOREIGN_KEY_CHECKS=1')
 
     # Rename upload directories (safe to do in ascending old_id order: new_id ≤ old_id always)
     upload_root = app.config['UPLOAD_FOLDER']
@@ -4219,6 +4228,22 @@ def admin_tests():
             'Query:  SELECT 1 → OK',
         ]
     check('Database', 'Connection', db_connection)
+
+    def db_configuration():
+        from sqlalchemy import inspect as _inspect
+        prefix = app.config['TABLE_PREFIX']
+        names = set(_inspect(db.engine).get_table_names())
+        missing = sorted(set(db.metadata.tables) - names)
+        assert not missing, f'missing tables: {missing}'
+        assert all(n.startswith(prefix) for n in db.metadata.tables)
+        sample = database_url({'TASKIFY_DB_HOST': 'db.example.invalid', 'TASKIFY_DB_NAME': 'shared',
+                               'TASKIFY_DB_USER': 'u', 'TASKIFY_DB_PASS': 'p@ss:w/rd'})
+        assert make_url(sample).password == 'p@ss:w/rd' and sample.startswith('mysql+pymysql://')
+        assert database_url({'DATABASE_URL': 'sqlite://', 'TASKIFY_DB_HOST': 'x'}) == 'sqlite://'
+        assert database_url({'TASKIFY_DB_TYPE': 'sqlite', 'TASKIFY_DB_HOST': 'x',
+                             'TASKIFY_DB_NAME': 'shared'}) == 'sqlite:///taskify.db'
+        return 'pass', f'{len(db.metadata.tables)} tables, prefix: {prefix or "(none)"}', sorted(db.metadata.tables)
+    check('Database', 'Configuration and tables', db_configuration)
 
     def db_employees():
         emps   = Employee.query.order_by(Employee.id).all()
@@ -8491,28 +8516,38 @@ def _startup_checks():
     # 1. Database connectivity
     try:
         db.session.execute(_text('SELECT 1'))
-        log.info('[startup] DB connection OK')
+        log.info('[startup] DB connection OK (%s, table prefix: %s)', db.engine.dialect.name,
+                 app.config['TABLE_PREFIX'] or 'none')
+        if os.environ.get('DATABASE_URL') and os.environ.get('TASKIFY_DB_HOST'):
+            log.warning('[startup] WARN – DATABASE_URL is set, so the TASKIFY_DB_* settings are ignored')
     except Exception as exc:
         log.error('[startup] FAIL – database connection error: %s', exc)
         ok = False
 
     # 2. Auto-migrate: new columns, before anything below queries the models
+    quote = db.engine.dialect.identifier_preparer.quote
+    mysql = db.engine.dialect.name in ('mysql', 'mariadb')
+    prefix = app.config['TABLE_PREFIX']
     for table, col, defn in [
         ('tickets',   'satisfaction_rating',       'INTEGER'),
         ('tickets',   'satisfaction_comment',      'TEXT'),
         ('tickets',   'satisfaction_submitted_at', 'DATETIME'),
-        ('tickets',   'group_id',                  'INTEGER REFERENCES groups(id)'),
+        ('tickets',   'group_id',                  'INTEGER REFERENCES {groups}(id)'),
         ('employees',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
         ('customers',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
-        ('ticket_watches', 'customer_id',      'INTEGER REFERENCES customers(id)'),
+        ('ticket_watches', 'customer_id',      'INTEGER REFERENCES {customers}(id)'),
         ('inbound_mails',  'ticket_id',        'INTEGER'),
         ('inbound_mails',  'conversation',     'VARCHAR(64)'),
         ('inbound_mails',  'files_fetched',    'BOOLEAN'),
         ('messages',       'from_mailbox',     'BOOLEAN'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
+        table = prefix + table
+        defn = defn.format(groups=quote(prefix + 'groups'), customers=quote(prefix + 'customers'))
+        if mysql:
+            defn = {'DATETIME': 'DATETIME(6)', 'TEXT': 'MEDIUMTEXT'}.get(defn, defn)
         try:
-            db.session.execute(_text(f'ALTER TABLE {table} ADD COLUMN {col} {defn}'))
+            db.session.execute(_text(f'ALTER TABLE {quote(table)} ADD COLUMN {col} {defn}'))
             db.session.commit()
             log.info('[startup] Added column %s.%s', table, col)
         except Exception:
@@ -8568,25 +8603,27 @@ def _startup_checks():
     #    Only SQLite databases can be that old.
     if db.engine.dialect.name != 'sqlite':
         return ok
+    watches = quote(prefix + 'ticket_watches')
+    rebuilt = quote(prefix + 'ticket_watches_new')
     try:
-        cols = db.session.execute(_text('PRAGMA table_info(ticket_watches)')).fetchall()
+        cols = db.session.execute(_text(f'PRAGMA table_info({watches})')).fetchall()
         emp_col = next((c for c in cols if c[1] == 'employee_id'), None)
         if emp_col and emp_col[3] == 1:   # notnull flag
-            db.session.execute(_text('''
-                CREATE TABLE ticket_watches_new (
+            db.session.execute(_text(f'''
+                CREATE TABLE {rebuilt} (
                     id          INTEGER PRIMARY KEY,
-                    ticket_id   INTEGER NOT NULL REFERENCES tickets(id),
-                    employee_id INTEGER REFERENCES employees(id),
-                    customer_id INTEGER REFERENCES customers(id),
+                    ticket_id   INTEGER NOT NULL REFERENCES {quote(prefix + "tickets")}(id),
+                    employee_id INTEGER REFERENCES {quote(prefix + "employees")}(id),
+                    customer_id INTEGER REFERENCES {quote(prefix + "customers")}(id),
                     created_at  DATETIME NOT NULL
                 )
             '''))
-            db.session.execute(_text('''
-                INSERT INTO ticket_watches_new (id, ticket_id, employee_id, created_at)
-                SELECT id, ticket_id, employee_id, created_at FROM ticket_watches
+            db.session.execute(_text(f'''
+                INSERT INTO {rebuilt} (id, ticket_id, employee_id, created_at)
+                SELECT id, ticket_id, employee_id, created_at FROM {watches}
             '''))
-            db.session.execute(_text('DROP TABLE ticket_watches'))
-            db.session.execute(_text('ALTER TABLE ticket_watches_new RENAME TO ticket_watches'))
+            db.session.execute(_text(f'DROP TABLE {watches}'))
+            db.session.execute(_text(f'ALTER TABLE {rebuilt} RENAME TO {watches}'))
             db.session.commit()
             log.info('[startup] Rebuilt ticket_watches with nullable employee_id/customer_id')
     except Exception as e:
