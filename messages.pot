@@ -1903,3 +1903,7 @@ msgstr ""
 msgid "Send a password reset link to this customer?"
 msgstr ""
 
+#: app.py
+#, python-format
+msgid "+%(count)s more recipients"
+msgstr ""

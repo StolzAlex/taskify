@@ -431,13 +431,15 @@ code { --bs-code-color: var(--bs-secondary-color); }
   vertical-align: baseline;
 }
 
-.mail-signature {
+.mail-signature,
+.mail-recipients {
   margin: .25rem 0 .75rem;
   color: var(--bs-secondary-color);
   font-size: .875em;
 }
 
-.mail-signature > summary {
+.mail-signature > summary,
+.mail-recipients > summary {
   cursor: pointer;
   width: fit-content;
 }

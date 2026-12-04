@@ -24,7 +24,7 @@ from email.header import decode_header as _decode_header
 from email.headerregistry import Address
 from email.message import EmailMessage
 from functools import wraps
-from urllib.parse import urlparse, urljoin
+from urllib.parse import urlparse, urljoin, urlencode
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -220,6 +220,79 @@ def fold_signature(value):
     if end < len(lines):
         folded += render(end, len(lines))
     return Markup(folded)
+
+
+# A recipient line in the header of a quoted or forwarded mail
+_RECIPIENT_LINE = re.compile(r'^((?:>\s*)*\*?(?:An|To|Cc|Bcc|Kopie|Blindkopie):\*?)\s*(.*)$',
+                             re.IGNORECASE)
+_HEADER_LINE = re.compile(r'^(?:>\s*)*\*?[A-Za-zÄÖÜäöü -]{1,20}:')
+_SENDER_LINE = re.compile(r'^(?:>\s*)*\*?(?:Von|From):', re.IGNORECASE)
+_RECIPIENTS_SHOWN = 2
+_RECIPIENTS_FOLD_FROM = 5
+
+
+def _split_recipients(text):
+    """Outlook separates with semicolons; others with a comma after each address
+    (a comma may also be part of a name, "Doe, Jane")."""
+    pattern = r';' if ';' in text else r'(?:(?<=>)|(?<=@[\w-]\.\w{2})|(?<=\.com)|(?<=\.de))\s*,'
+    return [part.strip() for part in re.split(pattern, text) if part.strip()]
+
+
+def _fold_recipient_lines(inner):
+    """The content of one paragraph, split around long recipient lists; None if
+    there is none."""
+    parts = re.split(r'(<br\s*/?>)', inner)
+    lines, breaks = parts[::2], parts[1::2]
+    texts = [None if '<' in line else html.unescape(line).replace('\xa0', ' ').strip()
+             for line in lines]
+    out, done, i = '', 0, 0
+
+    def paragraph(first, last):
+        chunk = ''.join(lines[j] + (breaks[j] if j < last - 1 else '')
+                        for j in range(first, last))
+        return f'<p>{chunk}</p>' if chunk.strip() else ''
+
+    while i < len(lines):
+        match = _RECIPIENT_LINE.match(texts[i] or '')
+        if not match:
+            i += 1
+            continue
+        value, end = match.group(2), i + 1
+        # Long lists are wrapped: a line ends with a separator or inside an address
+        while (end < len(lines) and texts[end] and not _HEADER_LINE.match(texts[end])
+               and (value.endswith((';', ',')) or value.count('<') > value.count('>')
+                    or texts[end].startswith('<'))):
+            value = f'{value} {texts[end]}'.strip()
+            end += 1
+        people = _split_recipients(value)
+        # Without addresses it is only a mail header if a sender is named above
+        is_header = '@' in value or any(_SENDER_LINE.match(t or '') for t in texts[max(0, i - 6):i])
+        if len(people) < _RECIPIENTS_FOLD_FROM or not is_header:
+            i = end
+            continue
+        shown = '; '.join(people[:_RECIPIENTS_SHOWN])
+        more = _('+%(count)s more recipients', count=len(people) - _RECIPIENTS_SHOWN)
+        head = ''.join(lines[j] + breaks[j] for j in range(done, i))
+        out += (f'<p>{head}{escape(match.group(1))} {escape(shown)}; …</p>'
+                f'<details class="mail-recipients"><summary>{escape(more)}</summary>'
+                f'<p>{escape("; ".join(people[_RECIPIENTS_SHOWN:]))}</p></details>')
+        done = i = end
+    if not out:
+        return None
+    return out + paragraph(done, len(lines))
+
+
+@app.template_filter('fold_recipients')
+def fold_recipients(value):
+    """Collapse long distribution lists in the mail headers quoted in a text.
+    Takes sanitised HTML; only the display changes, not what is stored."""
+    def replace(match):
+        folded = _fold_recipient_lines(match.group(1))
+        return match.group(0) if folded is None else folded
+
+    source = str(value)
+    result = re.sub(r'(?s)<p>(.*?)</p>', replace, source)
+    return value if result == source else Markup(result)
 
 
 # "text<https://…>", the way the plain text of a mail writes a link (sanitised HTML)
@@ -1435,6 +1508,17 @@ def customer_logout():
     return redirect(url_for('submit'))
 
 
+def _past_last_page(pagination):
+    """Redirect to the last page when the requested one no longer exists (old
+    bookmark, tickets closed in the meantime); None otherwise."""
+    last = max(pagination.pages, 1)
+    if pagination.page <= last:
+        return None
+    args = request.args.to_dict(flat=False)
+    args['page'] = [last]
+    return redirect(f'{request.script_root}{request.path}?{urlencode(args, doseq=True)}')
+
+
 @app.route('/customer/dashboard')
 @customer_required
 def customer_dashboard():
@@ -1522,6 +1606,8 @@ def customer_dashboard():
     per_page = 20
     pagination = query.order_by(Ticket.updated_at.desc()).paginate(
         page=page, per_page=per_page, error_out=False)
+    if beyond := _past_last_page(pagination):
+        return beyond
     tickets = pagination.items
 
     # Stats always from own tickets
@@ -1940,6 +2026,8 @@ def dashboard():
     per_page = 25
     pagination = query.order_by(Ticket.updated_at.desc()).paginate(
         page=page, per_page=per_page, error_out=False)
+    if beyond := _past_last_page(pagination):
+        return beyond
     tickets = pagination.items
 
     ticket_ids = [t.id for t in tickets]
@@ -2187,6 +2275,8 @@ def search():
         per_page = 25
         pagination = query.order_by(Ticket.updated_at.desc()).paginate(
             page=page, per_page=per_page, error_out=False)
+        if beyond := _past_last_page(pagination):
+            return beyond
         tickets = pagination.items
 
     submitter_emails = [t.submitter_email.lower() for t in tickets]
@@ -6138,6 +6228,31 @@ def admin_tests():
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
     check('Inbound email: Processing', 'Signatures', inbound_signature)
+
+    def inbound_recipients():
+        steps = Steps()
+        try:
+            def shown(text):
+                return str(fold_recipients(clean_html(_text_to_html(text))))
+            people = [f'Person, P{n} <p{n}@example.com>' for n in range(8)]
+            with app.test_request_context():
+                got = shown('Hallo\n\nVon: a@example.com\nAn: ' + ';\n'.join(people)
+                            + '\nBetreff: Test\n\nText')
+                visible = re.sub(r'(?s)<details.*?</details>', '', got)
+                assert 'P1' in visible and 'P2' not in visible and 'Betreff: Test' in visible, got
+                assert 'p7@example.com' in got and 'class="mail-recipients"' in got, got
+                steps.add('Long wrapped list folded, nothing lost ✓')
+                got = shown('Cc: ' + ', '.join(f'p{n}@example.com' for n in range(6)))
+                assert '<details' in got, got
+                steps.add('Comma separated addresses folded ✓')
+                for text in ('An: a@example.com; b@example.com', 'An: eins; zwei; drei; vier; fünf'):
+                    assert '<details' not in shown(text), text
+                steps.add('Short lists and ordinary text left as they are ✓')
+            return 'pass', 'Long distribution lists are folded', steps
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+    check('Inbound email: Processing', 'Distribution lists', inbound_recipients)
 
     def inbound_links():
         steps = Steps()

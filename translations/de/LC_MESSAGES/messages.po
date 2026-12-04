@@ -2528,3 +2528,8 @@ msgstr "Ticket #%(id)s aus seinem Projekt entfernen?"
 
 msgid "Apply suggestion"
 msgstr "Vorschlag übernehmen"
+
+#: app.py
+#, python-format
+msgid "+%(count)s more recipients"
+msgstr "+%(count)s weitere Empfänger"
