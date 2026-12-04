@@ -5866,7 +5866,9 @@ def admin_tests():
         try:
             with patch('app.send_email') as mock_send:
                 for _attempt in range(2):
-                    _store_inbound_mail(key, sender, 'Inbound self-test', '<p>x</p>', [])
+                    # Whatever INBOUND_CUSTOMERS_ONLY says: the sentinel has no account
+                    _store_inbound_mail(key, sender, 'Inbound self-test', '<p>x</p>', [],
+                                        customers_only=False)
                 assert mine.count() == 1, f'{mine.count()} tickets from one mail'
                 steps.add('Same mail processed twice → one ticket ✓')
                 limit = app.config['CONFIRMATION_LIMIT_PER_HOUR']
