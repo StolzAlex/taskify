@@ -292,7 +292,11 @@ All users — employees and customers — log in at **`/login`** using their **e
 
 When `PUBLIC_TICKETS=true` (default), anyone can submit a ticket at `/` and track it at `/status/<token>` without logging in.
 
+A logged-in customer can open and answer a ticket only if they submitted it, belong to its project or watch it.
+
 When `PUBLIC_TICKETS=false`:
+
+- Mails to a submitter without an account carry no status link; they are invited to reply by e-mail if the sender address is read by Taskify.
 - `/` and `/status/<token>` require a customer or employee login.
 - Unauthenticated visitors are redirected to `/login` (the status link is preserved as `?next=` so they land back after login).
 

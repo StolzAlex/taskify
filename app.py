@@ -1126,6 +1126,26 @@ def _wants_auto_mail(address):
     return bool(_customer_auto_mails() or _mail_employee(address.strip().lower()))
 
 
+def _can_view_online(address):
+    """Whether the status page is of any use to this recipient: it is public, or
+    they have an account to log in with."""
+    if app.config['PUBLIC_TICKETS']:
+        return True
+    address = address.strip().lower()
+    return bool(_mail_employee(address) or Customer.query.filter(
+        db.func.lower(Customer.email) == address, Customer.is_active.is_(True)).first())
+
+
+def _reply_hint():
+    """Invites to answer by mail, if answers to our mails are read."""
+    read = [app.config.get(key) or '' for key in ('GRAPH_MAILBOX', 'IMAP_USER')]
+    read += (app.config.get('MAIL_OWN_ADDRESSES') or '').split(',')
+    sender = mail_sender()[1].lower()
+    if sender and sender in (email.utils.parseaddr(v)[1].strip().lower() for v in read):
+        return _('You can answer by replying to this e-mail. Please keep the subject unchanged.')
+    return None
+
+
 def notify_submitter_confirmation(ticket):
     if not _wants_auto_mail(ticket.submitter_email):
         app.logger.info(f'No confirmation for ticket #{ticket.id}: CUSTOMER_AUTO_MAILS is off')
@@ -1139,9 +1159,12 @@ def notify_submitter_confirmation(ticket):
     with force_locale(locale):
         subj = _('Ticket #%(id)s received \u2013 %(subject)s',
                  id=ticket.id, subject=ticket.subject)
+        online = _can_view_online(ticket.submitter_email)
+        notes = [_("We'll keep you updated by email."), None if online else _reply_hint()]
         text, html_body = _compose_mail(
-            ticket, _('Thank you for submitting your support request.'), status_url,
-            _('View ticket status'), note=_("We'll keep you updated by email."))
+            ticket, _('Thank you for submitting your support request.'),
+            status_url if online else None, _('View ticket status'),
+            note=' '.join(filter(None, notes)))
         send_email(
             subject=f"[{app.config['APP_NAME']}] {subj}",
             recipients=[ticket.submitter_email],
@@ -1161,16 +1184,20 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
     with force_locale(locale):
         subj = _('Ticket #%(id)s updated \u2013 %(subject)s',
                  id=ticket.id, subject=ticket.subject)
-        notes, url = [], status_url
+        online = _can_view_online(ticket.submitter_email)
+        notes, url = [], status_url if online else None
         if files and files.skipped:
-            notes.append(_('Some attachments were too large to send by email. You can view them online.'))
+            notes.append(_('Some attachments were too large to send by email. You can view them online.')
+                         if online else _('Some attachments were too large to send by email.'))
         if ticket.status in ('resolved', 'closed'):
             notes.append(_('This ticket is now closed. No further action is required on your part.'))
             if not (files and files.skipped):
                 url = None
+        elif not online:
+            notes.append(_reply_hint())
         text, html_body = _compose_mail(
             ticket, _('Your support ticket has been updated.'), url, _('View your ticket'),
-            status=True, message=extra_message, message_html=extra_html, note=' '.join(notes) or None)
+            status=True, message=extra_message, message_html=extra_html, note=' '.join(filter(None, notes)) or None)
         send_email(
             subject=f"[{app.config['APP_NAME']}] {subj}",
             recipients=[ticket.submitter_email],
@@ -1555,6 +1582,22 @@ def submit():
                            all_projects=all_projects)
 
 
+def _customer_may_access(customer, ticket):
+    """A customer sees tickets they submitted, tickets of their projects and
+    tickets they watch."""
+    return bool(
+        customer.email.strip().lower() == ticket.submitter_email.strip().lower()
+        or any(g.id == ticket.group_id for g in customer.groups)
+        or TicketWatch.query.filter_by(ticket_id=ticket.id, customer_id=customer.id).first())
+
+
+def _require_ticket_access(customer, ticket):
+    """403 for a logged-in customer who has nothing to do with the ticket. Without
+    a login the token alone counts (PUBLIC_TICKETS); employees see everything."""
+    if customer and not _customer_may_access(customer, ticket):
+        abort(403)
+
+
 @app.route('/status/<token>')
 def ticket_status(token):
     ticket = Ticket.query.filter_by(token=token).first_or_404()
@@ -1562,6 +1605,7 @@ def ticket_status(token):
     if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
         flash(_('Please log in to view your ticket.'), 'warning')
         return redirect(url_for('login', next=request.url))
+    _require_ticket_access(customer, ticket)
     if ticket.status in ('resolved', 'closed'):
         is_submitter = customer and customer.email.lower() == ticket.submitter_email.lower()
         is_project_member = (customer and ticket.group and
@@ -1592,6 +1636,7 @@ def customer_reply(token):
     if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
         return redirect(url_for('login'))
     ticket = Ticket.query.filter_by(token=token).first_or_404()
+    _require_ticket_access(customer, ticket)
     if ticket.status in ('resolved', 'closed'):
         flash(_('This ticket is %(status)s \u2014 replies are disabled.',
                 status=status_label(ticket.status)), 'warning')
@@ -7359,6 +7404,38 @@ def _run_admin_tests():
             db.session.commit()
             steps.cleanup('Sentinel ticket and mail record deleted')
     check('Inbound email: Processing', 'Ticket language', ticket_language)
+
+    def customer_access():
+        from unittest.mock import patch
+
+        def body(cust, steps):
+            def ticket_body(t, _steps):
+                assert not _customer_may_access(cust, t)
+                steps.add('Foreign ticket → no access ✓')
+                watch = TicketWatch(ticket_id=t.id, customer_id=cust.id)
+                db.session.add(watch)
+                db.session.commit()
+                assert _customer_may_access(cust, t)
+                db.session.delete(watch)
+                t.submitter_email = cust.email.upper()
+                db.session.commit()
+                assert _customer_may_access(cust, t)
+                steps.add('Watcher and submitter → access ✓')
+
+                nobody = f'sentinel-noaccount{SENTINEL_SUFFIX}'
+                with patch.dict(app.config, PUBLIC_TICKETS=False):
+                    assert _can_view_online(cust.email) and not _can_view_online(nobody)
+                    t.submitter_email = nobody
+                    with app.test_request_context(), patch('app.send_email') as mock_send:
+                        notify_submitter_update(t, extra_message='x', author='x')
+                        text = mock_send.call_args.kwargs['body_text']
+                        assert t.token not in text, 'link for a recipient without account'
+                    db.session.rollback()
+                steps.add('Login required and no account → mail without link ✓')
+                return 'pass', 'Customers only reach their own tickets', steps
+            return _with_ticket('Access self-test', ticket_body)
+        return _with_customer('access', body)
+    check('Email: Ticket events', 'Customer access and status links', customer_access)
 
     def inbound_empty_lines():
         steps = Steps()

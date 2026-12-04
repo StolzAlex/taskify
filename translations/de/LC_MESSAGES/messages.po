@@ -2705,3 +2705,9 @@ msgstr "Sprache geändert."
 
 msgid "Language of the e-mails to the submitter about this ticket."
 msgstr "Sprache der E-Mails an den Einreicher zu diesem Ticket."
+
+msgid "You can answer by replying to this e-mail. Please keep the subject unchanged."
+msgstr "Sie können antworten, indem Sie auf diese E-Mail antworten. Bitte lassen Sie den Betreff unverändert."
+
+msgid "Some attachments were too large to send by email."
+msgstr "Einige Anhänge waren zu groß für den Versand per E-Mail."
