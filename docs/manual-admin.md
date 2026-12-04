@@ -208,6 +208,7 @@ All configuration is done via environment variables (or a `.env` file in the pro
 | `MAIL_DEFAULT_SENDER` | — | From address for outgoing emails; `Name <address>` is accepted too |
 | `MAIL_SENDER_NAME` | value of `APP_NAME` | Sender name shown to recipients; overrides a name in `MAIL_DEFAULT_SENDER`. Mails with an employee's reply show `employee name (name)`; the address stays the same |
 | `MAIL_SUPPRESS_SEND` | `true` | Set to `false` to enable real email sending |
+| `NEW_TICKET_NOTIFY` | — | Addresses (comma separated) notified about every ticket created with the web form; the support mailbox is allowed, the mail stays unread there and opens no ticket. Tickets that arrived by mail are not reported |
 | `GITHUB_CLIENT_ID` | — | GitHub OAuth App client ID |
 | `GITHUB_CLIENT_SECRET` | — | GitHub OAuth App client secret |
 | `IMAP_HOST` | — | IMAP server for inbound email |

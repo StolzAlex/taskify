@@ -86,6 +86,9 @@ class Config:
 
     # Further addresses that lead into the support mailbox (aliases), comma separated
     MAIL_OWN_ADDRESSES = os.environ.get('MAIL_OWN_ADDRESSES', '')
+    # Told about every ticket created with the web form (comma separated); may be
+    # the support mailbox itself. Empty: nobody besides the responsible employees
+    NEW_TICKET_NOTIFY = os.environ.get('NEW_TICKET_NOTIFY', '')
     # Anonymous ticket submissions per IP address (counted per Gunicorn worker)
     SUBMIT_RATE_LIMIT = os.environ.get('SUBMIT_RATE_LIMIT', '5 per minute;20 per hour')
     # Beyond this many tickets per sender and hour, no more confirmations are sent

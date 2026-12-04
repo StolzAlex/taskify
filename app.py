@@ -508,6 +508,23 @@ _AUTOMATIC_HEADERS = {
 }
 
 
+# Marks the notification which may lie in our own mailbox; it stays unread there
+_NOTICE_HEADER = 'X-Taskify-Notice'
+
+
+def new_ticket_addresses():
+    """Addresses of NEW_TICKET_NOTIFY."""
+    configured = (app.config.get('NEW_TICKET_NOTIFY') or '').split(',')
+    found = (email.utils.parseaddr(value)[1].strip().lower() for value in configured)
+    return sorted({address for address in found if '@' in address})
+
+
+def _is_new_ticket_notice(from_addr, headers):
+    """True for our own notification about a new ticket."""
+    return _is_own_address(from_addr) and any(
+        name.lower() == _NOTICE_HEADER.lower() for name, _value in headers)
+
+
 def draft_key(form):
     """Browser storage key of an unsent text, separate for each signed-in person."""
     customer = get_current_customer()
@@ -750,13 +767,15 @@ def _flask_mail_sender(author=None):
 
 
 def send_email(subject, recipients, body_text, body_html=None, silent=False, files=None,
-               author=None):
+               author=None, allow_own=False, headers=None):
     """Send an email and flash the result unless silent=True.
 
     silent=True is used for background notifications (watchers, customer-side
     triggers) where no employee UI is present to show the flash.
+    ``allow_own`` is only for the new-ticket notification, which the pollers
+    recognise and neither answer nor turn into a ticket.
     """
-    own = [r for r in recipients if _is_own_address(r)]
+    own = [] if allow_own else [r for r in recipients if _is_own_address(r)]
     if own:
         app.logger.warning(f'Not mailing our own address(es) {own} (mail loop): {subject}')
         recipients = [r for r in recipients if r not in own]
@@ -766,7 +785,7 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False, fil
         msg = MailMessage(subject=subject, recipients=recipients, body=body_text,
                           html=body_html,
                           sender=_flask_mail_sender(author),
-                          extra_headers=dict(_AUTOMATIC_HEADERS))
+                          extra_headers={**_AUTOMATIC_HEADERS, **(headers or {})})
         for name, content_type, data in (files.files if files else []):
             msg.attach(name, content_type, data)
         mail.send(msg)
@@ -938,6 +957,31 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None):
             recipients=[emp.email],
             body_text=body,
             silent=True,
+        )
+
+
+def notify_new_ticket_addresses(ticket):
+    """Tell the NEW_TICKET_NOTIFY addresses about a ticket from the web form."""
+    recipients = new_ticket_addresses()
+    if not recipients:
+        return
+    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
+    body = (
+        f"A new ticket has been created.\n\n"
+        f"Project: {ticket.group.name if ticket.group else '-'}\n"
+        f"Subject: {ticket.subject}\n"
+        f"Ticket ID: #{ticket.id}\n"
+        f"Submitted by: {ticket.submitter_email}\n\n"
+        f"View ticket: {detail_url}"
+    )
+    for address in recipients:
+        send_email(
+            subject=f"[{app.config['APP_NAME']}] New ticket #{ticket.id}: {ticket.subject}",
+            recipients=[address],
+            body_text=body,
+            silent=True,
+            allow_own=True,
+            headers={_NOTICE_HEADER: 'new-ticket'},
         )
 
 
@@ -1264,6 +1308,7 @@ def submit():
         notify_submitter_confirmation(ticket)
         notify_responsible_new_ticket(
             ticket, current_user.id if current_user.is_authenticated else None)
+        notify_new_ticket_addresses(ticket)
         flash(
             Markup(_('Your ticket has been submitted! Track it at'
                      ' <a href="%(url)s">/status/%(token)s\u2026</a>',
@@ -4923,6 +4968,39 @@ def admin_tests():
         return 'pass', 'Own addresses are neither mailed nor accepted as senders', detail
     check('Email', 'Loop protection: own addresses', mail_own_addresses)
 
+    def mail_new_ticket_notice():
+        from unittest.mock import patch
+        steps = Steps()
+        address = f'sentinel-notice{SENTINEL_SUFFIX}'
+        configured = new_ticket_addresses()
+        steps.add(f'NEW_TICKET_NOTIFY: {", ".join(configured) or "(not set)"}')
+        raw = (app.config.get('NEW_TICKET_NOTIFY') or '').split(',')
+        invalid = [v.strip() for v in raw
+                   if v.strip() and '@' not in email.utils.parseaddr(v)[1]]
+        ticket = Ticket(id=0, submitter_email=address, subject='Notice self-test',
+                        body='x', token='x')
+        try:
+            own = {address, *own_addresses()}
+            with patch.dict(app.config, NEW_TICKET_NOTIFY=address,
+                            MAIL_OWN_ADDRESSES=','.join(own)), \
+                    patch.object(mail, 'send') as mock_send:
+                notify_new_ticket_addresses(ticket)
+                assert mock_send.call_count == 1, 'own address was not notified'
+                sent = mock_send.call_args[0][0]
+                assert _is_new_ticket_notice(address, sent.extra_headers.items()), \
+                    'notification is not recognised in the mailbox'
+                assert _ignore_reason(address, sent.extra_headers.items()), \
+                    'notification would open a ticket'
+            steps.add('Own address is notified; the mail opens no ticket ✓')
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        if invalid:
+            return 'warn', f'NEW_TICKET_NOTIFY has invalid entries: {", ".join(invalid)}', steps
+        return 'pass', ('New tickets are reported to NEW_TICKET_NOTIFY' if configured
+                        else 'NEW_TICKET_NOTIFY is not set (optional)'), steps
+    check('Email', 'New ticket notification', mail_new_ticket_notice)
+
     def inbound_automatic():
         sender = f'someone{SENTINEL_SUFFIX}'
         cases = [('Auto-Submitted', 'auto-replied'), ('Precedence', 'bulk'),
@@ -8580,6 +8658,9 @@ def _process_imap_inbox():
                 key = (_inbound_key('imap', message_id, msg.get('From'), msg.get('Subject'),
                                     msg.get('Date'))
                        if message_id else _inbound_key('imap', raw.decode('latin-1')))
+                sender = _email_lib.utils.parseaddr(msg.get('From', ''))[1].lower().strip()
+                if _is_new_ticket_notice(sender, msg.items()):
+                    continue   # for the people reading the mailbox: stays unread
 
                 def process():
                     from_addr = _email_lib.utils.parseaddr(msg.get('From', ''))[1].lower().strip()

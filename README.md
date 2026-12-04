@@ -108,6 +108,7 @@ All settings are loaded from a **`.env` file** in the project root (via `python-
 | `SECRET_KEY` | `dev-secret-…` | Flask session signing key — **change in production** |
 | `APP_BASE_URL` | *(empty)* | Public address, e.g. `https://support.example.com`; used for all links in e-mails. **Set it in production** |
 | `MAIL_OWN_ADDRESSES` | *(empty)* | Aliases of the support mailbox, comma separated (see [Mail loops](#mail-loops)) |
+| `NEW_TICKET_NOTIFY` | *(empty)* | Addresses notified about every ticket created with the web form, comma separated; may be the support mailbox (see [Mail loops](#mail-loops)) |
 | `SUBMIT_RATE_LIMIT` | `5 per minute;20 per hour` | Anonymous ticket submissions per IP address and Gunicorn worker |
 | `CONFIRMATION_LIMIT_PER_HOUR` | `5` | Tickets per sender and hour that still get a confirmation |
 | `DATABASE_URL` | `sqlite:///taskify.db` | SQLAlchemy DB URI |
@@ -266,6 +267,7 @@ Runs of empty lines are reduced to one, and Outlook's `<tel:…>` / `<mailto:…
 ### Mail loops
 
 - Taskify never mails its own addresses (`MAIL_DEFAULT_SENDER`, `IMAP_USER`, `GRAPH_MAILBOX`, `MAIL_OWN_ADDRESSES`) and ignores mail sent from them.
+- The one exception is the notification of `NEW_TICKET_NOTIFY`, which may go to the support mailbox. It opens no ticket and stays unread there. Tickets that arrived by mail are not reported, the original mail is already in the mailbox.
 - Outgoing mails carry `Auto-Submitted: auto-generated`.
 - Incoming automatic mails are ignored: auto-replies, bounces, bulk mail, anything marked `Auto-Submitted`. This includes monitoring or form systems that mark their mails this way. Ignored mails are marked read and logged.
 - A sender with more than `CONFIRMATION_LIMIT_PER_HOUR` tickets within an hour gets no further confirmations.
