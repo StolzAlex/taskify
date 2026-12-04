@@ -7193,6 +7193,63 @@ def admin_tests():
         return _with_employee('test-staff-mail', body)
     check('Inbound email: Processing', 'Answers of employees', inbound_staff_answer)
 
+    def inbound_outreach():
+        from unittest.mock import patch
+        run = uuid.uuid4().hex
+        outsider = f'kunde@sentinel-{run[:8]}.invalid'
+        keys = [_inbound_key('selftest', run, n) for n in range(3)]
+        thread = _inbound_key('selftest', run)
+
+        def body(emp, steps):
+            sender = emp.email.lower()
+            mine = Ticket.query.filter(Ticket.submitter_email.in_([outsider, sender]))
+
+            def store(key, recipients, conversation, address=sender, **options):
+                return _store_inbound_mail(
+                    key, address, 'Outreach self-test', '<p>x</p>', [],
+                    conversation=conversation, recipients=recipients, **options)
+            try:
+                with patch('app.send_email') as mock_send:
+                    store(keys[0], [sender, outsider], thread, customers_only=False)
+                    ticket = mine.one()
+                    assert ticket.submitter_email == outsider
+                    message = ticket.messages.one()
+                    assert message.is_customer_visible and message.employee_id == emp.id
+                    assert not mock_send.called, 'a mail was sent'
+                    steps.add('Outsider is the submitter, the mail a visible answer, '
+                              'nobody confirmed ✓')
+                    store(keys[1], [], thread, address=outsider, customers_only=False,
+                          notify=False)
+                    assert mine.count() == 1 and ticket.messages.count() == 2
+                    steps.add('Answer of the outsider joins the same ticket ✓')
+                    assert store(keys[2], [outsider], _inbound_key(thread, 'new'),
+                                 customers_only=True) == 'not_customer'
+                    assert mine.count() == 1
+                    steps.add('Customers only: no ticket for an unknown outsider ✓')
+
+                    msg = {'subject': 'Outreach self-test', 'sent': True,
+                           'from': {'emailAddress': {'address': 'support@example.invalid'}},
+                           'toRecipients': [{'emailAddress': {'address': outsider}}]}
+                    assert _sent_mail_outsider(msg) == outsider
+                    assert not _sent_mail_outsider(msg, lambda _address: False)
+                    with patch('app._graph_details', return_value=('Hallo', '', [])), \
+                         patch('app._graph_files', return_value=[]):
+                        _store_sent_message(keys[2], msg, '', {}, None, outsider)
+                    assert mine.count() == 2
+                    opened = mine.order_by(Ticket.id.desc()).first()
+                    assert opened.submitter_email == outsider
+                    assert opened.messages.one().is_customer_visible
+                    assert not mock_send.called, 'a mail was sent'
+                    steps.add('Mail written from the support mailbox opens their ticket ✓')
+                return 'pass', 'Mails of employees to outsiders open their ticket', steps
+            finally:
+                for t in mine.all():
+                    _hard_delete_ticket(t.id)
+                InboundMail.query.filter(InboundMail.key.in_(keys)).delete()
+                db.session.commit()
+        return _with_employee('test-outreach', body)
+    check('Inbound email: Processing', 'Mails of employees to outsiders', inbound_outreach)
+
     def inbound_empty_lines():
         steps = Steps()
         try:
@@ -8810,6 +8867,33 @@ def _remove_files(paths):
             app.logger.warning('Could not remove file: %s', path)
 
 
+def _external_recipients(from_addr, recipients):
+    """The recipients of a mail who belong neither to us nor to the sender's
+    organisation, in the order To, Cc."""
+    ours = {a.rpartition('@')[2] for a in own_addresses() | {from_addr}}
+    staff = {email_.strip().lower() for email_, in db.session.query(Employee.email)}
+    return [a for a in recipients
+            if '@' in a and not _is_own_address(a) and a not in staff
+            and a.rpartition('@')[2] not in ours]
+
+
+def _add_outreach_ticket(employee, customer, subject, body_html, received=None):
+    """A ticket for a mail with which an employee approached ``customer``: the
+    customer is the submitter, the mail an answer visible to them (the caller
+    commits). Returns the ticket and that message."""
+    when = received or datetime.utcnow()
+    note = f'<p><em>Per E-Mail von {escape(employee.email)} begonnen</em></p>'
+    ticket = Ticket(submitter_email=customer, subject=subject, body=note, status='open',
+                    created_at=when, updated_at=when)
+    db.session.add(ticket)
+    db.session.flush()
+    message = _add_thread_mail(ticket, employee.email.strip().lower(), body_html, when,
+                               [customer])
+    db.session.add(TicketEvent(ticket_id=ticket.id, employee_id=employee.id,
+                               event_type='message_added', created_at=when))
+    return ticket, message
+
+
 def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text='',
                         conversation=None, received=None, notify=True, customers_only=None,
                         load_files=None, full_text='', recipients=()):
@@ -8821,6 +8905,8 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     noted then, so the mail can be imported once the customer exists.
     ``received`` dates mails from the past; ``notify=False`` imports silently.
     ``load_files`` returns the files of the mail, see ``_attach_mail_files``.
+    ``recipients`` are only passed for mails whose sender is proven. With them,
+    a new mail of an employee to an outsider opens the outsider's ticket.
     Raises if nothing could be stored.
     """
     if _inbound_done(key):
@@ -8834,7 +8920,11 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     allowed = _sender_allowlist() if customers_only else None
     replied = (_replied_ticket(from_addr, subject)
                or _conversation_ticket(from_addr, conversation, allowed))
-    if allowed and not replied and not allowed(from_addr):
+    employee = None if replied or not recipients else _mail_employee(from_addr)
+    outsiders = _external_recipients(from_addr, recipients) if employee else []
+    # While only customers may have tickets, that applies to the one approached
+    customer = next((a for a in outsiders if not allowed or allowed(a)), None)
+    if allowed and not replied and (not customer if outsiders else not allowed(from_addr)):
         app.logger.info(f'[Mail] Sender not allowed, left in the mailbox: {from_addr}')
         return 'not_customer'
     files = load_files() if load_files else []
@@ -8844,6 +8934,9 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
         target = _add_thread_mail(ticket, from_addr, _text_to_html(text), received,
                                   recipients)
         from_customer = bool(target.is_customer_reply)
+    elif customer:
+        ticket, target = _add_outreach_ticket(employee, customer, subject, body_html,
+                                              received)
     else:
         ticket = Ticket(submitter_email=from_addr, subject=subject, body=body_html,
                         status='open', created_at=received or datetime.utcnow(),
@@ -8870,7 +8963,13 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     app.logger.info(f'[Mail] {"Reply" if replied else "New ticket"} #{ticket.id} from {from_addr}')
     # The mail is stored; a failing notification must not make it count as unprocessed
     try:
-        if not notify:
+        if customer:
+            _apply_sender_project(ticket)
+            if notify:      # no confirmation: neither of the two asked for a ticket
+                with app.test_request_context(
+                        base_url=app.config.get('APP_BASE_URL') or 'http://localhost:5000'):
+                    notify_responsible_new_ticket(ticket, exclude_employee_id=employee.id)
+        elif not notify:
             if not replied:
                 _apply_sender_project(ticket)
         elif replied:
@@ -9268,7 +9367,16 @@ def _add_sent_mail(key, ticket, recipients, text, files, full_text, received, co
         raise
 
 
-def _store_sent_message(key, msg, url, headers, ticket):
+def _sent_mail_outsider(msg, allowed=None):
+    """Whom a mail written with our address approaches: the first outsider among
+    its recipients who passes ``allowed``, if given."""
+    outsiders = _external_recipients(_graph_sender(msg), _graph_recipients(msg))
+    return next((a for a in outsiders if not allowed or allowed(a)), None)
+
+
+def _store_sent_message(key, msg, url, headers, ticket, customer=None, notify=False):
+    """Add a mail written with our address to ``ticket``. Without one it opens a
+    ticket for ``customer``; ``notify`` then tells the responsible employees."""
     if _inbound_done(key):
         return
     text, unique, mail_headers = _graph_details(url, headers)
@@ -9281,11 +9389,35 @@ def _store_sent_message(key, msg, url, headers, ticket):
         db.session.commit()
         return
     conversation = msg.get('conversationId')
-    new = unique or _strip_quoted_text(text)
-    _add_sent_mail(key, ticket, _graph_recipients(msg), new,
-                   _graph_files(msg, url, headers, text), text, _graph_received(msg),
+    # The first mail of a ticket is kept whole, with what it quotes
+    new = (unique or _strip_quoted_text(text)) if ticket else text
+    files = _graph_files(msg, url, headers, text)
+    received = _graph_received(msg)
+    opened = not ticket
+    if opened:
+        when = received or datetime.utcnow()
+        subject = (msg.get('subject') or '(No Subject)').strip()[:200]
+        ticket = Ticket(submitter_email=customer, subject=subject, status='open',
+                        body='<p><em>Per E-Mail aus dem Support-Postfach begonnen</em></p>',
+                        created_at=when, updated_at=when)
+        db.session.add(ticket)
+        db.session.flush()
+        db.session.add(TicketEvent(ticket_id=ticket.id, event_type='message_added',
+                                   created_at=when))
+    _add_sent_mail(key, ticket, _graph_recipients(msg), new, files, text, received,
                    _inbound_key('graph', conversation) if conversation else None)
-    app.logger.info(f'[Mail] Sent answer added to ticket #{ticket.id}')
+    app.logger.info(f"[Mail] Sent mail {'opened' if opened else 'added to'} ticket #{ticket.id}")
+    if not opened:
+        return
+    try:
+        _apply_sender_project(ticket)
+        if notify:
+            with app.test_request_context(
+                    base_url=app.config.get('APP_BASE_URL') or 'http://localhost:5000'):
+                notify_responsible_new_ticket(ticket)
+    except Exception:
+        db.session.rollback()
+        app.logger.exception(f'[Mail] Notifications for ticket #{ticket.id} failed')
 
 
 def _store_graph_message(key, msg, url, headers, **options):
@@ -9383,10 +9515,16 @@ def _process_graph_inbox():
         if _is_from_us(msg):
             given_up = (record and record.attempts >= _INBOUND_MIN_ATTEMPTS
                         and datetime.utcnow() - record.created_at >= _INBOUND_RETRY_PERIOD)
-            ticket = None if given_up or _inbound_done(key) else _sent_mail_ticket(msg)
-            if ticket:
+            if given_up or _inbound_done(key):
+                continue
+            ticket = _sent_mail_ticket(msg)
+            customer = None if ticket else _sent_mail_outsider(msg, allowed)
+            if ticket or customer:
+                received = _graph_received(msg)
+                fresh = not received or datetime.utcnow() - received <= timedelta(hours=24)
                 _try_inbound(key, f'[Graph] Sent message {msg_id}:',
-                             lambda: _store_sent_message(key, msg, url, headers, ticket),
+                             lambda: _store_sent_message(key, msg, url, headers, ticket,
+                                                         customer, notify=fresh),
                              keep=True)
             continue
         read = msg.get('isRead')
@@ -9439,15 +9577,19 @@ def _import_graph_history(since, apply, customers_only):
             counts['known'] += 1
         elif _is_from_us(msg):
             ticket = _sent_mail_ticket(msg)
-            if not ticket:
+            customer = None if ticket else _sent_mail_outsider(
+                msg, allowed if customers_only else None)
+            if not ticket and not customer:
                 counts['ignored'] += 1
             elif not apply:
                 counts['import'] += 1
-                click.echo(f"  {(msg.get('receivedDateTime') or '')[:10]}  sent answer "
-                           f"to #{ticket.id}  {subject}")
+                what = f'answer to #{ticket.id}' if ticket else f'mail to {customer}'
+                click.echo(f"  {(msg.get('receivedDateTime') or '')[:10]}  sent {what}  "
+                           f"{subject}")
             else:
                 try:
-                    _store_sent_message(key, msg, f"{root}/messages/{msg['id']}", headers, ticket)
+                    _store_sent_message(key, msg, f"{root}/messages/{msg['id']}", headers,
+                                        ticket, customer)
                     stored = db.session.get(InboundMail, key)
                     counts['import' if stored and stored.ticket_id else 'ignored'] += 1
                 except Exception:

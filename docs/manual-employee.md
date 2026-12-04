@@ -130,6 +130,10 @@ An administrator can make you **responsible for projects** when creating or edit
 - **Take over** (on the ticket page, or in the list next to *via project*) makes you the assignee with one click.
 - When a customer replies to a ticket without assignee, the e-mail goes to the responsible employees, or to all employees if there are none.
 
+### Writing to customers by e-mail
+
+If you write to an outsider from your mail program with the support address in CC, a ticket is opened with **the outsider as submitter** (the first in To, else in CC). Your mail appears in it as an answer visible to the customer, nobody gets a confirmation, and their reply to the support address is added to the same ticket. The same applies to new mails you send to an outsider from the support mailbox itself (if your administrator has set up the sync of sent mails). This works with Microsoft 365 only, not with IMAP. Note that it also applies when you forward a mail to an outsider.
+
 ### Replies by e-mail
 
 When the submitter answers an e-mail from Taskify, the answer is added **to the existing ticket** as a customer reply, without the quoted history. The subject must still carry the tag with the ticket number (e.g. `[Taskify] Ticket #12`) and the mail must come from the submitter's address. A resolved ticket is reopened. Replies about closed tickets, and all other mail, create a new ticket as before. Automatic replies (such as out-of-office notices) about a ticket are ignored. Attachments are not imported.

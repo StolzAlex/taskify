@@ -130,6 +130,10 @@ Ein Administrator kann Sie beim Anlegen oder Bearbeiten Ihres Kontos als **veran
 - Mit **Übernehmen** (auf der Ticketseite oder in der Liste neben *über Projekt*) tragen Sie sich mit einem Klick als Bearbeiter ein.
 - Antwortet ein Kunde auf ein Ticket ohne Bearbeiter, geht die E-Mail an die Verantwortlichen; gibt es keine, an alle Mitarbeiter.
 
+### Kunden per E-Mail anschreiben
+
+Schreiben Sie einen Externen aus Ihrem Mailprogramm an und setzen die Support-Adresse in CC, entsteht ein Ticket mit **dem Externen als Einreicher** (der erste in An, sonst in CC). Ihre Mail steht darin als für den Kunden sichtbare Antwort, niemand erhält eine Eingangsbestätigung, und seine Antwort an die Support-Adresse landet im selben Ticket. Dasselbe gilt für neue Mails, die Sie direkt aus dem Support-Postfach an einen Externen senden (sofern der Administrator den Abgleich der gesendeten Mails eingerichtet hat). Das funktioniert nur mit Microsoft 365, nicht mit IMAP. Das gilt auch, wenn Sie eine Mail an einen Externen weiterleiten.
+
 ### Antworten per E-Mail
 
 Antwortet der Einsender auf eine E-Mail von Taskify, landet die Antwort als Kundenantwort **im bestehenden Ticket**, ohne das zitierte Verlaufsmaterial. Voraussetzung: Der Betreff enthält noch die Kennung mit Ticketnummer (z. B. `[Taskify] Ticket #12`) und die Mail kommt von der Adresse des Einsenders. Ein gelöstes Ticket wird dadurch wieder geöffnet. Bei geschlossenen Tickets und in allen anderen Fällen entsteht wie bisher ein neues Ticket. Automatische Antworten (z. B. Abwesenheitsnotizen) auf ein Ticket werden ignoriert. Anhänge werden nicht übernommen.
