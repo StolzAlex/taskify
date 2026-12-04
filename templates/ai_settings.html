@@ -31,16 +31,31 @@
       <div class="card shadow-sm ai-card mb-3">
         <div class="card-header d-flex align-items-center justify-content-between gap-2">
           <h6 class="mb-0">{{ p.label }}</h6>
-          <span class="badge bg-{{ 'primary' if p.text else 'secondary' }}">{{ _('Your own') if p.text else _('Default') }}</span>
+          {% set own = p.text or (p.salutation and (p.salutation.greeting or p.salutation.closing)) %}
+          <span class="badge bg-{{ 'primary' if own else 'secondary' }}">{{ _('Your own') if own else _('Default') }}</span>
         </div>
         <div class="card-body">
+          {% if p.salutation %}
+          {% set tone = p.kind[5:] %}
+          <div class="row g-2 mb-1">
+            {% for part, label, list in [('greeting', _('Greeting'), 'greetings'), ('closing', _('Closing formula'), 'closings')] %}
+            <div class="col-sm-6">
+              <label for="{{ part }}_{{ tone }}" class="form-label small mb-1">{{ label }}</label>
+              <input type="text" class="form-control form-control-sm" id="{{ part }}_{{ tone }}" name="{{ part }}_{{ tone }}"
+                     list="{{ list }}" maxlength="100" autocomplete="off" value="{{ p.salutation[part] }}"
+                     placeholder="{{ _('Automatic, from how the customer writes') }}">
+            </div>
+            {% endfor %}
+          </div>
+          <p class="form-text mt-0 mb-3">{{ _('Pick a suggestion or type your own. A filled field always applies for this tone; empty means automatic.') }}</p>
+          {% endif %}
           <label for="{{ p.field }}" class="visually-hidden">{{ _('System prompt') }}: {{ p.label }}</label>
           <textarea class="form-control mb-2" id="{{ p.field }}" name="{{ p.field }}" rows="5" maxlength="{{ max_length }}"
                     placeholder="{{ _('Leave empty to use the default.') }}">{{ p.text }}</textarea>
           <p class="form-text mb-3">{{ p.help }}</p>
           <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-outline-secondary btn-sm use-default" data-field="{{ p.field }}">{{ _('Use default as starting point') }}</button>
-            <button type="submit" name="reset" value="{{ p.kind }}" class="btn btn-outline-secondary btn-sm ms-auto" {{ 'disabled' if not p.text }}>{{ _('Back to default') }}</button>
+            <button type="submit" name="reset" value="{{ p.kind }}" class="btn btn-outline-secondary btn-sm ms-auto" {{ 'disabled' if not own }}>{{ _('Back to default') }}</button>
           </div>
           <details class="mt-3">
             <summary class="small text-muted">{{ _('Show default') }}</summary>
@@ -49,6 +64,12 @@
         </div>
       </div>
       {% endfor %}
+      <datalist id="greetings">
+        {% for v in ['Sehr geehrte/r', 'Guten Tag', 'Liebe/r', 'Hallo', 'Dear', 'Hello'] %}<option value="{{ v }}"></option>{% endfor %}
+      </datalist>
+      <datalist id="closings">
+        {% for v in ['Mit freundlichen Grüßen', 'Viele Grüße', 'Beste Grüße', 'Liebe Grüße', 'Kind regards', 'Best regards'] %}<option value="{{ v }}"></option>{% endfor %}
+      </datalist>
       <button type="submit" class="btn btn-primary">{{ _('Save') }}</button>
     </form>
   </div>

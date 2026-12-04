@@ -2581,3 +2581,18 @@ msgstr "Die Antwort der KI konnte nicht gelesen werden. Bitte versuchen Sie es e
 
 msgid "d"
 msgstr "T."
+
+msgid "Used when this tone is selected below the reply editor, including greeting and closing. Your instructions for replies take precedence."
+msgstr "Gilt, wenn dieser Tonfall unter dem Antwort-Editor gewählt ist, einschließlich Begrüßung und Abschluss. Ihre Vorgaben für Antworten haben Vorrang."
+
+msgid "Greeting"
+msgstr "Begrüßung"
+
+msgid "Closing formula"
+msgstr "Abschlussformel"
+
+msgid "Automatic, from how the customer writes"
+msgstr "Automatisch, passend zur Anrede des Kunden"
+
+msgid "Pick a suggestion or type your own. A filled field always applies for this tone; empty means automatic."
+msgstr "Vorschlag wählen oder selbst eintragen. Ein ausgefülltes Feld gilt für diesen Tonfall immer; leer bedeutet automatisch."
