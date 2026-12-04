@@ -3408,6 +3408,14 @@ def _ai_language_rule(lang):
     return rule
 
 
+def _ai_briefing_language_rule(lang):
+    rule = (f"Language: write the whole summary, including any headings, in {lang}, whatever "
+            f"language the ticket or the instructions are written in.")
+    if lang == 'German':
+        rule += " Antworte ausschließlich auf Deutsch."
+    return rule
+
+
 AI_SIGN_NAME_PREF = 'ai_sign_name'
 AI_SIGNATURE_PREF = 'ai_signature'
 AI_SIGN_NAME_MAX = 100
@@ -3482,7 +3490,7 @@ def _ai_style_rule(ticket):
             f'The customer signed it with the first name "{first_name}" only: greet them by '
             f'this first name (for example "Hallo {first_name}" or, in English, '
             f'"Hi {first_name}"), not by their surname and not without a name. This does not '
-            f'by itself mean "du": use "du" only if the customer does.')
+            f'mean "du": keep "Sie" unless "du" is already used in the conversation.')
     return ' '.join(rules)
 
 
@@ -3496,7 +3504,10 @@ def _ai_closing_rule(revise, tone, ticket):
             f"greeting and closing from how the customer writes, above all in their latest "
             f"message: \"du\" or \"Sie\", first or last name, and how formal or personal "
             f"their greeting and closing are (someone who writes \"Liebe …\" or \"Hallo …\" "
-            f"is answered in kind). Never be more familiar than the customer. Greet the "
+            f"is answered in kind). For \"du\" or \"Sie\" this order applies: first, what the "
+            f"support team has already used towards this customer in replies sent to them; "
+            f"else what the customer uses when addressing the team; else \"Sie\". A first "
+            f"name, \"Hallo\" or a casual closing alone never justify \"du\". Greet the "
             f"customer by name only if the ticket clearly shows it, otherwise greet without "
             f"a name. "
             f"Put the name of your colleague, exactly \"{name}\", on the line directly below "
@@ -3934,7 +3945,8 @@ def ai_summarize_ticket(ticket_id):
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
 
-    lang = _ai_ticket_language(ticket)
+    # The briefing is for the colleague reading it, not for the customer
+    lang = _ai_reason_language()
     labels = (('Problem', 'Stand', 'Nächster Schritt') if lang == 'German'
               else ('Problem', 'Status', 'Next step'))
     system_prompt = (
@@ -3947,15 +3959,14 @@ def ai_summarize_ticket(ticket_id):
         f"Only use information explicitly present in the ticket. Do not invent or assume anything. "
         f"Output only these three lines — no extra text. "
         f"If a direction is given, let it decide what to emphasise, within this format.\n\n"
-        f"{_ai_language_rule(lang)}"
+        f"{_ai_briefing_language_rule(lang)}"
     )
     own_prompt = _own_prompt('briefing')
     if own_prompt:
         system_prompt = _own_task_prompt(own_prompt, (
-            f"Summarize the following ticket thread in {lang}, including any headings, unless "
-            f"the instructions above explicitly ask for another language. The language these "
-            f"instructions are written in does not count. {AI_BRIEFING_HISTORY_RULE} "
-            f"Output only the summary."))
+            f"Summarize the following ticket thread. Output only the summary. "
+            f"{AI_BRIEFING_HISTORY_RULE} "
+            f"{_ai_briefing_language_rule(lang)}"))
     thread, images = _ai_thread(ticket)
     return _sse(_ai_stream(system_prompt, _ai_sections(
         ticket=thread, direction=_ai_request_text('instruction', 2000)), images))
@@ -5325,7 +5336,8 @@ def admin_tests():
                 db.session.add(Message(ticket_id=t.id, is_customer_reply=True,
                                        body='<p>Hallo,</p><p>Viele Grüße, Steffen</p>'))
                 db.session.commit()
-                assert '"Hallo Steffen"' in used('suggest')
+                prompt = used('suggest')
+                assert '"Hallo Steffen"' in prompt and 'support team has already used' in prompt
                 steps.add('Customer who signs with the first name is greeted by it ✓')
                 return 'pass', 'Own prompts per AI function', steps
             return _with_ticket('[test] AI prompts', ticket_body)
@@ -5362,9 +5374,14 @@ def admin_tests():
                                    if e.startswith('data: {'))
                     return seen[-1], text
 
-                for path in ('suggest', 'summary', 'title'):
+                for path in ('suggest', 'title'):
                     assert 'in German' in used(path)[0][0], path
                 steps.add('German ticket with locale "en" is answered in German ✓')
+                for code, language in (('en', 'English'), ('de', 'German')):
+                    with c.session_transaction() as sess:
+                        sess['lang'] = code
+                    assert f'including any headings, in {language}' in used('summary')[0][0], code
+                steps.add('Briefing follows the language of the interface ✓')
                 with app.app_context():
                     c.post('/settings/ai', data={'sign_name': 'Erika Beispiel',
                                                  'signature': 'SIGNATURE-LINE\r\nSECOND-LINE'})
