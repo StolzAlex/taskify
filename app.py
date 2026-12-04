@@ -295,6 +295,85 @@ def fold_recipients(value):
     return value if result == source else Markup(result)
 
 
+# Further first lines of a quoted mail, see also _QUOTE_HEADER
+_QUOTE_FROM = re.compile(r'^\*?(?:Von|From):\*?\s', re.IGNORECASE)
+_QUOTE_SENT = re.compile(r'^\*?(?:Gesendet|Sent|Datum|Date):', re.IGNORECASE)
+_QUOTE_MARK = re.compile(r'^-{3,}\s*(?:Original|Ursprüngliche|Weitergeleitete|Forwarded)',
+                         re.IGNORECASE)
+_QUOTE_WROTE = re.compile(r'^(?:Am|On)\b.*(?:schrieb|wrote).*:$', re.IGNORECASE)
+
+
+def _quote_starts(texts):
+    """Indexes of the lines on which a quoted earlier mail begins."""
+    filled = [i for i, text in enumerate(texts) if text]
+    starts, marked = [], -1
+    for n, i in enumerate(filled):
+        text = texts[i]
+        following = [texts[j] for j in filled[n + 1:]]
+        if _QUOTE_MARK.match(text):
+            marked = n
+        elif _QUOTE_FROM.match(text) and any(_QUOTE_SENT.match(t) for t in following[:4]):
+            if 0 <= marked and n - marked <= 2:
+                continue            # belongs to the "Original Message" line above
+        elif text.startswith('>') or _QUOTE_WROTE.match(text):
+            # Only a quote that runs to the end: answers written between the
+            # quoted lines must stay visible
+            if not (following or text.startswith('>')):
+                continue
+            if not all(t.startswith('>') or _QUOTE_WROTE.match(t) for t in following):
+                continue
+            starts.append(i)
+            break
+        else:
+            continue
+        rule = n and re.match(r'^_{10,}$', texts[filled[n - 1]])
+        starts.append(filled[n - 1] if rule else i)
+    return starts
+
+
+@app.template_filter('mail_view')
+def mail_view(value, expanded=False):
+    """A text as shown in a thread: quoted earlier mails indented and collapsed
+    (``expanded``: indented only), long signatures and distribution lists folded.
+    Takes sanitised HTML; only the display changes, neither what is stored nor
+    what the AI reads."""
+    def tidy(part):
+        return str(fold_recipients(fold_signature(part)))
+
+    source = str(value).strip()
+    whole = Markup(tidy(value))
+    if (not (source.startswith('<p>') and source.endswith('</p>'))
+            or set(re.findall(r'</?([a-z0-9]+)', source)) - {'p', 'br', 'em', 'img'}):
+        return whole
+    parts = re.split(r'(<br\s*/?>|</p>\s*<p>)', source[3:-4])
+    lines, breaks = parts[::2], parts[1::2]
+    texts = [html.unescape(re.sub(r'<[^>]+>', '', line)).replace('\xa0', ' ').strip()
+             for line in lines]
+    filled = [bool(text) or '<img' in line for text, line in zip(texts, lines)]
+    starts = _quote_starts(texts)
+    # Without own text above it (our note on the sender does not count) the quote
+    # is the content, as in a mail forwarded without comment
+    if not starts or not any(filled[i] and not lines[i].startswith('<em>')
+                             for i in range(starts[0])):
+        return whole
+
+    def render(first, last):
+        while first < last and not filled[first]:
+            first += 1
+        while last > first and not filled[last - 1]:
+            last -= 1
+        chunk = lines[first]
+        for j in range(first + 1, last):
+            chunk += breaks[j - 1] + lines[j]
+        return tidy(Markup(f'<p>{chunk}</p>'))
+
+    quoted = ''.join(f'<div class="mail-quoted">{render(first, last)}</div>'
+                     for first, last in zip(starts, starts[1:] + [len(lines)]))
+    summary = escape(_('Earlier mails (%(count)s)', count=len(starts)))
+    return Markup(f'{render(0, starts[0])}<details class="mail-quote"{" open" if expanded else ""}>'
+                  f'<summary>{summary}</summary>{quoted}</details>')
+
+
 # "text<https://…>", the way the plain text of a mail writes a link (sanitised HTML)
 _ANGLE_URL = re.compile(r'&lt;(https?://(?:(?!&[lg]t;)[^\s<>])+)&gt;', re.IGNORECASE)
 
@@ -7002,6 +7081,40 @@ def admin_tests():
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
     check('Inbound email: Processing', 'Empty lines', empty_lines)
+
+    def quoted_mails():
+        steps = Steps()
+        try:
+            text = ('Antwort\n\nVon: A <a@example.com>\nGesendet: Montag\nBetreff: x\n\nalt eins\n\n'
+                    '-----Original Message-----\nFrom: B\nSent: Sunday\n\nalt zwei')
+            body = _text_to_html(text)
+            got = str(mail_view(clean_html(body)))
+            visible, _sep, quoted = got.partition('<details class="mail-quote">')
+            assert 'Antwort' in visible and 'alt eins' not in visible, got
+            assert quoted.count('class="mail-quoted"') == 2 and 'alt zwei' in quoted, got
+            steps.add('Earlier mails are collapsed, each indented on its own ✓')
+            assert '<details class="mail-quote" open>' in mail_view(clean_html(body), expanded=True)
+            steps.add('Ticket text: indented but open ✓')
+            for plain in ('Von: A\nGesendet: Montag\n\nnur weitergeleitet',
+                          'Hallo\n\n> Frage\nAntwort dazwischen'):
+                assert 'mail-quote' not in mail_view(clean_html(_text_to_html(plain))), plain
+            steps.add('Forward without comment and answers between quotes stay visible ✓')
+            assert 'mail-quote' in mail_view(clean_html(_text_to_html(
+                'Ja\n\nAm 1.2. schrieb A:\n> Frage\n> mehr')))
+            steps.add('Quote with ">" at the end is collapsed ✓')
+            def read_by_ai(ticket, _steps):
+                ticket.body = body
+                thread = _ticket_thread(ticket)
+                assert 'alt eins' in thread and 'alt zwei' in thread, thread
+                return 'pass', '', _steps
+            status, message, log = _with_ticket('[test] Quoted mails', read_by_ai)
+            assert status == 'pass', message
+            steps.add('The AI still reads the earlier mails ✓')
+            return 'pass', 'Quoted mails are collapsed in the view only', steps
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+    check('Inbound email: Processing', 'Quoted mails', quoted_mails)
 
     def inbound_links():
         steps = Steps()

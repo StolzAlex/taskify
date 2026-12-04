@@ -2427,6 +2427,10 @@ msgstr "Support-Postfach"
 msgid "Signature"
 msgstr "Signatur"
 
+#, python-format
+msgid "Earlier mails (%(count)s)"
+msgstr "Frühere Mails (%(count)s)"
+
 #: templates/base.html
 msgid "Image"
 msgstr "Bild"

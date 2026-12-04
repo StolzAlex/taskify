@@ -439,6 +439,22 @@ code { --bs-code-color: var(--bs-secondary-color); }
   font-size: .875em;
 }
 
+.mail-quote { margin: .75rem 0 0; }
+
+.mail-quote > summary {
+  color: var(--bs-secondary-color);
+  font-size: .875em;
+}
+
+/* A quoted earlier mail, indented as in a mail program */
+.mail-quoted {
+  margin-top: .75rem;
+  padding-left: .75rem;
+  border-left: 3px solid var(--bs-border-color);
+  color: var(--bs-secondary-color);
+}
+
+.mail-quote > summary,
 .mail-signature > summary,
 .mail-recipients > summary {
   cursor: pointer;

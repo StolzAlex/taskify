@@ -262,7 +262,7 @@ flask --app app import-mail --since 2026-11-01 --apply
 
 Create missing customers from the list of skipped senders, then run it again; nothing is imported twice.
 
-Runs of empty lines are reduced to one, and Outlook's `<tel:…>` / `<mailto:…>` suffixes are removed. Long signatures (six lines or more after the closing and name, or after a `--` / `_____` rule) are shown collapsed; the stored text is not changed. For entries imported earlier: `flask --app app tidy-mail-text` (preview; `--apply` to change).
+Runs of empty lines are reduced to one, and Outlook's `<tel:…>` / `<mailto:…>` suffixes are removed. Quoted earlier mails are indented and collapsed in the view (in the ticket text they start open); a mail forwarded without comment and answers written between `>` lines stay as they are. The AI still reads everything. Long signatures (six lines or more after the closing and name, or after a `--` / `_____` rule) are shown collapsed; the stored text is not changed. For entries imported earlier: `flask --app app tidy-mail-text` (preview; `--apply` to change).
 
 Texts are shown as typed in the editor: no gap between lines, empty lines as written. Entries imported from mail or MantisBT before this was introduced need their empty lines stored once: `flask --app app add-empty-lines` (preview; `--apply` to change). Back up the database first.
 
