@@ -2060,17 +2060,17 @@ def dashboard():
         recent_events = (TicketEvent.query
                          .filter(TicketEvent.ticket_id.in_(my_ticket_ids))
                          .order_by(TicketEvent.created_at.desc())
-                         .limit(20).all())
+                         .limit(15).all())
     elif view == 'watched':
         recent_events = (TicketEvent.query
                          .filter(TicketEvent.ticket_id.in_(
                              db.session.query(Ticket.id).filter(followed)))
                          .order_by(TicketEvent.created_at.desc())
-                         .limit(20).all())
+                         .limit(15).all())
     else:
         recent_events = (TicketEvent.query
                          .order_by(TicketEvent.created_at.desc())
-                         .limit(20).all())
+                         .limit(15).all())
 
     # Extend name lookups to cover event ticket submitters
     event_ticket_ids = list({ev.ticket_id for ev in recent_events})
