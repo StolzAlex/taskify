@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-# backup.sh — Taskify database and uploads backup
+# backup.sh — Taskify database, uploads and application backup
 #
-# Creates a timestamped SQLite backup (also of a database server) and a compressed archive of uploaded
-# attachments, then prunes files older than KEEP_DAYS from the destination.
+# Creates a timestamped, compacted SQLite backup (also of a database server), a compressed archive of
+# uploaded attachments and one of what is needed to run the application (including .env), then prunes old files from the
+# destination. The backup contains passwords and tokens: only its owner may read it.
 #
 # Usage:
 #   ./backup.sh [OPTIONS]
@@ -20,6 +21,7 @@
 #   0 2 * * * /opt/taskify/backup.sh -d /var/backups/taskify >> /var/log/taskify/backup.log 2>&1
 # =============================================================================
 set -euo pipefail
+umask 077
 
 # ---------------------------------------------------------------------------
 # Defaults — edit here or override with flags
@@ -113,7 +115,18 @@ db_backup() {
     "$PYTHON" "${TASKIFY_DIR}/dbtool.py" export "$DB_BACKUP" > /dev/null
   fi
 }
-if db_backup; then
+# Free pages are not worth keeping: rebuild the copy (never the live database) and check it
+db_compact() {
+  "$PYTHON" - "$DB_BACKUP" <<'PY'
+import sqlite3, sys
+connection = sqlite3.connect(sys.argv[1], isolation_level=None)
+connection.execute('VACUUM')
+result = connection.execute('PRAGMA integrity_check').fetchone()[0]
+connection.close()
+sys.exit(0 if result == 'ok' else f'integrity check: {result}')
+PY
+}
+if db_backup && db_compact; then
   DB_SIZE="$(du -sh "$DB_BACKUP" 2>/dev/null | cut -f1)"
   ok "Database backup complete (${DB_SIZE}): $(basename "$DB_BACKUP")"
 else
@@ -137,7 +150,26 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Prune old backups
+# 3. Application backup: only what is needed to run it again
+# ---------------------------------------------------------------------------
+APP_BACKUP="${DEST_DIR}/taskify-app-${TS}.tar.gz"
+APP_ROOT="$(cd "$TASKIFY_DIR" && pwd)"
+APP_ITEMS=()
+for item in "$APP_ROOT"/*.py "$APP_ROOT"/{.env,requirements.txt,backup.sh,restore.sh,templates,static,docs,translations}; do
+  [[ -e "$item" ]] && APP_ITEMS+=("$(basename "$APP_ROOT")/$(basename "$item")")
+done
+info "Archiving application $APP_ROOT → $APP_BACKUP"
+# Left out: source maps and translation sources, neither is needed to run
+if tar -czf "$APP_BACKUP" --exclude=__pycache__ --exclude='*.map' --exclude='*.po' --exclude='*.pot' \
+     -C "$(dirname "$APP_ROOT")" "${APP_ITEMS[@]}"; then
+  APP_SIZE="$(du -sh "$APP_BACKUP" 2>/dev/null | cut -f1)"
+  ok "Application archive complete (${APP_SIZE}): $(basename "$APP_BACKUP")"
+else
+  fail "tar failed for the application"
+fi
+
+# ---------------------------------------------------------------------------
+# 4. Prune old backups
 # ---------------------------------------------------------------------------
 PRUNED=0
 remove() {
@@ -169,6 +201,7 @@ elif [[ -n "$ROTATE" ]]; then
     if [[ $keep -eq 0 ]]; then
       remove "$f"
       remove "${DEST_DIR}/taskify-uploads-${ts}.tar.gz"
+      remove "${DEST_DIR}/taskify-app-${ts}.tar.gz"
     fi
   done < <(find "$DEST_DIR" -maxdepth 1 \
              -name 'taskify-db-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9][0-9][0-9].sqlite3' | sort -r)
@@ -177,7 +210,7 @@ else
   while IFS= read -r -d '' f; do
     remove "$f"
   done < <(find "$DEST_DIR" \
-             \( -name 'taskify-db-*.sqlite3' -o -name 'taskify-uploads-*.tar.gz' \) \
+             \( -name 'taskify-db-*.sqlite3' -o -name 'taskify-uploads-*.tar.gz' -o -name 'taskify-app-*.tar.gz' \) \
              -mtime "+${KEEP_DAYS}" -print0)
 fi
 [[ $PRUNED -gt 0 ]] && ok "Pruned $PRUNED old backup file(s)." || info "Nothing to prune."

@@ -499,7 +499,7 @@ Attachment   — ticket_id FK, message_id FK (nullable), filename (UUID on disk)
 
 ## Backups
 
-`backup.sh` in the project root creates a timestamped database backup and a compressed uploads archive, then prunes older files: either by age (`-k DAYS`) or, to save space, staggered with `-r 7,4,6`, which keeps the newest backup of each of the last 7 days, 4 weeks and 6 months. Nothing is rotated away after a run with errors.
+`backup.sh` in the project root creates a timestamped, compacted database backup, a compressed uploads archive and an archive of what is needed to run the application (Python files, `requirements.txt`, `.env`, templates, static files, help pages, translations and the backup scripts; restore it with `tar -xzf taskify-app-<time>.tar.gz -C /opt`, then recreate `.venv`), then prunes older files: either by age (`-k DAYS`) or, to save space, staggered with `-r 7,4,6`, which keeps the newest backup of each of the last 7 days, 4 weeks and 6 months. Nothing is rotated away after a run with errors.
 
 ```bash
 # Test manually first
