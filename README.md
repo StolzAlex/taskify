@@ -499,7 +499,7 @@ Attachment   — ticket_id FK, message_id FK (nullable), filename (UUID on disk)
 
 ## Backups
 
-`backup.sh` in the project root creates a timestamped database backup and a compressed uploads archive, then prunes files older than the configured retention period.
+`backup.sh` in the project root creates a timestamped database backup and a compressed uploads archive, then prunes older files: either by age (`-k DAYS`) or, to save space, staggered with `-r 7,4,6`, which keeps the newest backup of each of the last 7 days, 4 weeks and 6 months. Nothing is rotated away after a run with errors.
 
 ```bash
 # Test manually first
@@ -513,7 +513,7 @@ echo $?
 
 ```bash
 # Add to crontab (run 'crontab -e' as the taskify user or root)
-0 2 * * * /opt/taskify/backup.sh -d /var/backups/taskify >> /var/log/taskify/backup.log 2>&1
+0 22 * * * umask 077 && /opt/taskify/backup.sh -d /var/backups/taskify -r 7,4,6 >> /var/log/taskify/backup.log 2>&1
 ```
 
 Cron only sends mail when the script exits with a non-zero code, so failures are reported automatically.

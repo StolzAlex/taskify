@@ -11,6 +11,8 @@
 # Options:
 #   -d DIR     Destination directory for backup files  (default: ./backups)
 #   -k DAYS    Number of days to keep backups          (default: 14)
+#   -r D,W,M   Staggered rotation instead of -k: keep the newest backup of each of
+#              the last D days, W weeks and M months, e.g. -r 7,4,6
 #   -v         Verbose output
 #   -h         Show this help
 #
@@ -26,6 +28,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TASKIFY_DIR="${TASKIFY_DIR:-$SCRIPT_DIR}"
 DEST_DIR="${TASKIFY_DIR}/backups"
 KEEP_DAYS=14
+ROTATE=""
 VERBOSE=0
 
 # ---------------------------------------------------------------------------
@@ -36,10 +39,12 @@ usage() {
   exit 0
 }
 
-while getopts ":d:k:vh" opt; do
+while getopts ":d:k:r:vh" opt; do
   case $opt in
     d) DEST_DIR="$OPTARG" ;;
     k) KEEP_DAYS="$OPTARG" ;;
+    r) ROTATE="$OPTARG"
+       [[ "$ROTATE" =~ ^[1-9][0-9]*,[0-9]+,[0-9]+$ ]] || { echo "ERROR: -r expects D,W,M with D of at least 1." >&2; exit 1; } ;;
     v) VERBOSE=1 ;;
     h) usage ;;
     :) echo "ERROR: -$OPTARG requires an argument." >&2; exit 1 ;;
@@ -134,15 +139,47 @@ fi
 # ---------------------------------------------------------------------------
 # 3. Prune old backups
 # ---------------------------------------------------------------------------
-info "Pruning backups older than ${KEEP_DAYS} days from $DEST_DIR"
 PRUNED=0
-while IFS= read -r -d '' f; do
-  info "  Removing $(basename "$f")"
-  rm -f "$f"
+remove() {
+  [[ -f "$1" ]] || return 0
+  info "  Removing $(basename "$1")"
+  rm -f "$1"
   PRUNED=$((PRUNED + 1))
-done < <(find "$DEST_DIR" \
-           \( -name 'taskify-db-*.sqlite3' -o -name 'taskify-uploads-*.tar.gz' \) \
-           -mtime "+${KEEP_DAYS}" -print0)
+}
+if [[ -n "$ROTATE" && $ERRORS -gt 0 ]]; then
+  log "Skipping rotation: this run had errors, older backups are kept."
+elif [[ -n "$ROTATE" ]]; then
+  IFS=, read -r R_DAYS R_WEEKS R_MONTHS <<< "$ROTATE"
+  info "Rotating $DEST_DIR: ${R_DAYS} daily, ${R_WEEKS} weekly, ${R_MONTHS} monthly"
+  declare -A SEEN_DAY=() SEEN_WEEK=() SEEN_MONTH=()
+  DAYS=0 WEEKS=0 MONTHS=0
+  # Newest first: the first backup met in a period is the one that represents it
+  while IFS= read -r f; do
+    ts="${f##*/taskify-db-}"; ts="${ts%.sqlite3}"; day="${ts%T*}"
+    week="$(date -d "$day" +%G-%V)"; month="${day:0:7}"; keep=0
+    if [[ -z "${SEEN_DAY[$day]:-}" ]]; then
+      SEEN_DAY[$day]=1; DAYS=$((DAYS + 1)); [[ $DAYS -gt $R_DAYS ]] || keep=1
+    fi
+    if [[ -z "${SEEN_WEEK[$week]:-}" ]]; then
+      SEEN_WEEK[$week]=1; WEEKS=$((WEEKS + 1)); [[ $WEEKS -gt $R_WEEKS ]] || keep=1
+    fi
+    if [[ -z "${SEEN_MONTH[$month]:-}" ]]; then
+      SEEN_MONTH[$month]=1; MONTHS=$((MONTHS + 1)); [[ $MONTHS -gt $R_MONTHS ]] || keep=1
+    fi
+    if [[ $keep -eq 0 ]]; then
+      remove "$f"
+      remove "${DEST_DIR}/taskify-uploads-${ts}.tar.gz"
+    fi
+  done < <(find "$DEST_DIR" -maxdepth 1 \
+             -name 'taskify-db-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9][0-9][0-9].sqlite3' | sort -r)
+else
+  info "Pruning backups older than ${KEEP_DAYS} days from $DEST_DIR"
+  while IFS= read -r -d '' f; do
+    remove "$f"
+  done < <(find "$DEST_DIR" \
+             \( -name 'taskify-db-*.sqlite3' -o -name 'taskify-uploads-*.tar.gz' \) \
+             -mtime "+${KEEP_DAYS}" -print0)
+fi
 [[ $PRUNED -gt 0 ]] && ok "Pruned $PRUNED old backup file(s)." || info "Nothing to prune."
 
 # ---------------------------------------------------------------------------
