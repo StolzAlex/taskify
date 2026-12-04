@@ -935,6 +935,101 @@ def _over_sender_limit(ticket):
     return recent > app.config['CONFIRMATION_LIMIT_PER_HOUR']
 
 
+_MAIL_STATUS_COLOURS = {'open': '#b57803', 'in_progress': '#1873a8',
+                        'resolved': '#237a50', 'closed': '#667085'}
+
+
+def _mail_message_html(body):
+    """The HTML of a message as it can be shown in a mail: images are attached
+    and only named, lists and paragraphs carry their own styles."""
+    number = 0
+
+    def image(match):
+        nonlocal number
+        inline = _INLINE_URL_RE.search(match.group(0))
+        if not inline:
+            return ''
+        number += 1           # the names of _message_mail_files
+        return f'<em>[image-{number}.{inline.group(2)}]</em>'
+
+    def listing(match):
+        # The editor writes bullet lists as <ol> too
+        tag = 'ul' if 'data-list="bullet"' in match.group(1) else 'ol'
+        return f'<{tag} style="margin:0;padding-left:24px;">{match.group(1)}</{tag}>'
+
+    result = re.sub(r'<img\b[^>]*>', image, str(clean_html(body)))
+    result = re.sub(r'(?s)<ol>(.*?)</ol>', listing, result)
+    result = result.replace('<p>', '<p style="margin:0;">')
+    result = result.replace('<blockquote>', '<blockquote style="margin:0;padding-left:12px;'
+                                            'border-left:3px solid #c8d0de;">')
+    return Markup(result)
+
+
+def _compose_mail(ticket, intro, url, button, status=False, message=None,
+                  message_html=None, note=None, details=(), greeting=None):
+    """(text, HTML) of a mail; call within the recipient's locale. ``ticket`` may
+    be None, ``details`` are further (label, value) lines. ``message`` is the plain
+    text of an answer, ``message_html`` its formatted form."""
+    status_text = status_label(ticket.status) if ticket and status else None
+    message_label, ticket_label = _('Message from support:'), _('Ticket ID')
+    lines = []
+    if ticket:
+        subject_label, status_name = _('Subject'), _('Status')
+        lines += [f'{subject_label}: {ticket.subject}', f'{ticket_label}: #{ticket.id}']
+        if status_text:
+            lines.append(f'{status_name}: {status_text}')
+    lines += [f'{label}: {value}' for label, value in details]
+    blocks = [greeting, intro, '\n'.join(lines),
+              f'{message_label}\n{message}' if message else None,
+              note, f'{button}:\n{url}' if url else None]
+    shown = None
+    if message:
+        shown = (_mail_message_html(message_html) if message_html
+                 else Markup('<br>').join(message.split('\n')))
+    html_body = app.jinja_env.get_template('mail/layout.html').render(
+        app_name=app.config['APP_NAME'], lang=str(get_locale() or 'en'), greeting=greeting,
+        intro=intro, subject=ticket.subject if ticket else None, ticket_label=ticket_label,
+        ticket_id=ticket.id if ticket else None, status=status_text,
+        status_colour=_MAIL_STATUS_COLOURS.get(ticket.status if ticket else None, '#667085'),
+        details=details, message=shown, message_label=message_label, note=note, url=url,
+        button=button)
+    return '\n\n'.join(block for block in blocks if block), html_body
+
+
+def _staff_locale():
+    """Mails to employees are written in the default language of the installation."""
+    return force_locale(app.config.get('BABEL_DEFAULT_LOCALE') or 'en')
+
+
+def _ticket_mail(ticket, title, intro, status=False, details=()):
+    """Subject and bodies of a mail about a ticket to employees; ``title`` and
+    ``intro`` and the labels of ``details`` are translated by the caller."""
+    text, html_body = _compose_mail(
+        ticket, intro, external_url('ticket_detail', ticket_id=ticket.id), _('View ticket'),
+        status=status, details=details)
+    return {'subject': f"[{app.config['APP_NAME']}] {title}", 'body_text': text,
+            'body_html': html_body}
+
+
+def _watcher_mail(ticket, event):
+    """The arguments of ``notify_watchers`` for employees; ``event`` is
+    'reply', 'message' or 'status'."""
+    with _staff_locale():
+        values = {'id': ticket.id, 'subject': ticket.subject}
+        if event == 'reply':
+            title = _('Customer replied \u2013 Ticket #%(id)s: %(subject)s', **values)
+            intro = _('The customer has replied to a ticket you are watching.')
+        elif event == 'message':
+            title = _('New message \u2013 Ticket #%(id)s: %(subject)s', **values)
+            intro = _('A new message was added to a ticket you are watching.')
+        else:
+            title = _('Status changed \u2013 Ticket #%(id)s: %(subject)s', **values)
+            intro = _('The status of a ticket you are watching has changed.')
+        mail_ = _ticket_mail(ticket, title, intro, status=event == 'status')
+    return {'subject': mail_['subject'], 'body': mail_['body_text'],
+            'body_html': mail_['body_html']}
+
+
 def notify_submitter_confirmation(ticket):
     if _over_sender_limit(ticket):
         app.logger.warning(f'No confirmation for ticket #{ticket.id}: too many tickets '
@@ -945,57 +1040,45 @@ def notify_submitter_confirmation(ticket):
     with force_locale(locale):
         subj = _('Ticket #%(id)s received \u2013 %(subject)s',
                  id=ticket.id, subject=ticket.subject)
-        keep_updated = _("We'll keep you updated by email.")
-        body = (
-            f"{_('Thank you for submitting your support request.')}\n\n"
-            f"{_('Subject')}: {ticket.subject}\n"
-            f"{_('Ticket ID')}: #{ticket.id}\n\n"
-            f"{_('You can track your ticket status at:')}\n{status_url}\n\n"
-            f"{keep_updated}"
-        )
+        text, html_body = _compose_mail(
+            ticket, _('Thank you for submitting your support request.'), status_url,
+            _('View ticket status'), note=_("We'll keep you updated by email."))
         send_email(
             subject=f"[{app.config['APP_NAME']}] {subj}",
             recipients=[ticket.submitter_email],
-            body_text=body,
+            body_text=text,
+            body_html=html_body,
         )
 
 
-def notify_submitter_update(ticket, extra_message=None, files=None, author=None):
+def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
+                            extra_html=None):
     status_url = external_url('ticket_status', token=ticket.token)
     locale = getattr(ticket, 'locale', None) or 'en'
     with force_locale(locale):
         subj = _('Ticket #%(id)s updated \u2013 %(subject)s',
                  id=ticket.id, subject=ticket.subject)
-        body = (
-            f"{_('Your support ticket has been updated.')}\n\n"
-            f"{_('Subject')}: {ticket.subject}\n"
-            f"{_('Status')}: {status_label(ticket.status)}\n\n"
-        )
-        if extra_message:
-            body += f"{_('Message from support:')}\n{extra_message}\n\n"
+        notes, url = [], status_url
         if files and files.skipped:
-            body += f"{_('Some attachments were too large to send by email. You can view them at:')}\n{status_url}\n\n"
+            notes.append(_('Some attachments were too large to send by email. You can view them online.'))
         if ticket.status in ('resolved', 'closed'):
-            body += _('This ticket is now closed. No further action is required on your part.')
-        else:
-            body += f"{_('View your ticket at:')}\n{status_url}"
+            notes.append(_('This ticket is now closed. No further action is required on your part.'))
+            if not (files and files.skipped):
+                url = None
+        text, html_body = _compose_mail(
+            ticket, _('Your support ticket has been updated.'), url, _('View your ticket'),
+            status=True, message=extra_message, message_html=extra_html, note=' '.join(notes) or None)
         send_email(
             subject=f"[{app.config['APP_NAME']}] {subj}",
             recipients=[ticket.submitter_email],
-            body_text=body,
+            body_text=text,
+            body_html=html_body,
             files=files,
             author=author,
         )
 
 
 def notify_assignee_customer_reply(ticket):
-    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
-    body = (
-        f"The customer has replied to ticket #{ticket.id}.\n\n"
-        f"Subject: {ticket.subject}\n"
-        f"From: {ticket.submitter_email}\n\n"
-        f"View ticket: {detail_url}"
-    )
     if ticket.assignee:
         recipients = [ticket.assignee.email]
     else:
@@ -1003,12 +1086,14 @@ def notify_assignee_customer_reply(ticket):
         recipients = ([e.email for e in responsible if e.is_active]
                       or [e.email for e in Employee.query.filter_by(is_active=True).all()])
     if recipients:
-        send_email(
-            subject=f"[{app.config['APP_NAME']}] Customer replied – Ticket #{ticket.id}",
-            recipients=recipients,
-            body_text=body,
-            silent=True,   # customer is the actor here — don't flash employee emails to them
-        )
+        with _staff_locale():
+            content = _ticket_mail(
+                ticket, _('Customer replied \u2013 Ticket #%(id)s: %(subject)s',
+                          id=ticket.id, subject=ticket.subject),
+                _('The customer has replied to a ticket.'),
+                details=[(_('From'), ticket.submitter_email)])
+        # customer is the actor here — don't flash employee emails to them
+        send_email(recipients=recipients, silent=True, **content)
 
 
 def notify_responsible_new_ticket(ticket, exclude_employee_id=None):
@@ -1021,22 +1106,15 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None):
                   and e.email.lower() != submitter]
     if not recipients:
         return
-    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
-    body = (
-        f"There is a new unassigned ticket in a project you are responsible for.\n\n"
-        f"Project: {ticket.group.name}\n"
-        f"Subject: {ticket.subject}\n"
-        f"Ticket ID: #{ticket.id}\n"
-        f"Submitted by: {ticket.submitter_email}\n\n"
-        f"View ticket: {detail_url}"
-    )
+    with _staff_locale():
+        content = _ticket_mail(
+            ticket, _('New ticket in %(project)s \u2013 #%(id)s: %(subject)s',
+                      project=ticket.group.name, id=ticket.id, subject=ticket.subject),
+            _('There is a new unassigned ticket in a project you are responsible for.'),
+            details=[(_('Project'), ticket.group.name),
+                     (_('Submitted by'), ticket.submitter_email)])
     for emp in recipients:
-        send_email(
-            subject=f"[{app.config['APP_NAME']}] New ticket in {ticket.group.name} \u2013 #{ticket.id}: {ticket.subject}",
-            recipients=[emp.email],
-            body_text=body,
-            silent=True,
-        )
+        send_email(recipients=[emp.email], silent=True, **content)
 
 
 def notify_new_ticket_addresses(ticket):
@@ -1044,46 +1122,30 @@ def notify_new_ticket_addresses(ticket):
     recipients = new_ticket_addresses()
     if not recipients:
         return
-    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
-    body = (
-        f"A new ticket has been created.\n\n"
-        f"Project: {ticket.group.name if ticket.group else '-'}\n"
-        f"Subject: {ticket.subject}\n"
-        f"Ticket ID: #{ticket.id}\n"
-        f"Submitted by: {ticket.submitter_email}\n\n"
-        f"View ticket: {detail_url}"
-    )
+    with _staff_locale():
+        content = _ticket_mail(
+            ticket, _('New ticket #%(id)s: %(subject)s', id=ticket.id, subject=ticket.subject),
+            _('A new ticket has been created.'),
+            details=[(_('Project'), ticket.group.name if ticket.group else '-'),
+                     (_('Submitted by'), ticket.submitter_email)])
     for address in recipients:
-        send_email(
-            subject=f"[{app.config['APP_NAME']}] New ticket #{ticket.id}: {ticket.subject}",
-            recipients=[address],
-            body_text=body,
-            silent=True,
-            allow_own=True,
-            headers={_NOTICE_HEADER: 'new-ticket'},
-        )
+        send_email(recipients=[address], silent=True, allow_own=True,
+                   headers={_NOTICE_HEADER: 'new-ticket'}, **content)
 
 
 def notify_assignee_assigned(ticket, employee):
-    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
-    body = (
-        f"You have been assigned to a support ticket.\n\n"
-        f"Subject: {ticket.subject}\n"
-        f"Ticket ID: #{ticket.id}\n"
-        f"Submitted by: {ticket.submitter_email}\n"
-        f"Status: {ticket.status.replace('_', ' ').title()}\n\n"
-        f"View ticket: {detail_url}"
-    )
-    send_email(
-        subject=f"[{app.config['APP_NAME']}] Assigned to you – Ticket #{ticket.id}: {ticket.subject}",
-        recipients=[employee.email],
-        body_text=body,
-    )
+    with _staff_locale():
+        content = _ticket_mail(
+            ticket, _('Assigned to you \u2013 Ticket #%(id)s: %(subject)s',
+                      id=ticket.id, subject=ticket.subject),
+            _('You have been assigned to a support ticket.'), status=True,
+            details=[(_('Submitted by'), ticket.submitter_email)])
+    send_email(recipients=[employee.email], **content)
 
 
 def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=False,
                     customer_extra_message=None, notify_customers=True, files=None,
-                    author=None):
+                    author=None, customer_extra_html=None, body_html=None):
     """Notify all watchers of a ticket update.
 
     Employee watchers receive the internal ``subject``/``body`` email.
@@ -1109,7 +1171,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
         if w.employee_id is not None:
             if w.employee_id not in excluded_emp and w.employee.is_active:
                 send_email(subject=subject, recipients=[w.employee.email], body_text=body,
-                           silent=True)
+                           body_html=body_html, silent=True)
                 notified.append(w.employee.username)
         elif notify_customers and w.customer_id is not None \
                 and w.customer_id not in excluded_cust and w.customer.is_active:
@@ -1118,20 +1180,17 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
             with force_locale(locale):
                 cust_subj = _('Ticket #%(id)s updated \u2013 %(subject)s',
                               id=ticket.id, subject=ticket.subject)
-                cust_body = (
-                    f"{_('A ticket you are watching has been updated.')}\n\n"
-                    f"{_('Subject')}: {ticket.subject}\n"
-                    f"{_('Status')}: {status_label(ticket.status)}\n\n"
-                )
-                if customer_extra_message:
-                    cust_body += f"{_('Message from support:')}\n{customer_extra_message}\n\n"
-                if files and files.skipped:
-                    cust_body += f"{_('Some attachments were too large to send by email. You can view them at:')}\n{portal_url}\n\n"
-                cust_body += f"{_('View your tickets at:')}\n{portal_url}"
+                note = (_('Some attachments were too large to send by email. You can view them online.')
+                        if files and files.skipped else None)
+                cust_body, cust_html = _compose_mail(
+                    ticket, _('A ticket you are watching has been updated.'), portal_url,
+                    _('View your tickets'), status=True, message=customer_extra_message,
+                    message_html=customer_extra_html, note=note)
             send_email(
                 subject=f"[{app.config['APP_NAME']}] {cust_subj}",
                 recipients=[w.customer.email],
                 body_text=cust_body,
+                body_html=cust_html,
                 silent=True,
                 files=files,
                 author=author,
@@ -1151,8 +1210,11 @@ def notify_mentions(ticket, mentioned_usernames, sender_id):
     """
     if not mentioned_usernames:
         return
-    app_name   = app.config['APP_NAME']
-    detail_url = external_url('ticket_detail', ticket_id=ticket.id)
+    with _staff_locale():
+        content = _ticket_mail(
+            ticket, _('You were mentioned \u2013 Ticket #%(id)s: %(subject)s',
+                      id=ticket.id, subject=ticket.subject),
+            _('You were mentioned in a message.'))
     for username in set(mentioned_usernames):
         emp = Employee.query.filter_by(username=username, is_active=True).first()
         if emp is None or emp.id == sender_id:
@@ -1161,17 +1223,7 @@ def notify_mentions(ticket, mentioned_usernames, sender_id):
         if not TicketWatch.query.filter_by(ticket_id=ticket.id, employee_id=emp.id).first():
             db.session.add(TicketWatch(ticket_id=ticket.id, employee_id=emp.id))
             db.session.commit()
-        body = (
-            f"You were mentioned in a message on Ticket #{ticket.id}.\n\n"
-            f"Subject: {ticket.subject}\n\n"
-            f"View ticket: {detail_url}"
-        )
-        send_email(
-            subject=f"[{app_name}] You were mentioned – Ticket #{ticket.id}: {ticket.subject}",
-            recipients=[emp.email],
-            body_text=body,
-            silent=True,
-        )
+        send_email(recipients=[emp.email], silent=True, **content)
 
 
 
@@ -1186,18 +1238,15 @@ def _make_setup_token(user):
 
 def send_setup_email(user_email, user_name, setup_url):
     app_name = app.config['APP_NAME']
-    body = (
-        f"Hello {user_name},\n\n"
-        f"An account has been created for you on {app_name}.\n\n"
-        f"Please set your password by visiting the link below within 72 hours:\n"
-        f"{setup_url}\n\n"
-        f"If you did not expect this email, you can ignore it."
-    )
-    send_email(
-        subject=f"{app_name} \u2013 {_('Set up your password')}",
-        recipients=[user_email],
-        body_text=body,
-    )
+    with _staff_locale():
+        title = _('Set up your password')
+        text, html_body = _compose_mail(
+            None, _('An account has been created for you on %(app)s.', app=app_name),
+            setup_url, _('Set password'), greeting=_('Hello %(name)s,', name=user_name),
+            note=_('The link is valid for 72 hours. If you did not expect this email, '
+                   'you can ignore it.'))
+    send_email(subject=f'{app_name} \u2013 {title}', recipients=[user_email],
+               body_text=text, body_html=html_body)
 
 
 # ---------------------------------------------------------------------------
@@ -1479,10 +1528,7 @@ def customer_reply(token):
     notify_assignee_customer_reply(ticket)
     notify_watchers(
         ticket,
-        subject=f"[{app.config['APP_NAME']}] Kundenantwort \u2013 Ticket #{ticket.id}: {ticket.subject}",
-        body=(f"Der Kunde hat auf Ticket #{ticket.id} geantwortet.\n\n"
-              f"Betreff: {ticket.subject}\n\n"
-              f"Ticket ansehen: {external_url('ticket_detail', ticket_id=ticket.id)}"),
+        **_watcher_mail(ticket, 'reply'),
         silent=True,
     )
     flash(_('Your reply has been sent.'), 'success')
@@ -2608,16 +2654,15 @@ def add_message(ticket_id):
     mail_files = _message_mail_files(msg) if is_visible else None
     author = current_user.username if is_visible else None
     if is_visible:
-        notify_submitter_update(ticket, extra_message=plain, files=mail_files, author=author)
+        notify_submitter_update(ticket, extra_message=plain, files=mail_files, author=author,
+                                extra_html=body)
     notify_watchers(
         ticket,
-        subject=f"[{app.config['APP_NAME']}] Neue Nachricht \u2013 Ticket #{ticket.id}: {ticket.subject}",
-        body=(f"Eine neue Nachricht wurde zu Ticket #{ticket.id} hinzugefuegt.\n\n"
-              f"Betreff: {ticket.subject}\n\n"
-              f"Ticket ansehen: {external_url('ticket_detail', ticket_id=ticket.id)}"),
+        **_watcher_mail(ticket, 'message'),
         exclude_employee_id=current_user.id,
         notify_customers=is_visible,
         customer_extra_message=plain if is_visible else None,
+        customer_extra_html=body if is_visible else None,
         files=mail_files,
         author=author,
     )
@@ -2688,11 +2733,7 @@ def change_status(ticket_id):
     notify_submitter_update(ticket)
     notify_watchers(
         ticket,
-        subject=f"[{app.config['APP_NAME']}] Status geaendert \u2013 Ticket #{ticket.id}: {ticket.subject}",
-        body=(f"Status geaendert auf Ticket #{ticket.id}.\n\n"
-              f"Betreff: {ticket.subject}\n"
-              f"Neuer Status: {new_status.replace('_', ' ').title()}\n\n"
-              f"Ticket ansehen: {external_url('ticket_detail', ticket_id=ticket.id)}"),
+        **_watcher_mail(ticket, 'status'),
         exclude_employee_id=current_user.id,
     )
     flash(_('Status changed to %(status)s.', status=status_label(new_status)), 'success')
@@ -5018,6 +5059,37 @@ def admin_tests():
             return 'fail', 'Replies must name the employee and keep the central address', detail
         return 'pass', 'Replies name the employee and keep the central address', detail
     check('Email', 'Sender name on replies', mail_sender_author)
+
+    def customer_mail():
+        steps = Steps()
+        ticket = Ticket(id=0, submitter_email=f'sentinel{SENTINEL_SUFFIX}', status='open',
+                        subject='<Test>', body='x', token='x')
+        try:
+            with force_locale('de'):
+                text, page = _compose_mail(
+                    ticket, _('Your support ticket has been updated.'), 'http://x.invalid/s',
+                    _('View your ticket'), message='eins', message_html=(
+                        '<p><strong>eins</strong><script>x()</script></p>'
+                        '<ol><li data-list="bullet">zwei</li></ol>'))
+            assert 'Ihr Support-Ticket wurde aktualisiert.' in text, text
+            steps.add('German texts are translated ✓')
+            assert '<strong>eins</strong>' in page and '<script' not in page, page
+            assert '<ul style' in page and '&lt;Test&gt;' in page, page
+            steps.add('HTML keeps the formatting, bullet lists stay bullets, input is escaped ✓')
+            assert 'eins' in text and 'http://x.invalid/s' in text and '<strong>' not in text
+            steps.add('Plain text version carries message and link ✓')
+            from unittest.mock import patch
+            with patch('app.send_email') as mock_send, \
+                    patch.dict(app.config, BABEL_DEFAULT_LOCALE='de'):
+                notify_assignee_assigned(ticket, current_user)
+            sent = mock_send.call_args.kwargs
+            assert 'Ihnen zugewiesen' in sent['subject'] and 'Ticket ansehen' in sent['body_html'], sent
+            steps.add('Mails to employees: same layout, default language ✓')
+            return 'pass', 'Mails have a formatted and a plain version', steps
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+    check('Email', 'Mail layout', customer_mail)
 
     def mail_links():
         base = app.config.get('APP_BASE_URL', '').strip()
@@ -8466,10 +8538,7 @@ def _notify_inbound_reply(ticket):
         notify_assignee_customer_reply(ticket)
         notify_watchers(
             ticket,
-            subject=f"[{app.config['APP_NAME']}] Kundenantwort \u2013 Ticket #{ticket.id}: {ticket.subject}",
-            body=(f"Der Kunde hat auf Ticket #{ticket.id} geantwortet.\n\n"
-                  f"Betreff: {ticket.subject}\n\n"
-                  f"Ticket ansehen: {external_url('ticket_detail', ticket_id=ticket.id)}"),
+            **_watcher_mail(ticket, 'reply'),
             silent=True,
             notify_customers=False,
         )

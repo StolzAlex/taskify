@@ -261,8 +261,7 @@ msgstr "Ticket #%(id)s aktualisiert – %(subject)s"
 msgid "This ticket is now closed. No further action is required on your part."
 msgstr ""
 "Dieses Ticket ist jetzt geschlossen. Es sind keine weiteren Maßnahmen "
-"Ihrerseits erforderlich.Dieses Ticket ist nun geschlossen. Es sind keine "
-"weiteren Maßnahmen Ihrerseits erforderlich."
+"Ihrerseits erforderlich."
 
 #: app.py:456
 #, python-format
@@ -2238,20 +2237,12 @@ msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Kunden senden?"
 #~ msgid "Link GitHub"
 #~ msgstr "GitHub verknüpfen"
 
-#~ msgid "Ticket ID"
-#~ msgstr "Ticket-ID"
 
-#~ msgid "Thank you for submitting your support request."
-#~ msgstr "Vielen Dank für Ihre Support-Anfrage."
 
 #~ msgid "You can track your ticket status at:"
 #~ msgstr "Den Status Ihres Tickets können Sie hier verfolgen:"
 
-#~ msgid "Your support ticket has been updated."
-#~ msgstr "Ihr Support-Ticket wurde aktualisiert."
 
-#~ msgid "Message from support:"
-#~ msgstr "Nachricht vom Support:"
 
 #~ msgid "View your ticket at:"
 #~ msgstr "Ihr Ticket finden Sie unter:"
@@ -2600,3 +2591,105 @@ msgstr "Automatisch, passend zur Anrede des Kunden"
 
 msgid "Pick a suggestion or type your own. A filled field always applies for this tone; empty means automatic."
 msgstr "Vorschlag wählen oder selbst eintragen. Ein ausgefülltes Feld gilt für diesen Tonfall immer; leer bedeutet automatisch."
+
+msgid "Ticket ID"
+msgstr "Ticket-ID"
+
+msgid "Thank you for submitting your support request."
+msgstr "Vielen Dank für Ihre Support-Anfrage."
+
+msgid "Your support ticket has been updated."
+msgstr "Ihr Support-Ticket wurde aktualisiert."
+
+msgid "Message from support:"
+msgstr "Nachricht vom Support:"
+
+msgid "A ticket you are watching has been updated."
+msgstr "Ein von Ihnen beobachtetes Ticket wurde aktualisiert."
+
+msgid "Some attachments were too large to send by email. You can view them online."
+msgstr "Einige Anhänge waren zu groß für den E-Mail-Versand. Sie sind online abrufbar."
+
+msgid "View ticket status"
+msgstr "Ticketstatus ansehen"
+
+msgid "View your ticket"
+msgstr "Ticket ansehen"
+
+msgid "View your tickets"
+msgstr "Tickets ansehen"
+
+#, python-format
+msgid "Customer replied – Ticket #%(id)s: %(subject)s"
+msgstr "Kundenantwort – Ticket #%(id)s: %(subject)s"
+
+msgid "The customer has replied to a ticket you are watching."
+msgstr "Der Kunde hat auf ein von Ihnen beobachtetes Ticket geantwortet."
+
+#, python-format
+msgid "New message – Ticket #%(id)s: %(subject)s"
+msgstr "Neue Nachricht – Ticket #%(id)s: %(subject)s"
+
+msgid "A new message was added to a ticket you are watching."
+msgstr "Zu einem von Ihnen beobachteten Ticket gibt es eine neue Nachricht."
+
+#, python-format
+msgid "Status changed – Ticket #%(id)s: %(subject)s"
+msgstr "Status geändert – Ticket #%(id)s: %(subject)s"
+
+msgid "The status of a ticket you are watching has changed."
+msgstr "Der Status eines von Ihnen beobachteten Tickets hat sich geändert."
+
+msgid "The customer has replied to a ticket."
+msgstr "Der Kunde hat auf ein Ticket geantwortet."
+
+msgid "From"
+msgstr "Von"
+
+#, python-format
+msgid "New ticket in %(project)s – #%(id)s: %(subject)s"
+msgstr "Neues Ticket in %(project)s – #%(id)s: %(subject)s"
+
+msgid "There is a new unassigned ticket in a project you are responsible for."
+msgstr "In einem Projekt, für das Sie verantwortlich sind, gibt es ein neues, nicht zugewiesenes Ticket."
+
+msgid "Submitted by"
+msgstr "Eingereicht von"
+
+#, python-format
+msgid "New ticket #%(id)s: %(subject)s"
+msgstr "Neues Ticket #%(id)s: %(subject)s"
+
+msgid "A new ticket has been created."
+msgstr "Ein neues Ticket wurde angelegt."
+
+#, python-format
+msgid "Assigned to you – Ticket #%(id)s: %(subject)s"
+msgstr "Ihnen zugewiesen – Ticket #%(id)s: %(subject)s"
+
+msgid "You have been assigned to a support ticket."
+msgstr "Ihnen wurde ein Support-Ticket zugewiesen."
+
+#, python-format
+msgid "You were mentioned – Ticket #%(id)s: %(subject)s"
+msgstr "Sie wurden erwähnt – Ticket #%(id)s: %(subject)s"
+
+msgid "You were mentioned in a message."
+msgstr "Sie wurden in einer Nachricht erwähnt."
+
+msgid "View ticket"
+msgstr "Ticket ansehen"
+
+msgid "Set password"
+msgstr "Passwort festlegen"
+
+#, python-format
+msgid "An account has been created for you on %(app)s."
+msgstr "Für Sie wurde ein Konto bei %(app)s angelegt."
+
+#, python-format
+msgid "Hello %(name)s,"
+msgstr "Hallo %(name)s,"
+
+msgid "The link is valid for 72 hours. If you did not expect this email, you can ignore it."
+msgstr "Der Link ist 72 Stunden gültig. Falls Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren."
