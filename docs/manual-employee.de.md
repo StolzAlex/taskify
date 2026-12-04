@@ -146,6 +146,8 @@ Sind die KI-Funktionen eingeschaltet, finden Sie unter dem Antwort-Editor im Kas
 
 Unter **KI-Vorgaben** im Benutzermenü hinterlegen Sie eigene Systemprompts je KI-Funktion: *Antwort vorschlagen*, *Entwurf überarbeiten*, *Briefing* und *Titel vorschlagen*. Sie gelten nur für Sie; ein leeres Feld bedeutet Standard. Ohne eigene Vorgaben für *Entwurf überarbeiten* gelten dort die für *Antwort vorschlagen*.
 
+Briefings, Antwort- und Titelvorschläge verwenden die Sprache, in der das Ticket geschrieben ist (Deutsch oder Englisch), unabhängig von der Sprache Ihrer Oberfläche. Ein überarbeiteter Entwurf behält seine Sprache. Vorgeschlagene und überarbeitete Antworten erhalten eine Begrüßung und eine Abschlussformel mit Ihrem Namen. Unter **KI-Vorgaben** legen Sie im Abschnitt *Abschluss und Signatur* diesen Namen fest (sonst gilt Ihr Benutzername) sowie eine Signatur, die unverändert unter jede vorgeschlagene oder überarbeitete Antwort gesetzt wird. Falls Sie früher eigene Vorgaben für Antworten gespeichert haben, in denen „no greeting“ bzw. „keine Begrüßung“ steht, entfernen Sie diesen Satz, denn Ihre Vorgaben haben Vorrang.
+
 **Passendes Issue/PR suchen** (im Bereich *GitHub*) lässt die KI Suchbegriffe bilden, durchsucht Ihre GitHub-Organisation und zeigt bis zu drei passende Issues oder Pull Requests mit Begründung; **Verknüpfen** übernimmt einen davon. Passt nichts, wird ein Repository für ein neues Issue vorgeschlagen, das Sie mit **Issue erstellen** anlegen.
 
 **Repo vorschlagen** (im Bereich *GitHub*, vor dem Anlegen eines Issues) wählt anhand von Betreff, Beschreibung, Projekt und den bisher im Projekt verwendeten Repositories das passende aus. Das Issue wird erst mit **Issue erstellen** angelegt.

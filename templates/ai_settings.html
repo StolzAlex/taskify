@@ -13,6 +13,20 @@
     <form method="post">
       {# first in the form: Enter or a script submitting it never resets anything #}
       <button type="submit" class="d-none" aria-hidden="true" tabindex="-1"></button>
+      <div class="card shadow-sm ai-card mb-3">
+        <div class="card-header">
+          <h6 class="mb-0">{{ _('Closing and signature') }}</h6>
+        </div>
+        <div class="card-body">
+          <label for="sign_name" class="form-label">{{ _('Your name in the closing') }}</label>
+          <input type="text" class="form-control mb-1" id="sign_name" name="sign_name" maxlength="{{ name_max }}"
+                 value="{{ sign.name }}" placeholder="{{ current_user.username }}">
+          <p class="form-text mb-3">{{ _('Suggested replies get a fitting greeting and closing with this name. If empty, your user name is used.') }}</p>
+          <label for="signature" class="form-label">{{ _('Your signature') }}</label>
+          <textarea class="form-control mb-1" id="signature" name="signature" rows="4" maxlength="{{ signature_max }}">{{ sign.signature }}</textarea>
+          <p class="form-text mb-0">{{ _('Appended unchanged below every suggested or revised reply. If empty, nothing is appended.') }}</p>
+        </div>
+      </div>
       {% for p in prompts %}
       <div class="card shadow-sm ai-card mb-3">
         <div class="card-header d-flex align-items-center justify-content-between gap-2">

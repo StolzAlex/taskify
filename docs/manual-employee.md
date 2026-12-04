@@ -146,6 +146,8 @@ If the AI features are enabled, a field for an optional **direction** sits below
 
 Under **AI instructions** in the user menu you can set your own system prompt for each AI function: *Suggest reply*, *Revise draft*, *Briefing* and *Suggest title*. They apply only to you; an empty field means the default. Without own instructions for *Revise draft*, those for *Suggest reply* apply there too.
 
+Briefings, reply suggestions and title suggestions use the language the ticket is written in (German or English), whatever language your interface is set to. A revised draft keeps its own language. Suggested and revised replies get a greeting and a closing with your name. Under **AI instructions**, in *Closing and signature*, you can set that name (otherwise your user name) and a signature, which is appended unchanged below each suggested or revised reply. If you saved your own reply instructions earlier that say "no greeting", remove that sentence, as your instructions take precedence.
+
 **Find matching issue/PR** (in the *GitHub* panel) lets the AI form search terms, searches your GitHub organisation and shows up to three matching issues or pull requests with a reason; **Link** applies one. If nothing fits, a repository for a new issue is suggested, which you create with **Create Issue**.
 
 **Suggest repository** (in the *GitHub* panel, before creating an issue) picks the fitting repository from the subject, description, project and the repositories used earlier in that project. The issue is only created when you click **Create Issue**.

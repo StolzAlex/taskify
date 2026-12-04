@@ -29,12 +29,6 @@ msgstr "Kein passendes Issue oder Pull Request gefunden."
 msgid "Find matching issue/PR"
 msgstr "Passendes Issue/PR suchen"
 
-msgid "The default applies again."
-msgstr "Es gilt wieder der Standard."
-
-msgid "Your AI instructions have been saved."
-msgstr "Ihre KI-Vorgaben wurden gespeichert."
-
 #, python-format
 msgid "The prompt is too long (at most %(n)d characters)."
 msgstr "Der Prompt ist zu lang (höchstens %(n)d Zeichen)."
@@ -2488,9 +2482,6 @@ msgstr "Aktive Tickets, in denen der Kunde zuletzt geschrieben hat."
 msgid "Your personal system prompts, one for each AI function. They apply only to you; an empty field means the default. The app always adds the ticket, your direction and, for replies, the draft and the chosen tone."
 msgstr "Ihre persönlichen Systemprompts, je einer pro KI-Funktion. Sie gelten nur für Sie; ein leeres Feld bedeutet Standard. Die App ergänzt immer Ticket, Richtung und bei Antworten Entwurf und gewählten Tonfall."
 
-msgid "How new replies should read, for example greeting, form of address, length or signature. Internal notes are never passed on."
-msgstr "Wie neue Antworten klingen sollen, etwa Begrüßung, Anrede, Länge oder Signatur. Interne Notizen werden nie weitergegeben."
-
 msgid "How your own drafts should be reworked. If empty, your instructions for \"Suggest reply\" apply, if you have any. Internal notes are never passed on."
 msgstr "Wie Ihre eigenen Entwürfe überarbeitet werden sollen. Ist das Feld leer, gelten Ihre Vorgaben für „Antwort vorschlagen“, falls vorhanden. Interne Notizen werden nie weitergegeben."
 
@@ -2533,3 +2524,27 @@ msgstr "Vorschlag übernehmen"
 #, python-format
 msgid "+%(count)s more recipients"
 msgstr "+%(count)s weitere Empfänger"
+
+msgid "How new replies should read, for example greeting, form of address or length. Internal notes are never passed on."
+msgstr "Wie neue Antworten klingen sollen, etwa Begrüßung, Anrede oder Länge. Interne Notizen werden nie weitergegeben."
+
+msgid "Name or signature is too long."
+msgstr "Name oder Signatur ist zu lang."
+
+msgid "Your AI settings have been saved."
+msgstr "Ihre KI-Einstellungen wurden gespeichert."
+
+msgid "Closing and signature"
+msgstr "Abschluss und Signatur"
+
+msgid "Your name in the closing"
+msgstr "Ihr Name in der Abschlussformel"
+
+msgid "Suggested replies get a fitting greeting and closing with this name. If empty, your user name is used."
+msgstr "Vorgeschlagene Antworten erhalten eine passende Begrüßung und Abschlussformel mit diesem Namen. Bleibt das Feld leer, gilt Ihr Benutzername."
+
+msgid "Your signature"
+msgstr "Ihre Signatur"
+
+msgid "Appended unchanged below every suggested or revised reply. If empty, nothing is appended."
+msgstr "Wird unverändert unter jede vorgeschlagene oder überarbeitete Antwort gesetzt. Bleibt das Feld leer, wird nichts angehängt."
