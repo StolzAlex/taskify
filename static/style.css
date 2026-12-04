@@ -1180,91 +1180,92 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
   color: #fff !important;
 }
 
-/* ── AI: one look for everything the AI does, flat and neutral ─────────────── */
+/* ── AI: one look for everything the AI does, flat light teal ──────────────── */
 
 :root,
 [data-bs-theme="light"] {
-  --tf-ai:       #596273;
-  --tf-ai-hover: #475063;
-  --tf-ai-on:    #fff;
+  --tf-ai:       #d5f3ef;   /* fill */
+  --tf-ai-hover: #bfece5;
+  --tf-ai-on:    #0a5249;   /* text on the fill and on cards */
+  --tf-ai-line:  #14998a;
+  --tf-ai-soft:  #f0fbf9;   /* background of boxes */
 }
 [data-bs-theme="dark"] {
-  --tf-ai:       #e3e6eb;
-  --tf-ai-hover: #fff;
-  --tf-ai-on:    #14171c;
+  --tf-ai:       #12423c;
+  --tf-ai-hover: #18564e;
+  --tf-ai-on:    #bdf2e9;
+  --tf-ai-line:  #2f9c8d;
+  --tf-ai-soft:  #10221f;
 }
 
 .btn.btn-ai,
 .card > .card-header:not(.p-0) .btn.btn-ai {
   --bs-btn-color:                 var(--tf-ai-on);
   --bs-btn-bg:                    var(--tf-ai);
-  --bs-btn-border-color:          var(--tf-ai);
+  --bs-btn-border-color:          var(--tf-ai-line);
   --bs-btn-hover-color:           var(--tf-ai-on);
   --bs-btn-hover-bg:              var(--tf-ai-hover);
-  --bs-btn-hover-border-color:    var(--tf-ai-hover);
+  --bs-btn-hover-border-color:    var(--tf-ai-line);
   --bs-btn-active-color:          var(--tf-ai-on);
   --bs-btn-active-bg:             var(--tf-ai-hover);
-  --bs-btn-active-border-color:   var(--tf-ai-hover);
+  --bs-btn-active-border-color:   var(--tf-ai-line);
   --bs-btn-disabled-color:        var(--tf-ai-on);
   --bs-btn-disabled-bg:           var(--tf-ai);
-  --bs-btn-disabled-border-color: var(--tf-ai);
+  --bs-btn-disabled-border-color: var(--tf-ai-line);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: .4rem;
 }
-/* Slate and the blue panel header are similarly dark: a light edge separates them */
-.card > .card-header:not(.p-0) .btn.btn-ai { --bs-btn-border-color: rgba(255, 255, 255, .75); --bs-btn-hover-border-color: #fff; }
-.btn.btn-ai:focus-visible { box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--tf-ai) 35%, transparent); }
+.btn.btn-ai:focus-visible { box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--tf-ai-line) 40%, transparent); }
 .btn.btn-ai.ai-busy { animation: ai-pulse 1.4s ease-in-out infinite; }
-@keyframes ai-pulse { 50% { opacity: .75; } }
+@keyframes ai-pulse { 50% { opacity: .7; } }
 @media (prefers-reduced-motion: reduce) { .btn.btn-ai.ai-busy { animation: none; } }
 
 .ai-tag {
   display: inline-block;
   padding: .05rem .35rem;
   border-radius: .25rem;
-  background: var(--tf-ai);
-  color: var(--tf-ai-on);
+  background: var(--tf-ai-on);
+  color: var(--tf-ai);
   font-size: .65rem;
   font-weight: 700;
   letter-spacing: .05em;
   line-height: 1.4;
   white-space: nowrap;
 }
-.btn-ai .ai-tag { background: var(--tf-ai-on); color: var(--tf-ai); }
-.ai-icon { color: var(--tf-ai); }
+.ai-icon { color: var(--tf-ai-on); }
 
 /* Frame around AI controls and AI output */
 .ai-box,
 .ai-result {
-  border: 1px solid color-mix(in srgb, var(--tf-ai) 45%, var(--bs-border-color));
+  border: 1px solid var(--tf-ai-line);
   border-radius: var(--bs-border-radius-lg);
-  background: color-mix(in srgb, var(--tf-ai) 4%, var(--tf-surface));
+  background: var(--tf-ai-soft);
 }
 .ai-box-head {
   display: flex;
   align-items: center;
   gap: .45rem;
   padding: .55rem .75rem 0;
-  color: var(--tf-ai);
+  color: var(--tf-ai-on);
   font-size: .85rem;
   font-weight: 600;
 }
-.ai-box-head a { color: var(--tf-ai); }
+.ai-box-head a { color: var(--tf-ai-on); }
 .ai-box-head .btn-close { font-size: .7rem; }
 .ai-box-body { padding: .6rem .75rem .7rem; }
 .ai-result { padding: .5rem .65rem; font-size: .8125rem; }
 .ai-output:empty { display: none; }
 .ai-disclaimer { margin-top: .45rem; color: var(--bs-secondary-color); font-size: .75rem; }
-.ai-tones .btn { background-color: var(--tf-surface); }
-.ai-tones .btn-check:checked + .btn { border-color: var(--tf-ai); color: var(--tf-ai); font-weight: 600; }
+.ai-tones .btn.btn-outline-secondary { --bs-btn-bg: var(--tf-surface); --bs-btn-color: var(--bs-body-color); --bs-btn-border-color: var(--bs-border-color); }
+.ai-tones .btn-check:checked + .btn.btn-outline-secondary { border-color: var(--tf-ai-line); background: var(--tf-ai); color: var(--tf-ai-on); font-weight: 600; }
 .form-control.ai-filled,
-.form-select.ai-filled { border-color: var(--tf-ai); box-shadow: 0 0 0 .18rem color-mix(in srgb, var(--tf-ai) 25%, transparent); }
-.card.ai-card { --bs-card-border-color: color-mix(in srgb, var(--tf-ai) 45%, var(--bs-border-color)); }
+.form-select.ai-filled { border-color: var(--tf-ai-line); box-shadow: 0 0 0 .18rem color-mix(in srgb, var(--tf-ai-line) 30%, transparent); }
+.card.ai-card { --bs-card-border-color: var(--tf-ai-line); }
 .card.ai-card > .card-header:not(.p-0) { background: var(--tf-ai); color: var(--tf-ai-on); }
 .card.ai-card > .card-header:not(.p-0) h6 { color: var(--tf-ai-on) !important; }
-[data-bs-theme="dark"] .card.ai-card > .card-header:not(.p-0) .badge { background-color: var(--tf-ai-on) !important; }
+.card.ai-card > .card-header:not(.p-0) .badge { background-color: var(--tf-surface) !important; color: var(--bs-body-color) !important; }
 
 /* ── Internal note: the reply form changes colour ──────────────────────────── */
 
@@ -1298,3 +1299,56 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 
 /* Where a link from a mail really leads */
 .link-host { color: var(--bs-secondary-color); font-size: .85em; }
+
+/* ── Button hierarchy: solid blue saves or confirms, light blue is everything
+      else, teal is the AI ──────────────────────────────────────────────────── */
+
+:root,
+[data-bs-theme="light"] {
+  --tf-soft: #eaf1fc; --tf-soft-hover: #d8e6fa; --tf-soft-line: #c5d8f5; --tf-soft-text: #134a9c;
+}
+[data-bs-theme="dark"] {
+  --tf-soft: #17263f; --tf-soft-hover: #1f3354; --tf-soft-line: #2d4770; --tf-soft-text: #c2dbff;
+}
+.btn.btn-outline-primary,
+.btn.btn-outline-secondary {
+  --bs-btn-color:                 var(--tf-soft-text);
+  --bs-btn-bg:                    var(--tf-soft);
+  --bs-btn-border-color:          var(--tf-soft-line);
+  --bs-btn-hover-color:           var(--tf-soft-text);
+  --bs-btn-hover-bg:              var(--tf-soft-hover);
+  --bs-btn-hover-border-color:    var(--tf-soft-line);
+  --bs-btn-active-color:          var(--tf-soft-text);
+  --bs-btn-active-bg:             var(--tf-soft-hover);
+  --bs-btn-active-border-color:   var(--bs-primary);
+  --bs-btn-disabled-color:        var(--bs-secondary-color);
+  --bs-btn-disabled-bg:           transparent;
+  --bs-btn-disabled-border-color: var(--bs-border-color);
+}
+
+/* Saving and confirming: a medium slate grey, apart from the blue headers */
+:root,
+[data-bs-theme="light"] { --tf-action: #5f6a7d; --tf-action-hover: #4c5669; --tf-action-text: #fff; }
+[data-bs-theme="dark"]  { --tf-action: #596478; --tf-action-hover: #6b768b; --tf-action-text: #fff; }
+.btn.btn-primary {
+  --bs-btn-color:                 var(--tf-action-text);
+  --bs-btn-bg:                    var(--tf-action);
+  --bs-btn-border-color:          var(--tf-action);
+  --bs-btn-hover-color:           var(--tf-action-text);
+  --bs-btn-hover-bg:              var(--tf-action-hover);
+  --bs-btn-hover-border-color:    var(--tf-action-hover);
+  --bs-btn-active-color:          var(--tf-action-text);
+  --bs-btn-active-bg:             var(--tf-action-hover);
+  --bs-btn-active-border-color:   var(--tf-action-hover);
+  --bs-btn-disabled-color:        var(--tf-action-text);
+  --bs-btn-disabled-bg:           var(--tf-action);
+  --bs-btn-disabled-border-color: var(--tf-action);
+}
+
+/* No gap below the project drop-down when nothing follows it */
+#projectSelect:has(+ noscript) { margin-bottom: 0 !important; }
+
+/* Employee list: keep all columns inside the card */
+#employeeTable .emp-cell { min-width: 11rem; }
+#employeeTable .emp-github { max-width: 9.5rem; }
+#employeeTable input.emp-github { width: 9rem; }

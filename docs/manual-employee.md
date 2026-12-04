@@ -116,7 +116,7 @@ Every status change sends an update email to the submitter.
 
 ## 6. Assigning Tickets
 
-Use the *Assignee* panel in the sidebar. Select an employee and click **Assign**. The assigned employee receives an email notification. Select *Unassigned* to remove the current assignee. In the **ticket list** you can do this directly: clicking the assignee opens a menu to assign, take over or remove, and clicking the status badge opens a menu to change the status. Every change asks for confirmation first; assigning and status changes mention that an e-mail is sent.
+Use the *Assignee* panel in the sidebar. Select an employee and confirm; like status and project, the drop-down acts directly, without a separate button. The assigned employee receives an email notification. Select *Unassigned* to remove the current assignee. In the **ticket list** you can do this directly: clicking the assignee opens a menu to assign, take over or remove, and clicking the status badge opens a menu to change the status. Every change asks for confirmation first; assigning and status changes mention that an e-mail is sent.
 
 ---
 
@@ -140,7 +140,7 @@ If a customer belongs to **exactly one** project, their tickets get it automatic
 
 ### AI assistance
 
-Everything the AI does looks the same: a flat slate grey (light in dark mode), the sparkles symbol and an **AI** tag. Whatever it writes or preselects is only a suggestion until you send or save it. Independently of the AI, **Reply** in the ticket header jumps to the editor, **Ctrl+Enter** (⌘+Enter) sends, the send button says whether the customer gets the message (**Send to customer**) or not (**Save internal note**, with a tinted editor), and **Copy link** copies the public link (HTTPS only).
+Everything the AI does looks the same: a flat light teal, the sparkles symbol and an **AI** tag. Whatever it writes or preselects is only a suggestion until you send or save it. Buttons that save or confirm are slate grey, all other buttons light blue. Independently of the AI, **Reply** in the ticket header jumps to the editor, **Ctrl+Enter** (⌘+Enter) sends, the send button says whether the customer gets the message (**Send to customer**) or not (**Save internal note**, with a tinted editor), and **Copy link** copies the public link (HTTPS only).
 
 If the AI features are enabled, a field for an optional **direction** sits below the reply editor in the **Writing assistant** box. One button does both: with an empty editor it reads **Suggest reply** and writes a new answer. With text already in the editor it reads **Revise draft** and improves that text while keeping its content and commitments; the direction then acts as an instruction, such as "friendlier" or "shorter". To get a completely new answer, clear the editor first. **Restore previous text** brings your own text back; the revised version loses formatting. The **briefing** and the **title suggestion** take hints too. Check every suggestion before sending it. **Internal notes** are not given to the AI for reply suggestions and revisions; the briefing still uses them. With AWS Bedrock the AI also sees embedded images such as screenshots in reply suggestions and briefings (at most 20, the newest first; not small icons or images in folded signatures), unless your administrator has switched this off. File attachments are not passed on.
 
@@ -185,6 +185,6 @@ Click the language button in the top navigation bar to switch between **English*
 
 Every ticket can be linked to a **project** from the sidebar. All customers who are members of that project will see the ticket in their **Project Tickets** tab.
 
-Select a project from the *Project* dropdown in the sidebar and click **Save**. Select *— No project —* to remove the assignment.
+Select a project from the *Project* dropdown in the sidebar and confirm. Select *— No project —* to remove the assignment.
 
 The sidebar shows "Visible to all customers in **ProjectName**" when a project is set.

@@ -33,6 +33,8 @@ class Employee(UserMixin, db.Model):
     setup_token = db.Column(db.String(64), nullable=True)
     setup_token_expires = db.Column(db.DateTime, nullable=True)
     mantis_imported = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
+    # Admins can switch the AI functions off for single employees
+    ai_enabled = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
 
     messages = db.relationship('Message', backref='author', lazy='dynamic')
     assignments = db.relationship('Assignment', backref='employee', lazy='dynamic')

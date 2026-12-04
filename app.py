@@ -589,6 +589,17 @@ class _ViewAsProxy:
         return f'<_ViewAsProxy role={self._role} user={self._emp!r}>'
 
 
+def _ai_available():
+    """AI is switched on for the app and for the logged-in employee."""
+    return bool(app.config.get('AI_ENABLED') and current_user.is_authenticated
+                and current_user.ai_enabled)
+
+
+@app.context_processor
+def inject_ai_available():
+    return {'ai_available': _ai_available()}
+
+
 @app.context_processor
 def inject_globals():
     view_as_role = session.get('view_as_role') if current_user.is_authenticated else None
@@ -2761,7 +2772,7 @@ def _project_repo_history(ticket):
 @login_required
 def ai_suggest_project(ticket_id):
     """Suggest a project for staff to confirm."""
-    if not app.config.get('AI_ENABLED'):
+    if not _ai_available():
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
     customer = Customer.query.filter(
@@ -2838,7 +2849,7 @@ def _ai_choose_repo(ticket, repos):
 @login_required
 def ai_suggest_repo(ticket_id):
     """Let the AI pick the repository for a new issue. It only suggests."""
-    if not app.config.get('AI_ENABLED'):
+    if not _ai_available():
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
     org = app.config.get('GITHUB_ORG', '').strip()
@@ -2899,7 +2910,7 @@ def _search_terms(line):
 @login_required
 def ai_suggest_github_link(ticket_id):
     """Suggest existing issues or pull requests, else a repository for a new issue."""
-    if not app.config.get('AI_ENABLED'):
+    if not _ai_available():
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
     org = app.config.get('GITHUB_ORG', '').strip()
@@ -3470,6 +3481,8 @@ def _ai_settings_page(texts):
 def ai_settings():
     """Every employee sets their own prompt per AI function; without one the
     default applies."""
+    if not current_user.ai_enabled:
+        abort(403)
     texts = {kind: _own_prompt(kind) for kind in AI_PROMPTS}
     if request.method == 'POST':
         reset = request.form.get('reset')
@@ -3493,7 +3506,7 @@ def ai_settings():
 @app.route('/tickets/<int:ticket_id>/ai/suggest', methods=['POST'])
 @login_required
 def ai_suggest_reply(ticket_id):
-    if not app.config.get('AI_ENABLED'):
+    if not _ai_available():
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
 
@@ -3540,7 +3553,7 @@ def ai_suggest_reply(ticket_id):
 @app.route('/tickets/<int:ticket_id>/ai/summary', methods=['POST'])
 @login_required
 def ai_summarize_ticket(ticket_id):
-    if not app.config.get('AI_ENABLED'):
+    if not _ai_available():
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
 
@@ -3569,7 +3582,7 @@ def ai_summarize_ticket(ticket_id):
 @app.route('/tickets/<int:ticket_id>/ai/title', methods=['POST'])
 @login_required
 def ai_suggest_title(ticket_id):
-    if not app.config.get('AI_ENABLED'):
+    if not _ai_available():
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
 
@@ -3669,7 +3682,8 @@ def admin_employees():
             flash(_('Email already in use.'), 'danger')
         else:
             emp = Employee(username=username, email=email,
-                           is_admin=is_admin, is_manager=is_manager, is_active=True)
+                           is_admin=is_admin, is_manager=is_manager, is_active=True,
+                           ai_enabled=request.form.get('ai_enabled') == 'on')
             emp.set_password(secrets.token_hex(32))
             db.session.add(emp)
             emp.responsible_projects = _resolve_groups(
@@ -3699,6 +3713,20 @@ def toggle_employee(emp_id):
         flash(_('Employee "%(name)s" activated.', name=emp.username), 'success')
     else:
         flash(_('Employee "%(name)s" deactivated.', name=emp.username), 'success')
+    return redirect(url_for('admin_employees'))
+
+
+@app.route('/admin/employees/<int:emp_id>/ai', methods=['POST'])
+@login_required
+@admin_required
+def set_employee_ai(emp_id):
+    emp = db.session.get(Employee, emp_id) or abort(404)
+    emp.ai_enabled = request.form.get('enabled') == '1'
+    db.session.commit()
+    if emp.ai_enabled:
+        flash(_('AI functions switched on for "%(name)s".', name=emp.username), 'success')
+    else:
+        flash(_('AI functions switched off for "%(name)s".', name=emp.username), 'success')
     return redirect(url_for('admin_employees'))
 
 
@@ -4675,8 +4703,8 @@ def admin_tests():
     check('Functional: Ticket', 'Embedded images given to the AI', func_ticket_ai_images)
 
     def func_ticket_ai_marked():
-        if not app.config.get('AI_ENABLED'):
-            return 'info', 'AI features are switched off', []
+        if not _ai_available():
+            return 'info', 'AI features are switched off (for the app or your account)', []
 
         def body(t, steps):
             c = app.test_client()
@@ -4737,6 +4765,63 @@ def admin_tests():
             return _with_ticket('[test] AI prompts', ticket_body)
         return _with_employee('test-prompts', body)
     check('Functional: Ticket', 'AI instructions per function', func_ai_own_prompts)
+
+    def func_ai_per_employee():
+        if not app.config.get('AI_ENABLED'):
+            return 'info', 'AI features are switched off', []
+
+        admin_id = current_user.id
+
+        def body(emp, steps):
+            def ticket_body(t, _steps):
+                def get(user_id, method, path, **kwargs):
+                    c = app.test_client()
+                    with c.session_transaction() as sess:
+                        sess['_user_id'] = str(user_id)
+                        sess['_fresh']   = True
+                    with app.app_context():
+                        r = c.open(path, method=method, **kwargs)
+                        return r.status_code, r.get_data(as_text=True)
+
+                assert emp.ai_enabled and 'id="aiReplyBtn"' in get(emp.id, 'GET', f'/tickets/{t.id}')[1]
+                steps.add('New employee has the AI functions ✓')
+                code = get(emp.id, 'POST', f'/admin/employees/{emp.id}/ai', data={'enabled': '1'})[0]
+                assert code == 403, code
+                steps.add('Only admins may switch them ✓')
+                get(admin_id, 'POST', f'/admin/employees/{emp.id}/ai', data={})
+                db.session.expire_all()
+                assert not db.session.get(Employee, emp.id).ai_enabled
+                steps.add('Admin switched them off ✓')
+                page = get(emp.id, 'GET', f'/tickets/{t.id}')[1]
+                assert 'btn-ai' not in page and 'AI instructions' not in page and '/settings/ai' not in page
+                steps.add('No AI buttons or menu entry on the pages ✓')
+                for path in ('suggest', 'summary', 'title', 'project', 'repo', 'github_link'):
+                    code = get(emp.id, 'POST', f'/tickets/{t.id}/ai/{path}')[0]
+                    assert code == 503, f'{path}: {code}'
+                assert get(emp.id, 'GET', '/settings/ai')[0] == 403
+                steps.add('AI requests and settings refused ✓')
+                return 'pass', 'AI can be switched off per employee', steps
+            return _with_ticket('[test] AI per employee', ticket_body)
+        return _with_employee('test-ai-off', body)
+    check('Functional: Employee', 'AI functions per employee', func_ai_per_employee)
+
+    def func_ticket_direct_dropdowns():
+        def body(t, steps):
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            with app.app_context():
+                page = c.get(f'/tickets/{t.id}').get_data(as_text=True)
+            for action in ('status', 'assign', 'group'):
+                form = re.search(rf'<form[^>]*action="/tickets/{t.id}/{action}[^"]*"[^>]*>', page)
+                assert form and 'data-auto' in form.group(0) and 'data-confirm=' in form.group(0), action
+                steps.add(f'Drop-down "{action}" acts on selection, after a confirmation ✓')
+            assert 'id="listConfirm"' in page
+            steps.add('Confirmation dialog present ✓')
+            return 'pass', 'Workflow drop-downs act directly', steps
+        return _with_ticket('[test] Direct drop-downs', body)
+    check('Functional: Ticket', 'Workflow drop-downs', func_ticket_direct_dropdowns)
 
     def func_ticket_delete_cascade():
         def body(t, steps):
@@ -8411,7 +8496,29 @@ def _startup_checks():
         log.error('[startup] FAIL – database connection error: %s', exc)
         ok = False
 
-    # 2. At least one active admin account
+    # 2. Auto-migrate: new columns, before anything below queries the models
+    for table, col, defn in [
+        ('tickets',   'satisfaction_rating',       'INTEGER'),
+        ('tickets',   'satisfaction_comment',      'TEXT'),
+        ('tickets',   'satisfaction_submitted_at', 'DATETIME'),
+        ('tickets',   'group_id',                  'INTEGER REFERENCES groups(id)'),
+        ('employees',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
+        ('customers',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
+        ('ticket_watches', 'customer_id',      'INTEGER REFERENCES customers(id)'),
+        ('inbound_mails',  'ticket_id',        'INTEGER'),
+        ('inbound_mails',  'conversation',     'VARCHAR(64)'),
+        ('inbound_mails',  'files_fetched',    'BOOLEAN'),
+        ('messages',       'from_mailbox',     'BOOLEAN'),
+        ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
+    ]:
+        try:
+            db.session.execute(_text(f'ALTER TABLE {table} ADD COLUMN {col} {defn}'))
+            db.session.commit()
+            log.info('[startup] Added column %s.%s', table, col)
+        except Exception:
+            db.session.rollback()
+
+    # 3. At least one active admin account
     try:
         admin_count = Employee.query.filter_by(is_admin=True, is_active=True).count()
         if admin_count == 0:
@@ -8421,7 +8528,7 @@ def _startup_checks():
     except Exception as exc:
         log.warning('[startup] WARN – could not query admin accounts: %s', exc)
 
-    # 3. Secret key
+    # 4. Secret key
     key = app.config.get('SECRET_KEY', '')
     if key == 'dev-secret-change-in-production':
         log.warning('[startup] WARN – SECRET_KEY is the default dev value; '
@@ -8436,7 +8543,7 @@ def _startup_checks():
         log.warning('[startup] WARN – APP_BASE_URL is not set; links in e-mails follow the '
                     'Host header of the request, which visitors can forge')
 
-    # 4. Upload folder — create if missing, warn if not writable
+    # 5. Upload folder — create if missing, warn if not writable
     folder = app.config.get('UPLOAD_FOLDER', 'uploads')
     if not os.path.isdir(folder):
         try:
@@ -8451,32 +8558,11 @@ def _startup_checks():
     else:
         log.info('[startup] Upload folder OK: %s', folder)
 
-    # 5. Mail suppression notice
+    # 6. Mail suppression notice
     if app.config.get('MAIL_SUPPRESS_SEND', False):
         log.warning('[startup] WARN – MAIL_SUPPRESS_SEND=True; outbound emails are suppressed')
     elif not app.config.get('MAIL_SERVER'):
         log.warning('[startup] WARN – MAIL_SERVER not configured; outbound email is disabled')
-
-    # 6. Auto-migrate: new columns
-    for table, col, defn in [
-        ('tickets',   'satisfaction_rating',       'INTEGER'),
-        ('tickets',   'satisfaction_comment',      'TEXT'),
-        ('tickets',   'satisfaction_submitted_at', 'DATETIME'),
-        ('tickets',   'group_id',                  'INTEGER REFERENCES groups(id)'),
-        ('employees',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
-        ('customers',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
-        ('ticket_watches', 'customer_id',      'INTEGER REFERENCES customers(id)'),
-        ('inbound_mails',  'ticket_id',        'INTEGER'),
-        ('inbound_mails',  'conversation',     'VARCHAR(64)'),
-        ('inbound_mails',  'files_fetched',    'BOOLEAN'),
-        ('messages',       'from_mailbox',     'BOOLEAN'),
-    ]:
-        try:
-            db.session.execute(_text(f'ALTER TABLE {table} ADD COLUMN {col} {defn}'))
-            db.session.commit()
-            log.info('[startup] Added column %s.%s', table, col)
-        except Exception:
-            db.session.rollback()
 
     # 7. Recreate ticket_watches if employee_id is still NOT NULL (original schema).
     #    Only SQLite databases can be that old.

@@ -2,6 +2,9 @@
 {% block title %}{{ _('Employees') }} – {{ app_name }}{% endblock %}
 
 {% block content %}
+{% if not config.AI_ENABLED %}
+<div class="alert alert-info small py-2">{{ _('AI functions are switched off for the whole app (AI_ENABLED); the switches take effect once they are on.') }}</div>
+{% endif %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h3 mb-0">{{ _('Employees') }}</h1>
 </div>
@@ -39,6 +42,10 @@
                  data-bs-title="{{ _('Can manage customers (including creating projects inline), and edit staff employees. Cannot access system settings.') }}"></i>
             </label>
           </div>
+          <div class="mb-3 form-check">
+            <input type="checkbox" class="form-check-input" id="ai_enabled" name="ai_enabled" checked>
+            <label class="form-check-label small" for="ai_enabled">{{ _('AI functions') }}</label>
+          </div>
           {% if all_groups %}
           <div class="mb-3">
             <label for="group_ids" class="form-label small fw-semibold">{{ _('Responsible for projects') }}</label>
@@ -73,11 +80,11 @@
                        onchange="toggleAll('chkEmployee', this.checked)">
               </th>
               <th>{{ _('Name') }}</th>
-              <th>{{ _('Email') }}</th>
               <th>{{ _('Role') }}</th>
+              <th>{{ _('AI') }}</th>
               <th>{{ _('GitHub') }}</th>
               <th>{{ _('Status') }}</th>
-              <th>{{ _('Created') }}</th>
+              <th class="d-none d-xxl-table-cell">{{ _('Created') }}</th>
               <th></th>
             </tr>
           </thead>
@@ -91,14 +98,15 @@
                        onchange="updateBulkBtn('chkEmployee', 'btnDeleteEmployees')">
                 {% endif %}
               </td>
-              <td><span class="emp-name fw-semibold">{{ emp.username }}</span>
+              <td class="emp-cell"><span class="emp-name fw-semibold">{{ emp.username }}</span>
+                {% if emp.id == current_user.id %}<span class="text-muted small ms-1">({{ _('you') }})</span>{% endif %}
+                <div class="small text-muted text-break">{{ emp.email }}</div>
                 {% if emp.responsible_projects %}
                 <div class="small text-muted" title="{{ _('Responsible for projects') }}">
                   <i class="bi bi-person-badge me-1"></i>{{ emp.responsible_projects|map(attribute='name')|sort|join(', ') }}
                 </div>
                 {% endif %}
               </td>
-              <td class="text-muted small">{{ emp.email }}</td>
               <td>
                 {% if emp.is_admin %}
                   <span class="badge bg-danger">{{ _('Admin') }}</span>
@@ -109,11 +117,18 @@
                 {% endif %}
               </td>
               <td>
+                <form method="post" action="{{ url_for('set_employee_ai', emp_id=emp.id) }}" class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" role="switch" name="enabled" value="1"
+                         aria-label="{{ _('AI functions for %(name)s', name=emp.username) }}"
+                         {{ 'checked' if emp.ai_enabled }} onchange="this.form.submit()">
+                </form>
+              </td>
+              <td>
                 <form method="post" action="{{ url_for('link_github', emp_id=emp.id) }}"
                       class="d-flex align-items-center gap-1"
                       {% if emp.github_login %}onsubmit="return confirm({{ (_('Are you sure?'))|js_attr }})"{% endif %}>
                   {% if emp.github_login %}
-                    <span class="badge bg-dark me-1">
+                    <span class="badge bg-dark text-truncate emp-github" title="{{ emp.github_login }}">
                       <i class="bi bi-github me-1"></i>{{ emp.github_login }}
                     </span>
                     <input type="hidden" name="github_username" value="">
@@ -124,12 +139,13 @@
                     </button>
                   {% else %}
                     <input type="text" name="github_username"
-                           class="form-control form-control-sm"
-                           style="width:130px"
-                           placeholder="{{ _('GitHub username') }}">
-                    <button type="submit" class="btn btn-outline-dark btn-sm text-nowrap"
+                           class="form-control form-control-sm emp-github"
+                           aria-label="{{ _('GitHub username') }}"
+                           placeholder="GitHub">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm"
+                            aria-label="{{ _('Link') }}"
                             data-bs-toggle="tooltip" data-bs-title="{{ _('Link this employee\'s GitHub account so they can log in with GitHub OAuth.') }}">
-                      <i class="bi bi-search me-1"></i>{{ _('Link') }}
+                      <i class="bi bi-link-45deg"></i>
                     </button>
                   {% endif %}
                 </form>
@@ -141,8 +157,8 @@
                   <span class="badge bg-secondary">{{ _('Inactive') }}</span>
                 {% endif %}
               </td>
-              <td class="text-muted small">{{ emp.created_at.strftime('%Y-%m-%d') }}</td>
-              <td class="text-nowrap">
+              <td class="text-muted small text-nowrap d-none d-xxl-table-cell">{{ emp.created_at.strftime('%Y-%m-%d') }}</td>
+              <td class="text-nowrap text-end pe-3">
                 {% if emp.id == current_user.id %}
                   {# Own row: admins and managers can edit themselves #}
                   {% if current_user.is_admin or current_user.is_manager %}
@@ -153,7 +169,6 @@
                     <i class="bi bi-pencil"></i>
                   </button>
                   {% endif %}
-                  <span class="text-muted small ms-1">({{ _('you') }})</span>
                 {% else %}
                   {# Other rows: check edit eligibility #}
                   {% if current_user.is_admin %}
@@ -176,13 +191,10 @@
                         class="d-inline"
                         onsubmit="return confirm({{ (_('Deactivate %(name)s? They will not be able to log in.', name=emp.username) if emp.is_active else _('Activate %(name)s? This will restore their login access.', name=emp.username))|js_attr }})">
                     <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if emp.is_active else 'btn-outline-success' }} ms-1"
+                            aria-label="{{ _('Deactivate') if emp.is_active else _('Activate') }}"
                             data-bs-toggle="tooltip"
-                            data-bs-title="{{ _('Blocks login without deleting the account or its tickets. Reversible.') if emp.is_active else _('Restores login access for this employee.') }}">
-                      {% if emp.is_active %}
-                        <i class="bi bi-person-dash me-1"></i>{{ _('Deactivate') }}
-                      {% else %}
-                        <i class="bi bi-person-check me-1"></i>{{ _('Activate') }}
-                      {% endif %}
+                            data-bs-title="{{ (_('Deactivate') ~ ': ' ~ _('Blocks login without deleting the account or its tickets. Reversible.')) if emp.is_active else (_('Activate') ~ ': ' ~ _('Restores login access for this employee.')) }}">
+                      <i class="bi {{ 'bi-person-dash' if emp.is_active else 'bi-person-check' }}"></i>
                     </button>
                   </form>
                   {% if not emp.is_active %}

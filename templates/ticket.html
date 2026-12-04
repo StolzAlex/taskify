@@ -41,7 +41,7 @@
           {% endif %}
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
-          {% if config.AI_ENABLED %}
+          {% if ai_available %}
           {{ ai_button('aiSummaryBtn', _('Briefing'), title=_('The AI sums up problem, status and next step')) }}
           {% endif %}
           <button type="button" id="replyJump" class="btn btn-sm text-nowrap">
@@ -86,7 +86,7 @@
           <i class="bi bi-hash me-1"></i>{{ _('Token') }}: <code>{{ ticket.token }}</code>
         </p>
         <hr>
-        {% if config.AI_ENABLED %}
+        {% if ai_available %}
         <section id="aiSummaryPanel" class="ai-box d-none mb-3" aria-labelledby="aiSummaryTitle">
           <div class="ai-box-head">
             <i class="bi bi-stars" aria-hidden="true"></i>
@@ -362,7 +362,7 @@
         <form method="post" action="{{ url_for('add_message', ticket_id=ticket.id) }}"
               id="msgForm" enctype="multipart/form-data">
           <div id="quill-editor" style="min-height: 120px;" class="mb-2"></div>
-          {% if config.AI_ENABLED %}
+          {% if ai_available %}
           <section class="ai-box mb-3" aria-labelledby="aiReplyTitle">
             <div class="ai-box-head">
               <i class="bi bi-stars" aria-hidden="true"></i>
@@ -430,22 +430,21 @@
       <div class="card-body">
 
         <!-- Status -->
-        <form method="post" action="{{ url_for('change_status', ticket_id=ticket.id) }}" class="mb-3">
+        <form method="post" action="{{ url_for('change_status', ticket_id=ticket.id) }}" class="mb-3"
+              data-auto data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail.', id=ticket.id, status='__NAME__') }}">
           <label class="form-label small fw-semibold text-muted mb-1">
             {{ _('Status') }}
             <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
                data-bs-title="{{ _('Open → In Progress → Resolved → Closed. Every status change sends an email to the submitter.') }}"></i>
           </label>
-          <select name="status" class="form-select form-select-sm mb-2">
+          <select name="status" class="form-select form-select-sm" aria-label="{{ _('Status') }}" autocomplete="off">
             {% for s in status_choices %}
             <option value="{{ s }}" {{ 'selected' if ticket.status == s }}>
               {{ status_label(s) }}
             </option>
             {% endfor %}
           </select>
-          <button type="submit" class="btn btn-primary btn-sm w-100">
-            <i class="bi bi-check2-circle me-1"></i>{{ _('Update Status') }}
-          </button>
+          <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Update Status') }}</button></noscript>
         </form>
 
         <hr class="my-0 mb-3">
@@ -460,13 +459,15 @@
 
         <!-- Assignee -->
         <form method="post" action="{{ url_for('assign_ticket', ticket_id=ticket.id) }}"
-              class="{{ 'mb-3' if not (ticket.assignee and ticket.assignee.id == current_user.id) else 'mb-0' }}">
+              class="{{ 'mb-3' if not (ticket.assignee and ticket.assignee.id == current_user.id) else 'mb-0' }}"
+              data-auto data-confirm="{{ _('Assign ticket #%(id)s to “%(name)s”? The assignee will be notified by e-mail.', id=ticket.id, name='__NAME__') }}"
+              data-confirm-empty="{{ _('Remove the assignment of ticket #%(id)s?', id=ticket.id) }}">
           <label class="form-label small fw-semibold text-muted mb-1">
             {{ _('Assignee') }}
             <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
                data-bs-title="{{ _('The assigned employee is notified when a customer replies and when first assigned. Status changes and staff messages notify watchers instead.') }}"></i>
           </label>
-          <select name="employee_id" class="form-select form-select-sm mb-2">
+          <select name="employee_id" class="form-select form-select-sm" aria-label="{{ _('Assignee') }}" autocomplete="off">
             <option value="">— {{ _('Unassigned') }} —</option>
             {% for emp in employees %}
             <option value="{{ emp.id }}"
@@ -475,9 +476,7 @@
             </option>
             {% endfor %}
           </select>
-          <button type="submit" class="btn btn-outline-primary btn-sm w-100">
-            <i class="bi bi-person-plus me-1"></i>{{ _('Assign') }}
-          </button>
+          <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Assign') }}</button></noscript>
         </form>
         {% if responsible %}
         <div class="small mt-2">
@@ -567,7 +566,7 @@
 
         {% if addable_employees or addable_customers %}
         <form method="post" action="{{ url_for('add_watcher', ticket_id=ticket.id) }}" class="mb-0">
-          <select name="employee_id" id="addWatcherSelect" class="form-select form-select-sm mb-2">
+          <select name="employee_id" id="addWatcherSelect" class="form-select form-select-sm" aria-label="{{ _('Add Watcher') }}" autocomplete="off">
             <option value="">— {{ _('Add watcher…') }} —</option>
             {% if addable_employees %}
             <optgroup label="{{ _('Employees') }}">
@@ -585,9 +584,7 @@
             {% endif %}
           </select>
           <input type="hidden" name="customer_id" id="addWatcherCustomerId">
-          <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
-            <i class="bi bi-person-plus me-1"></i>{{ _('Add Watcher') }}
-          </button>
+          <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Add Watcher') }}</button></noscript>
         </form>
         {% endif %}
 
@@ -604,8 +601,10 @@
         </h6>
       </div>
       <div class="card-body">
-        <form method="post" action="{{ url_for('set_ticket_group', ticket_id=ticket.id) }}">
-          <select name="group_id" id="projectSelect" class="form-select form-select-sm mb-2">
+        <form method="post" action="{{ url_for('set_ticket_group', ticket_id=ticket.id) }}" id="projectForm"
+              data-auto data-confirm="{{ _('Assign ticket #%(id)s to project “%(name)s”? All customers in that project can then see it.', id=ticket.id, name='__NAME__') }}"
+              data-confirm-empty="{{ _('Remove ticket #%(id)s from its project?', id=ticket.id) }}">
+          <select name="group_id" id="projectSelect" class="form-select form-select-sm mb-2" aria-label="{{ _('Project') }}" autocomplete="off">
             <option value="">— {{ _('No project') }} —</option>
             {% for grp in groups %}
             <option value="{{ grp.id }}" {{ 'selected' if ticket.group_id == grp.id }}>
@@ -613,13 +612,13 @@
             </option>
             {% endfor %}
           </select>
-          {% if config.AI_ENABLED and not ticket.group and groups %}
-          {{ ai_button('aiProjectBtn', _('Suggest project'), 'w-100 mb-2') }}
-          <div id="aiProjectNote" class="ai-result mb-2 d-none" role="status"></div>
+          {% if ai_available and not ticket.group and groups %}
+          <div class="ai-box ai-box-body">
+            {{ ai_button('aiProjectBtn', _('Suggest project'), 'w-100') }}
+            <div id="aiProjectNote" class="ai-disclaimer d-none" role="status"></div>
+          </div>
           {% endif %}
-          <button type="submit" class="btn btn-outline-primary btn-sm w-100">
-            <i class="bi bi-folder-check me-1"></i>{{ _('Save') }}
-          </button>
+          <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Save') }}</button></noscript>
         </form>
         {% if ticket.group %}
         <p class="text-muted small mt-2 mb-0">
@@ -642,7 +641,7 @@
                  class="form-control form-control-sm mb-2"
                  placeholder="{{ _('Optional \u2014 used as GitHub issue title') }}"
                  value="{{ ticket.internal_title or '' }}" maxlength="200">
-          {% if config.AI_ENABLED %}
+          {% if ai_available %}
           <div class="ai-box ai-box-body mb-2">
             <textarea id="aiTitleHint" class="form-control form-control-sm mb-2" rows="1" maxlength="500"
                       aria-label="{{ _('Context for the AI') }}"
@@ -651,8 +650,8 @@
             <div id="aiTitleNote" class="ai-disclaimer d-none" role="status">{{ _('Suggested by AI – please save to apply.') }}</div>
           </div>
           {% endif %}
-          <button type="submit" class="btn btn-outline-primary btn-sm w-100">
-            <i class="bi bi-check2 me-1"></i>{{ _('Save') }}
+          <button type="submit" class="btn btn-primary btn-sm w-100">
+            <i class="bi bi-check-lg me-1"></i>{{ _('Save') }}
           </button>
         </form>
       </div>
@@ -720,7 +719,7 @@
           </div>
         </div>
 
-        {% if config.AI_ENABLED and github_org %}
+        {% if ai_available and github_org %}
         <div class="mb-3">
           {{ ai_button('aiGhBtn', _('Find matching issue/PR'), 'w-100') }}
           <div id="aiGhResult" class="small mt-2" role="status"></div>
@@ -736,11 +735,11 @@
               <option value="">{{ _('Loading repos\u2026') }}</option>
             </select>
           </div>
-          {% if config.AI_ENABLED %}
+          {% if ai_available %}
           {{ ai_button('aiRepoBtn', _('Suggest repository'), 'w-100 mb-2') }}
           <div id="aiRepoReason" class="ai-result mb-2 d-none" role="status"></div>
           {% endif %}
-          <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+          <button type="submit" class="btn btn-primary btn-sm w-100">
             <i class="bi bi-plus-circle me-1"></i>{{ _('Create Issue') }}
           </button>
         </form>
@@ -803,6 +802,7 @@
             background:var(--bs-body-bg); border:1px solid var(--bs-border-color);
             border-radius:0.375rem; box-shadow:0 4px 12px rgba(0,0,0,.15);">
 </div>
+{% include '_confirm.html' %}
 {% endblock %}
 
 {% block scripts %}
@@ -845,7 +845,7 @@
     document.getElementById('msgBody').value = quill.root.innerHTML;
   });
 
-  {% if config.AI_ENABLED %}
+  {% if ai_available %}
   // Runs one AI request per button; a second click on the same button stops it.
   // Errors appear below the button instead of in a dialog.
   const aiRunning = new Map();
@@ -1016,7 +1016,7 @@
     note.classList.remove('d-none');
   }));
 
-  // Project suggestion: preselects, saving stays a deliberate step
+  // Project suggestion: preselects, applying stays a deliberate step
   const projectBtn = document.getElementById('aiProjectBtn');
   if (projectBtn) projectBtn.addEventListener('click', () => aiRun(projectBtn, async signal => {
     const resp = await fetch('{{ url_for("ai_suggest_project", ticket_id=ticket.id) }}', { method: 'POST', signal });
@@ -1027,7 +1027,13 @@
       const select = document.getElementById('projectSelect');
       select.value = data.group_id;
       aiMarkFilled(select);
-      note.textContent = '{{ _("Suggestion") }}: ' + data.name + ' – {{ _("please save to apply.") }}';
+      note.textContent = '{{ _("Suggestion") }}: ' + data.name;
+      const apply = document.createElement('button');
+      apply.type = 'button';
+      apply.className = 'btn btn-primary btn-sm w-100 mt-1';
+      apply.textContent = '{{ _("Apply suggestion") }}';
+      apply.addEventListener('click', () => select.dispatchEvent(new Event('change')));
+      note.append(apply);
     } else {
       note.textContent = '{{ _("No clearly fitting project found.") }}';
     }
@@ -1404,8 +1410,25 @@
     } else {
       custInput.value = '';
     }
+    if (custId || sel.value) sel.form.submit();
   });
 })();
+
+// Choosing in these drop-downs is the action; changes with consequences are confirmed first
+document.querySelectorAll('form[data-auto]').forEach(form => {
+  const select = form.querySelector('select');
+  select.addEventListener('change', async () => {
+    const option = select.options[select.selectedIndex];
+    let message = form.dataset.confirm;
+    if (!select.value && form.dataset.confirmEmpty) message = form.dataset.confirmEmpty;
+    if (message && !await askConfirm(message.replace('__NAME__', () => option.text.trim()))) {
+      select.value = [...select.options].find(o => o.defaultSelected)?.value ?? select.options[0].value;
+      select.classList.remove('ai-filled');
+      return;
+    }
+    form.submit();
+  });
+});
 
 // Watcher collapse chevron
 (function () {

@@ -2499,3 +2499,32 @@ msgstr "Was die Zusammenfassung enthalten soll und wie sie aufgebaut ist. Das Br
 
 msgid "How internal titles should be worded, for example with a prefix or in a certain language."
 msgstr "Wie interne Titel formuliert sein sollen, etwa mit Präfix oder in einer bestimmten Sprache."
+
+#, python-format
+msgid "AI functions switched on for \"%(name)s\"."
+msgstr "KI-Funktionen für „%(name)s“ eingeschaltet."
+
+#, python-format
+msgid "AI functions switched off for \"%(name)s\"."
+msgstr "KI-Funktionen für „%(name)s“ ausgeschaltet."
+
+msgid "AI functions"
+msgstr "KI-Funktionen"
+
+#, python-format
+msgid "AI functions for %(name)s"
+msgstr "KI-Funktionen für %(name)s"
+
+msgid "AI functions are switched off for the whole app (AI_ENABLED); the switches take effect once they are on."
+msgstr "Die KI-Funktionen sind für die ganze App ausgeschaltet (AI_ENABLED); die Schalter wirken, sobald sie eingeschaltet sind."
+
+#, python-format
+msgid "Assign ticket #%(id)s to project “%(name)s”? All customers in that project can then see it."
+msgstr "Ticket #%(id)s dem Projekt „%(name)s“ zuordnen? Alle Kunden dieses Projekts können es dann sehen."
+
+#, python-format
+msgid "Remove ticket #%(id)s from its project?"
+msgstr "Ticket #%(id)s aus seinem Projekt entfernen?"
+
+msgid "Apply suggestion"
+msgstr "Vorschlag übernehmen"

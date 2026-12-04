@@ -116,7 +116,7 @@ Jede Statusänderung sendet eine Benachrichtigungs-E-Mail an den Einreicher.
 
 ## 6. Tickets zuweisen
 
-Verwenden Sie das Panel *Bearbeiter* in der Seitenleiste. Wählen Sie einen Mitarbeiter und klicken Sie auf **Zuweisen**. Der zugewiesene Mitarbeiter erhält eine E-Mail-Benachrichtigung. Wählen Sie *Nicht zugewiesen*, um den aktuellen Bearbeiter zu entfernen. In der **Ticketliste** geht das auch direkt: Ein Klick auf den Bearbeiter öffnet ein Menü zum Zuweisen, Übernehmen oder Aufheben, ein Klick auf das Status-Badge ein Menü zum Ändern des Status. Vor jeder Änderung erscheint eine Rückfrage; bei Zuweisung und Statuswechsel mit dem Hinweis, dass eine E-Mail verschickt wird.
+Verwenden Sie das Panel *Bearbeiter* in der Seitenleiste. Wählen Sie einen Mitarbeiter und bestätigen Sie; wie bei Status und Projekt wirkt die Auswahl direkt, ohne eigenen Knopf. Der zugewiesene Mitarbeiter erhält eine E-Mail-Benachrichtigung. Wählen Sie *Nicht zugewiesen*, um den aktuellen Bearbeiter zu entfernen. In der **Ticketliste** geht das auch direkt: Ein Klick auf den Bearbeiter öffnet ein Menü zum Zuweisen, Übernehmen oder Aufheben, ein Klick auf das Status-Badge ein Menü zum Ändern des Status. Vor jeder Änderung erscheint eine Rückfrage; bei Zuweisung und Statuswechsel mit dem Hinweis, dass eine E-Mail verschickt wird.
 
 ---
 
@@ -140,7 +140,7 @@ Gehört ein Kunde **genau einem** Projekt an, erhalten seine Tickets dieses Proj
 
 ### KI-Hilfen
 
-Alles, was die KI tut, sieht gleich aus: einfarbiges Schiefergrau (im Dunkelmodus hell), Funkel-Symbol und ein **KI**-Schild. Was sie schreibt oder vorauswählt, ist nur ein Vorschlag, bis Sie ihn senden oder speichern. Unabhängig von der KI springt **Antworten** im Ticketkopf zum Editor, **Strg+Enter** (⌘+Enter) sendet, der Sendeknopf zeigt, ob der Kunde die Nachricht erhält (**An Kunden senden**) oder nicht (**Interne Notiz speichern**, mit eingefärbtem Editor), und **Link kopieren** kopiert den öffentlichen Link (nur mit HTTPS).
+Alles, was die KI tut, sieht gleich aus: einfarbiges helles Türkis, Funkel-Symbol und ein **KI**-Schild. Was sie schreibt oder vorauswählt, ist nur ein Vorschlag, bis Sie ihn senden oder speichern. Knöpfe, die speichern oder bestätigen, sind schiefergrau, alle übrigen hellblau. Unabhängig von der KI springt **Antworten** im Ticketkopf zum Editor, **Strg+Enter** (⌘+Enter) sendet, der Sendeknopf zeigt, ob der Kunde die Nachricht erhält (**An Kunden senden**) oder nicht (**Interne Notiz speichern**, mit eingefärbtem Editor), und **Link kopieren** kopiert den öffentlichen Link (nur mit HTTPS).
 
 Sind die KI-Funktionen eingeschaltet, finden Sie unter dem Antwort-Editor im Kasten **Schreibassistent** ein Feld für die **Richtung** (optional). Ein einziger Button übernimmt beide Aufgaben: Ist der Editor leer, heißt er **Antwort vorschlagen** und schreibt eine neue Antwort. Steht schon Text im Editor, heißt er **Entwurf überarbeiten** und verbessert diesen Text, wobei Inhalt und Zusagen erhalten bleiben; die Richtung dient dann als Anweisung, etwa „freundlicher“ oder „kürzer“. Eine ganz neue Antwort erhalten Sie, indem Sie den Editor zuvor leeren. Mit **Vorherigen Text wiederherstellen** holen Sie Ihren Text zurück; Formatierungen gehen in der überarbeiteten Fassung verloren. Auch beim **Briefing** und beim **Titelvorschlag** können Sie Hinweise mitgeben. Prüfen Sie jeden Vorschlag, bevor Sie ihn senden. **Interne Notizen** werden für Antwortvorschläge und Überarbeitungen nicht an die KI übergeben; das Briefing nutzt sie weiterhin. Mit AWS Bedrock sieht die KI bei Antwortvorschlägen und Briefings auch die eingebetteten Bilder, etwa Screenshots (höchstens 20, die neuesten zuerst; kleine Symbole und Bilder in eingeklappten Signaturen nicht), sofern die Administration das nicht abgeschaltet hat. Dateianhänge werden nicht mitgegeben.
 
@@ -185,6 +185,6 @@ Klicken Sie auf die Sprachschaltfläche in der oberen Navigationsleiste, um zwis
 
 Jedes Ticket kann über die Seitenleiste einem **Projekt** zugewiesen werden. Alle Kunden, die Mitglieder dieses Projekts sind, sehen das Ticket dann in ihrem Tab **Projekttickets**.
 
-Wählen Sie ein Projekt aus dem Dropdown *Projekt* in der Seitenleiste und klicken Sie auf **Speichern**. Wählen Sie *— Kein Projekt —*, um die Zuweisung zu entfernen.
+Wählen Sie ein Projekt aus dem Dropdown *Projekt* in der Seitenleiste und bestätigen Sie. Wählen Sie *— Kein Projekt —*, um die Zuweisung zu entfernen.
 
 Die Seitenleiste zeigt „Sichtbar für alle Kunden in **Projektname**", wenn ein Projekt gesetzt ist.

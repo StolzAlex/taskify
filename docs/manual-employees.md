@@ -107,7 +107,7 @@ Every status change sends an update e-mail to the submitter.
 
 ### Assigning a ticket
 
-Select an employee in the *Assignee* panel and click **Assign**.
+Select an employee in the *Assignee* panel and confirm.
 The assigned employee receives an e-mail notification.
 Set to *Unassigned* to remove the current assignee.
 

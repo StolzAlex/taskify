@@ -34,6 +34,10 @@ Füllen Sie **Name**, **E-Mail** und **Passwort** aus und setzen Sie bei Bedarf 
 | Manager | Tickets bearbeiten + Kunden und Projekte verwalten + Staff bearbeiten |
 | Admin | Vollzugriff inkl. Mitarbeiterverwaltung und Systemkonfiguration |
 
+### KI-Funktionen je Mitarbeiter
+
+Mit dem Schalter **KI** in der Mitarbeiterliste schalten Sie die KI-Funktionen für einzelne Mitarbeiter aus oder ein; neue Mitarbeiter haben sie, sofern Sie den Haken **KI-Funktionen** nicht entfernen. Ohne sie sieht der Mitarbeiter weder KI-Knöpfe noch KI-Vorgaben, und Anfragen werden abgelehnt. Der Schalter wirkt nur, solange `AI_ENABLED` eingeschaltet ist.
+
 ### Bearbeiten
 
 Klicken Sie auf das Stift-Symbol, um Name, E-Mail oder Passwort eines Mitarbeiters zu ändern.

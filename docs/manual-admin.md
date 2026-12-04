@@ -35,6 +35,10 @@ Fill in **Name**, **Email**, and **Password**, then tick *Admin privileges* or *
 | Manager | Handle tickets + manage customers and projects + edit staff |
 | Admin | Full access including employee management and system configuration |
 
+### AI functions per employee
+
+The **AI** switch in the employee list turns the AI functions off or on for a single employee; new employees have them unless you untick **AI functions**. Without them the employee sees no AI buttons or AI instructions, and requests are refused. The switch only matters while `AI_ENABLED` is on.
+
 ### Editing
 
 Click the pencil icon to change an employee's name, email, or password.
