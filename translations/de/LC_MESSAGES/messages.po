@@ -2578,3 +2578,6 @@ msgstr "nur die am längsten wartenden"
 
 msgid "The answer of the AI could not be read. Please try again."
 msgstr "Die Antwort der KI konnte nicht gelesen werden. Bitte versuchen Sie es erneut."
+
+msgid "d"
+msgstr "T."

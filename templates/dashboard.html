@@ -665,13 +665,20 @@
   };
   function show(data) {
     content.replaceChildren(...data.tickets.map(t => {
-      const entry = el('div', 'ai-result mb-2');
-      const link = el('a', 'fw-semibold', '#' + t.id + ' ' + t.title);
+      // One line per ticket; the details are in the tooltip
+      const entry = el('div', 'ai-result d-flex align-items-baseline gap-2 mb-1');
+      const link = el('a', 'fw-semibold text-truncate flex-shrink-0', '#' + t.id + ' ' + t.title);
+      link.style.maxWidth = '45%';
       link.href = t.url;
-      const facts = [t.assignee || {{ _('Unassigned')|tojson }}];
-      if (t.waiting !== null) facts.push({{ _('customer waiting, days:')|tojson }} + ' ' + t.waiting);
-      facts.push({{ _('days without a new message:')|tojson }} + ' ' + t.idle);
-      entry.append(link, el('div', 'text-muted', facts.join(' · ')), el('div', '', t.reason));
+      link.title = t.title + ' · ' + (t.assignee || {{ _('Unassigned')|tojson }});
+      const waiting = t.waiting !== null;
+      const days = el('span', 'badge flex-shrink-0 ' + (waiting ? 'text-bg-warning' : 'text-bg-secondary'),
+                      (waiting ? t.waiting : t.idle) + ' ' + {{ _('d')|tojson }});
+      days.title = (waiting ? {{ _('customer waiting, days:')|tojson }} : {{ _('days without a new message:')|tojson }})
+        + ' ' + (waiting ? t.waiting : t.idle);
+      const reason = el('span', 'text-truncate', t.reason);
+      reason.title = t.reason;
+      entry.append(link, days, reason);
       return entry;
     }));
     if (!data.tickets.length) content.append(el('p', 'mb-2', {{ _('No overdue tickets found.')|tojson }}));
