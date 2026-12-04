@@ -91,6 +91,8 @@ class Config:
     NEW_TICKET_NOTIFY = os.environ.get('NEW_TICKET_NOTIFY', '')
     # Anonymous ticket submissions per IP address (counted per Gunicorn worker)
     SUBMIT_RATE_LIMIT = os.environ.get('SUBMIT_RATE_LIMIT', '5 per minute;20 per hour')
+    # Put a copy of employees' answers into "Sent Items" of the mailbox (Microsoft Graph)
+    MAIL_SENT_COPY = os.environ.get('MAIL_SENT_COPY', 'true').lower() == 'true'
     # Beyond this many tickets per sender and hour, no more confirmations are sent
     CONFIRMATION_LIMIT_PER_HOUR = int(os.environ.get('CONFIRMATION_LIMIT_PER_HOUR', 5))
 

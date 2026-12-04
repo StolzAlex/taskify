@@ -2693,3 +2693,6 @@ msgstr "Hallo %(name)s,"
 
 msgid "The link is valid for 72 hours. If you did not expect this email, you can ignore it."
 msgstr "Der Link ist 72 Stunden gültig. Falls Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren."
+
+msgid "The e-mail was sent, but no copy could be put into \"Sent Items\"."
+msgstr "Die E-Mail wurde versendet, konnte aber nicht unter „Gesendete Elemente“ abgelegt werden."

@@ -207,6 +207,7 @@ Die gesamte Konfiguration erfolgt über Umgebungsvariablen (oder eine `.env`-Dat
 | `MAIL_DEFAULT_SENDER` | — | Absenderadresse für ausgehende E-Mails; auch `Name <Adresse>` ist möglich |
 | `MAIL_SENDER_NAME` | Wert von `APP_NAME` | Absendername, den Empfänger sehen; hat Vorrang vor einem Namen in `MAIL_DEFAULT_SENDER`. Mails mit der Antwort eines Mitarbeiters zeigen `Mitarbeitername (Name)`; die Adresse bleibt gleich |
 | `MAIL_SUPPRESS_SEND` | `true` | Auf `false` setzen, um echten E-Mail-Versand zu aktivieren |
+| `MAIL_SENT_COPY` | `true` | Antworten von Mitarbeitern zusätzlich unter „Gesendete Elemente“ des `GRAPH_MAILBOX` ablegen (Berechtigung `Mail.ReadWrite`) |
 | `NEW_TICKET_NOTIFY` | — | Adressen (durch Komma getrennt), die über jedes per Webformular angelegte Ticket benachrichtigt werden; auch das Support-Postfach ist möglich, die Mail bleibt dort ungelesen und erzeugt kein Ticket. Per Mail eingegangene Tickets werden nicht gemeldet |
 | `GITHUB_CLIENT_ID` | — | GitHub-OAuth-App-Client-ID |
 | `GITHUB_CLIENT_SECRET` | — | GitHub-OAuth-App-Client-Secret |

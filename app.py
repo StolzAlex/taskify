@@ -846,13 +846,14 @@ def _flask_mail_sender(author=None):
 
 
 def send_email(subject, recipients, body_text, body_html=None, silent=False, files=None,
-               author=None, allow_own=False, headers=None):
+               author=None, allow_own=False, headers=None, sent_copy=False):
     """Send an email and flash the result unless silent=True.
 
     silent=True is used for background notifications (watchers, customer-side
     triggers) where no employee UI is present to show the flash.
     ``allow_own`` is only for the new-ticket notification, which the pollers
     recognise and neither answer nor turn into a ticket.
+    ``sent_copy`` puts a copy into "Sent Items" of the support mailbox.
     """
     own = [] if allow_own else [r for r in recipients if _is_own_address(r)]
     if own:
@@ -877,6 +878,10 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False, fil
         app.logger.info(f'Email sent to {recipients}: {subject}')
         if not silent:
             flash(_('Email sent to %(addr)s.', addr=', '.join(recipients)), 'info')
+        if sent_copy and _sent_copy_enabled() and not _copy_to_sent_items(msg, author) \
+                and not silent:
+            flash(_('The e-mail was sent, but no copy could be put into "Sent Items".'),
+                  'warning')
         return True
     except Exception as e:
         server = f"{app.config.get('MAIL_SERVER')}:{app.config.get('MAIL_PORT')}"
@@ -885,6 +890,81 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False, fil
             flash(_('Email to %(addr)s could not be sent (%(error)s).',
                     addr=', '.join(recipients), error=str(e)), 'danger')
         return False
+
+
+def _sent_copy_enabled():
+    return bool(app.config['MAIL_SENT_COPY']
+                and all((app.config.get(key) or '').strip() for key in
+                        ('GRAPH_MAILBOX', 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID',
+                         'AZURE_CLIENT_SECRET')))
+
+
+_GRAPH_SMALL_ATTACHMENT = 3 * 1024 * 1024     # larger ones need an upload session
+_GRAPH_UPLOAD_CHUNK = 10 * 320 * 1024         # Graph wants multiples of 320 KiB
+
+
+def _copy_to_sent_items(msg, author=None):
+    """Store a mail sent by SMTP in "Sent Items" of the support mailbox. Nothing
+    is sent by this. Returns False if there is no complete copy; never raises."""
+    try:
+        headers, root = _graph_connect()
+        name, address = mail_sender(author)
+        now = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+        resp = http_requests.post(f'{root}/mailFolders/sentitems/messages', headers=headers,
+                                  timeout=20, json={
+            'subject': msg.subject,
+            'body': ({'contentType': 'HTML', 'content': msg.html} if msg.html
+                     else {'contentType': 'Text', 'content': msg.body}),
+            'from': {'emailAddress': {'name': name, 'address': address}},
+            'toRecipients': [{'emailAddress': {'address': r}} for r in msg.recipients],
+            'internetMessageId': msg.msgId,      # answers refer to the mail that went out
+            'isRead': True,
+            # Keeps the mail import from taking the copy for a new answer
+            'internetMessageHeaders': [{'name': 'X-Taskify-Mail', 'value': 'yes'}],
+            'singleValueExtendedProperties': [
+                {'id': 'Integer 0x0E07', 'value': '1'},        # not a draft
+                {'id': 'SystemTime 0x0039', 'value': now},     # sent
+                {'id': 'SystemTime 0x0E06', 'value': now},     # received
+            ],
+        })
+        resp.raise_for_status()
+        created = resp.json()
+        # Second safeguard against importing it: noted as dealt with
+        key = _graph_key(created)
+        if not db.session.get(InboundMail, key):
+            db.session.add(InboundMail(key=key, processed_at=datetime.utcnow()))
+            db.session.commit()
+        for attachment in msg.attachments:
+            _graph_attach(f"{root}/messages/{created['id']}", headers, attachment.filename,
+                          attachment.content_type, attachment.data)
+        return True
+    except Exception:
+        db.session.rollback()
+        app.logger.exception(f'[Graph] No copy in "Sent Items": {msg.subject}')
+        return False
+
+
+def _graph_attach(url, headers, name, content_type, data):
+    """Add a file to a mail in the mailbox."""
+    if len(data) < _GRAPH_SMALL_ATTACHMENT:
+        http_requests.post(f'{url}/attachments', headers=headers, timeout=60, json={
+            '@odata.type': '#microsoft.graph.fileAttachment', 'name': name,
+            'contentType': content_type,
+            'contentBytes': base64.b64encode(data).decode('ascii'),
+        }).raise_for_status()
+        return
+    resp = http_requests.post(
+        f'{url}/attachments/createUploadSession', headers=headers, timeout=20,
+        json={'AttachmentItem': {'attachmentType': 'file', 'name': name, 'size': len(data)}})
+    resp.raise_for_status()
+    upload = resp.json()['uploadUrl']
+    for start in range(0, len(data), _GRAPH_UPLOAD_CHUNK):
+        chunk = data[start:start + _GRAPH_UPLOAD_CHUNK]
+        # The upload address carries its own authorisation: no token here
+        http_requests.put(upload, data=chunk, timeout=60, headers={
+            'Content-Type': 'application/octet-stream',
+            'Content-Range': f'bytes {start}-{start + len(chunk) - 1}/{len(data)}',
+        }).raise_for_status()
 
 
 _MAIL_ATTACHMENT_LIMIT = 10 * 1024 * 1024   # all files of one e-mail together
@@ -1075,6 +1155,7 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
             body_html=html_body,
             files=files,
             author=author,
+            sent_copy=bool(author),     # an employee's answer, not a mere status mail
         )
 
 
@@ -5090,6 +5171,43 @@ def admin_tests():
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
     check('Email', 'Mail layout', customer_mail)
+
+    def sent_copy():
+        from unittest.mock import patch, MagicMock
+        steps = Steps()
+        run = uuid.uuid4().hex
+        created = {'id': 'selftest', 'internetMessageId': f'<{run}@selftest>',
+                   'subject': 'x', 'receivedDateTime': '2000-01-01T00:00:00Z'}
+        key = _graph_key(created)
+        try:
+            message = MailMessage(subject='x', recipients=[f'sentinel{SENTINEL_SUFFIX}'],
+                                  body='x', html='<p>x</p>', sender=_flask_mail_sender())
+            message.attach('a.txt', 'text/plain', b'x')
+            response = MagicMock()
+            response.json.return_value = created
+            with patch('app._graph_connect', return_value=({}, 'https://graph.invalid/u')), \
+                    patch.object(http_requests, 'post', return_value=response) as post:
+                assert _copy_to_sent_items(message), 'copy failed'
+            first = post.call_args_list[0]
+            assert first.args[0].endswith('/mailFolders/sentitems/messages'), first.args
+            payload = first.kwargs['json']
+            assert _is_automatic_mail([(h['name'], h['value'])
+                                       for h in payload['internetMessageHeaders']])
+            assert post.call_count == 2, 'attachment missing'
+            steps.add('Copy goes to "Sent Items", with attachment, marked as our own ✓')
+            assert _inbound_done(key), 'the import would read the copy again'
+            steps.add('The mail import skips the copy ✓')
+            state = 'on' if _sent_copy_enabled() else 'off (needs Microsoft Graph, MAIL_SENT_COPY)'
+            return 'pass', f'Copies of answers in "Sent Items": {state}', steps
+        except Exception as e:
+            db.session.rollback()
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        finally:
+            InboundMail.query.filter_by(key=key).delete()
+            db.session.commit()
+            steps.cleanup('Mail record deleted')
+    check('Email', 'Copy in "Sent Items"', sent_copy)
 
     def mail_links():
         base = app.config.get('APP_BASE_URL', '').strip()

@@ -108,6 +108,7 @@ All settings are loaded from a **`.env` file** in the project root (via `python-
 | `SECRET_KEY` | `dev-secret-…` | Flask session signing key — **change in production** |
 | `APP_BASE_URL` | *(empty)* | Public address, e.g. `https://support.example.com`; used for all links in e-mails. **Set it in production** |
 | `MAIL_OWN_ADDRESSES` | *(empty)* | Aliases of the support mailbox, comma separated (see [Mail loops](#mail-loops)) |
+| `MAIL_SENT_COPY` | `true` | Copy employees' answers into "Sent Items" of `GRAPH_MAILBOX` |
 | `NEW_TICKET_NOTIFY` | *(empty)* | Addresses notified about every ticket created with the web form, comma separated; may be the support mailbox (see [Mail loops](#mail-loops)) |
 | `SUBMIT_RATE_LIMIT` | `5 per minute;20 per hour` | Anonymous ticket submissions per IP address and Gunicorn worker |
 | `CONFIRMATION_LIMIT_PER_HOUR` | `5` | Tickets per sender and hour that still get a confirmation |
@@ -267,6 +268,8 @@ Runs of empty lines are reduced to one, and Outlook's `<tel:…>` / `<mailto:…
 Texts are shown as typed in the editor: no gap between lines, empty lines as written. Entries imported from mail or MantisBT before this was introduced need their empty lines stored once: `flask --app app add-empty-lines` (preview; `--apply` to change). Back up the database first.
 
 All mails are sent as HTML with a plain-text version: to customers in the language of the ticket, to employees and for password setup in `BABEL_DEFAULT_LOCALE`. The layout is in `templates/mail/layout.html`; images of an answer are attached and named in the text.
+
+Answers of employees that are mailed to the submitter are also put into "Sent Items" of `GRAPH_MAILBOX` (`MAIL_SENT_COPY=false` switches this off). Sending stays with SMTP; the copy needs the application permission `Mail.ReadWrite` only. Confirmations, status mails and internal notifications are not copied.
 
 ### Mail loops
 
