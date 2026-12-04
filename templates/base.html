@@ -1,4 +1,5 @@
 <!doctype html>
+{% from '_ai.html' import ai_tag with context %}
 <html lang="{{ get_locale() }}" id="htmlRoot">
 <head>
   <meta charset="utf-8">
@@ -131,7 +132,7 @@
               {% if config.AI_ENABLED %}
               <li>
                 <a class="dropdown-item" href="{{ url_for('ai_settings') }}">
-                  <i class="bi bi-stars me-2"></i>{{ _('AI instructions') }}
+                  <i class="bi bi-stars ai-icon me-2"></i>{{ _('AI instructions') }} {{ ai_tag() }}
                 </a>
               </li>
               {% endif %}

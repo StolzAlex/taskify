@@ -1,0 +1,8 @@
+{# What marks something as AI, the same everywhere: gradient, sparkles and this tag #}
+{% macro ai_tag() %}<span class="ai-tag">{{ _('AI') }}</span>{% endmacro %}
+
+{% macro ai_button(id, label, class='', label_class='') %}
+<button type="button" id="{{ id }}" class="btn btn-ai btn-sm {{ class }}" {{ kwargs|xmlattr }}>
+  <i class="bi bi-stars" aria-hidden="true"></i><span class="{{ label_class }}">{{ label }}</span>{{ ai_tag() }}
+</button>
+{% endmacro %}

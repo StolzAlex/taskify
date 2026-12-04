@@ -41,20 +41,21 @@ The badge next to *Mine* and *Watched* shows the count of active tickets in that
 
 ### Stat cards
 
-Four cards at the top summarise the tickets **in the current view**:
+The cards at the top summarise the tickets **in the current view**:
 
 | Card | Meaning |
 |------|---------|
+| Reply pending | Active tickets where the customer wrote last |
 | Open | Tickets with status *Open* |
 | In Progress | Tickets with status *In Progress* |
 | Unassigned | Open/in-progress tickets with no assignee (hidden on the *Mine* tab) |
 | Resolved this week | Tickets resolved or closed in the last 7 days |
 
-Click a card to apply the corresponding status filter instantly.
+Click a card to apply its filter, click it again to remove it. The activity heatmap sits below the ticket list.
 
 ### Filters
 
-- **Search box** — matches subject, body, message content, and submitter e-mail.
+- **Search box** — matches subject, body, message content, and submitter e-mail. Press **/** to jump into it.
 - **Status drop-down** — *Open & In Progress* (default), *All Statuses* including resolved and closed (the choice is remembered), or a single status.
 - **Project list** — filter by project or *No project* (shown when projects exist).
 - **Clear** button — resets all filters.

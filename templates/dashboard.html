@@ -2,6 +2,7 @@
 {% block title %}{{ _('Dashboard') }} – {{ app_name }}{% endblock %}
 
 {% block content %}
+{% set filtered = q or status_filter or unassigned_filter or awaiting_filter or resolved_week_filter or group_filter or assignee_filter or date_filter %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h1 class="h3 mb-0">{{ _('Tickets') }}</h1>
   <div class="d-flex align-items-center gap-3">
@@ -16,10 +17,24 @@
   </div>
 </div>
 
-<!-- Stats row — counts are scoped to the active tab -->
+<!-- Stats row — counts are scoped to the active tab; a second click removes the filter -->
 <div class="row stat-strip mb-4">
+  <div class="col-12 col-md-3">
+    <a href="{{ url_for('dashboard', view=view, awaiting=None if awaiting_filter else '1') }}" class="text-decoration-none"
+       {% if awaiting_filter %}aria-current="true"{% endif %}>
+      <div data-tone="reply" class="card stat-card {{ 'is-zero' if not stats.awaiting }} shadow-sm h-100 {{ 'border-warning border-2' if awaiting_filter }}">
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-reply"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.awaiting }}</span>
+            <span class="stat-label" data-bs-toggle="tooltip" data-bs-title="{{ _('Active tickets where the customer wrote last.') }}">{{ _('Reply pending') }}</span>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
   <div class="col-6 col-md-3">
-    <a href="{{ url_for('dashboard', view=view, status='open') }}" class="text-decoration-none">
+    <a href="{{ url_for('dashboard', view=view, status=None if status_filter == 'open' else 'open') }}" class="text-decoration-none">
       <div data-tone="warning" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' and not unassigned_filter and not resolved_week_filter }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
@@ -32,7 +47,7 @@
     </a>
   </div>
   <div class="col-6 col-md-3">
-    <a href="{{ url_for('dashboard', view=view, status='in_progress') }}" class="text-decoration-none">
+    <a href="{{ url_for('dashboard', view=view, status=None if status_filter == 'in_progress' else 'in_progress') }}" class="text-decoration-none">
       <div data-tone="primary" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' and not unassigned_filter and not resolved_week_filter }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
@@ -46,7 +61,7 @@
   </div>
   {% if view != 'mine' or responsible_ids %}
   <div class="col-6 col-md-3">
-    <a href="{{ url_for('dashboard', view=view, unassigned='1') }}" class="text-decoration-none">
+    <a href="{{ url_for('dashboard', view=view, unassigned=None if unassigned_filter else '1') }}" class="text-decoration-none">
       <div data-tone="danger" class="card stat-card {{ 'is-zero' if not stats.unassigned }} shadow-sm h-100 {{ 'border-danger border-2' if unassigned_filter }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-person-dash"></i></span>
@@ -61,7 +76,7 @@
   </div>
   {% endif %}
   <div class="col-6 col-md-3">
-    <a href="{{ url_for('dashboard', view=view, resolved_week='1') }}" class="text-decoration-none">
+    <a href="{{ url_for('dashboard', view=view, resolved_week=None if resolved_week_filter else '1') }}" class="text-decoration-none">
       <div data-tone="success" class="card stat-card {{ 'is-zero' if not stats.resolved_week }} shadow-sm h-100 {{ 'border-success border-2' if resolved_week_filter }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
@@ -76,90 +91,6 @@
   </div>
 </div>
 
-<!-- Activity heatmap -->
-{% if show_heatmap %}
-<div class="card shadow-sm mb-4">
-  <div class="card-header d-flex align-items-center gap-2">
-    <div class="d-flex align-items-center gap-2 flex-grow-1"
-         role="button" data-bs-toggle="collapse" data-bs-target="#heatmapPanel"
-         aria-expanded="true" style="cursor:pointer;">
-      <h6 class="mb-0"><i class="bi bi-calendar3 me-1"></i>{{ _('Ticket Activity – Past 12 Months') }}</h6>
-      <i class="bi bi-chevron-up small text-muted"></i>
-    </div>
-    {% if stats.team_avg_rating %}
-    <span class="small text-muted flex-shrink-0">
-      <i class="bi bi-star-fill text-warning me-1" style="font-size:.75rem;"></i>
-      {% if stats.avg_rating %}{{ '%.1f'|format(stats.avg_rating) }} ({{ stats.rating_count }}){% if stats.avg_rating != stats.team_avg_rating %} &middot; {{ _('Team') }}: {{ '%.1f'|format(stats.team_avg_rating) }} ({{ stats.team_rating_count }}){% endif %}
-      {% else %}{{ _('Team') }}: {{ '%.1f'|format(stats.team_avg_rating) }} ({{ stats.team_rating_count }}){% endif %}
-    </span>
-    {% endif %}
-    <form method="post" action="{{ url_for('toggle_heatmap') }}" class="flex-shrink-0">
-      <button type="submit" class="btn btn-link btn-sm p-0 text-muted"
-              data-bs-toggle="tooltip"
-              data-bs-title="{{ _('Hide this chart. You can re-enable it from the dashboard.') }}"
-              aria-label="{{ _('Hide activity heatmap') }}">
-        <i class="bi bi-eye-slash"></i>
-      </button>
-    </form>
-  </div>
-  <div class="collapse show" id="heatmapPanel">
-    <div class="card-body py-3">
-      <div class="heatmap-wrapper">
-        <div class="d-flex gap-1 align-items-start">
-
-          <!-- Day-of-week labels -->
-          <div class="heatmap-ylabels">
-            <div style="height:16px"></div>
-            <div>{{ _('Mon') }}</div><div></div>
-            <div>{{ _('Wed') }}</div><div></div>
-            <div>{{ _('Fri') }}</div><div></div>
-          </div>
-
-          <!-- Week columns -->
-          <div>
-            <!-- Month labels -->
-            <div class="heatmap-months">
-              {% for w in heatmap_weeks %}
-              <div class="heatmap-month-cell">{{ w.month_label }}</div>
-              {% endfor %}
-            </div>
-            <!-- Grid -->
-            <div class="heatmap-grid">
-              {% for w in heatmap_weeks %}
-              <div class="heatmap-week">
-                {% for d in w.days %}
-                {% set level = 0 if d.future or d.count == 0 else (4 if d.count >= 10 else (3 if d.count >= 6 else (2 if d.count >= 3 else 1))) %}
-                {% if d.future %}
-                <div class="heatmap-cell hc-0 hc-future"></div>
-                {% else %}
-                <a href="{{ url_for('dashboard', view=view, date=d.date) }}"
-                   class="heatmap-cell hc-{{ level }}{% if d.date == date_filter %} hc-selected{% endif %}{% if d.rated %} hc-rated{% endif %}"
-                   data-bs-toggle="tooltip"
-                   data-bs-title="{{ d.count }} {{ _('ticket') if d.count == 1 else _('tickets') }}{% if d.rated %} · ★{% endif %} · {{ d.date }}"></a>
-                {% endif %}
-                {% endfor %}
-              </div>
-              {% endfor %}
-            </div>
-          </div>
-
-        </div>
-        <!-- Legend -->
-        <div class="d-flex align-items-center gap-1 mt-2">
-          <span class="heatmap-legend-label">{{ _('Less') }}</span>
-          <div class="heatmap-cell hc-0"></div>
-          <div class="heatmap-cell hc-1"></div>
-          <div class="heatmap-cell hc-2"></div>
-          <div class="heatmap-cell hc-3"></div>
-          <div class="heatmap-cell hc-4"></div>
-          <span class="heatmap-legend-label">{{ _('More') }}</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-{% endif %}
-
 <div class="dash-grid {{ 'has-projects' if groups }}">
 
   {% if groups %}
@@ -167,7 +98,7 @@
   {% macro project_link(value, label, count) -%}
   <a class="list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-2 {{ 'active' if group_filter == value }}"
      {% if group_filter == value %}aria-current="true"{% endif %}
-     href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, unassigned='1' if unassigned_filter else None, resolved_week='1' if resolved_week_filter else None, assignee=assignee_filter or None, date=date_filter or None, group=value or None) }}">
+     href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, unassigned='1' if unassigned_filter else None, resolved_week='1' if resolved_week_filter else None, awaiting='1' if awaiting_filter else None, assignee=assignee_filter or None, date=date_filter or None, group=value or None) }}">
     <span class="text-truncate" title="{{ label }}">{{ label }}</span>
     <span class="project-count">{{ count }}</span>
   </a>
@@ -237,12 +168,14 @@
         <form method="get" id="dashForm" class="px-3 py-2 d-flex flex-wrap align-items-center gap-2">
           <input type="hidden" name="view" value="{{ view }}">
           <input type="hidden" name="date" value="{{ date_filter }}">
+          {% if awaiting_filter %}<input type="hidden" name="awaiting" value="1">{% endif %}
           <div class="input-group input-group-sm" style="max-width:260px;">
             <span class="input-group-text border-end-0 bg-transparent">
               <i class="bi bi-search text-muted"></i>
             </span>
             <input type="text" name="q" class="form-control border-start-0 ps-0"
-                   placeholder="{{ _('Search tickets…') }}" value="{{ q }}" autocomplete="off">
+                   id="ticketSearch" placeholder="{{ _('Search tickets…') }}" value="{{ q }}"
+                   title="{{ _('Press / to search') }}" aria-keyshortcuts="/" autocomplete="off">
             {% if q %}
             <button type="button" class="btn btn-outline-secondary"
                     onclick="document.querySelector('[name=q]').value=''; this.closest('form').submit();">
@@ -281,7 +214,7 @@
           </span>
           {% endif %}
 
-          {% if q or status_filter or unassigned_filter or resolved_week_filter or group_filter or assignee_filter or date_filter %}
+          {% if filtered %}
           <a href="{{ url_for('dashboard', view=view) }}" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-x-lg me-1"></i>{{ _('Clear') }}
           </a>
@@ -306,8 +239,8 @@
           <tbody>
             {% for ticket in tickets %}
             <tr>
-              <td class="text-muted small ps-3">{{ ticket.id }}</td>
-              <td>
+              <td class="col-id text-muted small ps-3">{{ ticket.id }}</td>
+              <td class="col-subject">
                 <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}"
                    class="ticket-subject text-decoration-none fw-semibold">
                   {{ ticket.subject }}
@@ -345,7 +278,7 @@
                 </span>
                 {% endif %}
               </td>
-              <td class="small">
+              <td class="col-submitter small">
                 {% set cust = customer_map.get(ticket.submitter_email.lower()) %}
                 {% set emp = employee_map.get(ticket.submitter_email.lower()) %}
                 {% if cust %}
@@ -356,7 +289,7 @@
                   <span class="text-muted">{{ ticket.submitter_email }}</span>
                 {% endif %}
               </td>
-              <td>
+              <td class="col-status">
                 <form method="post" class="dropdown mb-0 status-change"
                       action="{{ url_for('change_status', ticket_id=ticket.id, next=request.full_path) }}"
                       data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail.', id=ticket.id, status='__STATUS__') }}">
@@ -374,7 +307,7 @@
                   </ul>
                 </form>
               </td>
-              <td class="small">
+              <td class="col-assignee small">
                 {% set via_project = not ticket.assignee and ticket.group_id in responsible_ids and ticket.status in ('open', 'in_progress') %}
                 <form method="post" class="dropdown mb-0 assign-change"
                       action="{{ url_for('assign_ticket', ticket_id=ticket.id, next=request.full_path) }}"
@@ -405,7 +338,7 @@
                   </ul>
                 </form>
               </td>
-              <td class="text-nowrap small"
+              <td class="col-age text-nowrap small"
                   title="{{ _('Updated') }}: {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}&#10;{{ _('Created') }}: {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}">
                 <span class="age">{% if ticket.status not in ('resolved', 'closed') %}<span class="{{ ticket.updated_at | age_class }}">●</span> {% endif %}{{ ticket.updated_at | age_label }}</span>
               </td>
@@ -418,12 +351,17 @@
       {% else %}
       <div class="card-body text-center text-muted py-5">
         <i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
-        {% if view == 'mine' %}
+        {% if filtered %}
+          {{ _('No tickets match your filters.') }}
+          <div class="mt-3">
+            <a href="{{ url_for('dashboard', view=view) }}" class="btn btn-outline-secondary btn-sm">
+              <i class="bi bi-x-lg me-1"></i>{{ _('Clear') }}
+            </a>
+          </div>
+        {% elif view == 'mine' %}
           {{ _('No tickets are currently assigned to you.') }}
         {% elif view == 'watched' %}
           {{ _('You are not watching any tickets yet.') }}
-        {% elif q or status_filter or group_filter or unassigned_filter %}
-          {{ _('No tickets match your filters.') }}
         {% else %}
           {{ _('No open tickets.') }}
         {% endif %}
@@ -447,19 +385,19 @@
         <nav>
           <ul class="pagination pagination-sm mb-0">
             <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
-              <a class="page-link" href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, unassigned='1' if unassigned_filter else None, resolved_week='1' if resolved_week_filter else None, group=group_filter or None, assignee=assignee_filter or None, date=date_filter or None, page=pagination.prev_num) }}">‹</a>
+              <a class="page-link" href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, unassigned='1' if unassigned_filter else None, resolved_week='1' if resolved_week_filter else None, awaiting='1' if awaiting_filter else None, group=group_filter or None, assignee=assignee_filter or None, date=date_filter or None, page=pagination.prev_num) }}">‹</a>
             </li>
             {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
               {% if p %}
               <li class="page-item {{ 'active' if p == pagination.page }}">
-                <a class="page-link" href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, unassigned='1' if unassigned_filter else None, resolved_week='1' if resolved_week_filter else None, group=group_filter or None, assignee=assignee_filter or None, date=date_filter or None, page=p) }}">{{ p }}</a>
+                <a class="page-link" href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, unassigned='1' if unassigned_filter else None, resolved_week='1' if resolved_week_filter else None, awaiting='1' if awaiting_filter else None, group=group_filter or None, assignee=assignee_filter or None, date=date_filter or None, page=p) }}">{{ p }}</a>
               </li>
               {% else %}
               <li class="page-item disabled"><span class="page-link">…</span></li>
               {% endif %}
             {% endfor %}
             <li class="page-item {{ 'disabled' if not pagination.has_next }}">
-              <a class="page-link" href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, unassigned='1' if unassigned_filter else None, resolved_week='1' if resolved_week_filter else None, group=group_filter or None, assignee=assignee_filter or None, date=date_filter or None, page=pagination.next_num) }}">›</a>
+              <a class="page-link" href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, unassigned='1' if unassigned_filter else None, resolved_week='1' if resolved_week_filter else None, awaiting='1' if awaiting_filter else None, group=group_filter or None, assignee=assignee_filter or None, date=date_filter or None, page=pagination.next_num) }}">›</a>
             </li>
           </ul>
         </nav>
@@ -605,6 +543,91 @@
   </div><!-- /dash-feed -->
 
 </div><!-- /dash-grid -->
+
+<!-- Activity heatmap -->
+{% if show_heatmap %}
+<div class="card shadow-sm mt-4">
+  <div class="card-header d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 flex-grow-1"
+         role="button" data-bs-toggle="collapse" data-bs-target="#heatmapPanel"
+         aria-expanded="true" style="cursor:pointer;">
+      <h6 class="mb-0"><i class="bi bi-calendar3 me-1"></i>{{ _('Ticket Activity – Past 12 Months') }}</h6>
+      <i class="bi bi-chevron-up small text-muted"></i>
+    </div>
+    {% if stats.team_avg_rating %}
+    <span class="small text-muted flex-shrink-0">
+      <i class="bi bi-star-fill text-warning me-1" style="font-size:.75rem;"></i>
+      {% if stats.avg_rating %}{{ '%.1f'|format(stats.avg_rating) }} ({{ stats.rating_count }}){% if stats.avg_rating != stats.team_avg_rating %} &middot; {{ _('Team') }}: {{ '%.1f'|format(stats.team_avg_rating) }} ({{ stats.team_rating_count }}){% endif %}
+      {% else %}{{ _('Team') }}: {{ '%.1f'|format(stats.team_avg_rating) }} ({{ stats.team_rating_count }}){% endif %}
+    </span>
+    {% endif %}
+    <form method="post" action="{{ url_for('toggle_heatmap') }}" class="flex-shrink-0">
+      <button type="submit" class="btn btn-link btn-sm p-0 text-muted"
+              data-bs-toggle="tooltip"
+              data-bs-title="{{ _('Hide this chart. You can re-enable it from the dashboard.') }}"
+              aria-label="{{ _('Hide activity heatmap') }}">
+        <i class="bi bi-eye-slash"></i>
+      </button>
+    </form>
+  </div>
+  <div class="collapse show" id="heatmapPanel">
+    <div class="card-body py-3">
+      <div class="heatmap-wrapper">
+        <div class="d-flex gap-1 align-items-start">
+
+          <!-- Day-of-week labels -->
+          <div class="heatmap-ylabels">
+            <div style="height:16px"></div>
+            <div>{{ _('Mon') }}</div><div></div>
+            <div>{{ _('Wed') }}</div><div></div>
+            <div>{{ _('Fri') }}</div><div></div>
+          </div>
+
+          <!-- Week columns -->
+          <div>
+            <!-- Month labels -->
+            <div class="heatmap-months">
+              {% for w in heatmap_weeks %}
+              <div class="heatmap-month-cell">{{ w.month_label }}</div>
+              {% endfor %}
+            </div>
+            <!-- Grid -->
+            <div class="heatmap-grid">
+              {% for w in heatmap_weeks %}
+              <div class="heatmap-week">
+                {% for d in w.days %}
+                {% set level = 0 if d.future or d.count == 0 else (4 if d.count >= 10 else (3 if d.count >= 6 else (2 if d.count >= 3 else 1))) %}
+                {% if d.future %}
+                <div class="heatmap-cell hc-0 hc-future"></div>
+                {% else %}
+                <a href="{{ url_for('dashboard', view=view, date=d.date) }}"
+                   class="heatmap-cell hc-{{ level }}{% if d.date == date_filter %} hc-selected{% endif %}{% if d.rated %} hc-rated{% endif %}"
+                   data-bs-toggle="tooltip"
+                   data-bs-title="{{ d.count }} {{ _('ticket') if d.count == 1 else _('tickets') }}{% if d.rated %} · ★{% endif %} · {{ d.date }}"></a>
+                {% endif %}
+                {% endfor %}
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+        </div>
+        <!-- Legend -->
+        <div class="d-flex align-items-center gap-1 mt-2">
+          <span class="heatmap-legend-label">{{ _('Less') }}</span>
+          <div class="heatmap-cell hc-0"></div>
+          <div class="heatmap-cell hc-1"></div>
+          <div class="heatmap-cell hc-2"></div>
+          <div class="heatmap-cell hc-3"></div>
+          <div class="heatmap-cell hc-4"></div>
+          <span class="heatmap-legend-label">{{ _('More') }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <!-- Confirmation for status and assignee changes made from the list -->
 <div class="modal fade" id="listConfirm" tabindex="-1" aria-labelledby="listConfirmTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -629,6 +652,17 @@
 <script>
   // base.html loads Bootstrap after the page content, so wait until it is there
   document.addEventListener('DOMContentLoaded', () => {
+    // "/" jumps to the search, unless something is being typed
+    document.addEventListener('keydown', e => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey
+          || e.target.closest('input, textarea, select, [contenteditable="true"], .modal')) return;
+      e.preventDefault();
+      document.getElementById('ticketSearch').select();
+    });
+    // On narrow screens the heatmap starts at the newest weeks
+    const heatmap = document.querySelector('.heatmap-wrapper');
+    if (heatmap) heatmap.scrollLeft = heatmap.scrollWidth;
+
     // Styled dialog instead of the browser's: resolves true only on "Confirm"
     const confirmEl = document.getElementById('listConfirm');
     const confirmModal = new bootstrap.Modal(confirmEl);

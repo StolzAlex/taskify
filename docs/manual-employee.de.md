@@ -40,10 +40,11 @@ Das Badge auf jedem Reiter zeigt die Anzahl der aktiven Tickets.
 
 ### Zusammenfassungskarten
 
-Die vier Karten oben zählen Tickets in der aktuellen Ansicht. Klicken Sie auf eine Karte, um sofort nach diesem Status zu filtern.
+Die Karten oben zählen Tickets in der aktuellen Ansicht. Ein Klick auf eine Karte filtert danach, ein zweiter hebt den Filter wieder auf.
 
 | Karte | Bedeutung |
 |-------|-----------|
+| Antwort ausstehend | Aktive Tickets, in denen der Kunde zuletzt geschrieben hat |
 | Offen | Noch nicht bearbeitet |
 | In Bearbeitung | Wird aktiv behandelt |
 | Nicht zugewiesen | Noch kein Bearbeiter (im Reiter *Meine* ausgeblendet) |
@@ -51,7 +52,7 @@ Die vier Karten oben zählen Tickets in der aktuellen Ansicht. Klicken Sie auf e
 
 ### Filter
 
-- **Suchfeld** — durchsucht Betreff, Beschreibung, Nachrichten und Absender-E-Mail.
+- **Suchfeld** — durchsucht Betreff, Beschreibung, Nachrichten und Absender-E-Mail. Die Taste **/** springt hinein.
 - **Status-Auswahl** — zeigt standardmäßig *Offen & in Bearbeitung*; *Alle Status* schließt gelöste und geschlossene Tickets ein. Diese Wahl wird gespeichert. Alternativ filtern Sie nach einem einzelnen Status.
 - **Projektliste** (links neben den Tickets, erscheint wenn Projekte vorhanden) — ein Klick filtert nach Projekt oder nach *Kein Projekt*. Die Zahl zeigt, wie viele Tickets mit den übrigen Filtern zum Projekt gehören; Projekte ohne Treffer stehen unter *Ohne Treffer*.
 - **Zurücksetzen** — entfernt alle aktiven Filter.
@@ -62,11 +63,15 @@ Gelöste und geschlossene Tickets sind standardmäßig ausgeblendet. Wählen Sie
 
 Ein gelbes Badge in einer Ticketzeile bedeutet, dass der Kunde geantwortet hat und auf eine Rückmeldung wartet.
 
+Die Aktivitäts-Heatmap steht unter der Ticketliste. Auf dem Handy zeigt die Liste jedes Ticket als eigenen Block mit Status, Bearbeiter und Alter.
+
 ---
 
 ## 3. Ein Ticket öffnen
 
 Klicken Sie auf den Ticketbetreff oder die ID, um die Detailansicht zu öffnen.
+
+Links, die reine Textmails als `Text<https://…>` schreiben, erscheinen als Link auf dem Text. Führt er zu einem anderen Host, als der Text nennt, steht dieser in Klammern dahinter; die volle Adresse sehen Sie beim Überfahren mit der Maus.
 
 **Farbkodierung der Nachrichten:**
 
@@ -135,9 +140,11 @@ Gehört ein Kunde **genau einem** Projekt an, erhalten seine Tickets dieses Proj
 
 ### KI-Hilfen
 
-Sind die KI-Funktionen eingeschaltet, finden Sie unter dem Antwort-Editor ein Feld für die **Richtung** (optional). Ein einziger Button übernimmt beide Aufgaben: Ist der Editor leer, heißt er **Antwort vorschlagen** und schreibt eine neue Antwort. Steht schon Text im Editor, heißt er **Entwurf überarbeiten** und verbessert diesen Text, wobei Inhalt und Zusagen erhalten bleiben; die Richtung dient dann als Anweisung, etwa „freundlicher“ oder „kürzer“. Eine ganz neue Antwort erhalten Sie, indem Sie den Editor zuvor leeren. Mit **Vorherigen Text wiederherstellen** holen Sie Ihren Text zurück; Formatierungen gehen in der überarbeiteten Fassung verloren. Auch beim **Briefing** und beim **Titelvorschlag** können Sie Hinweise mitgeben. Prüfen Sie jeden Vorschlag, bevor Sie ihn senden. **Interne Notizen** werden für Antwortvorschläge und Überarbeitungen nicht an die KI übergeben; das Briefing nutzt sie weiterhin. Mit AWS Bedrock sieht die KI bei Antwortvorschlägen und Briefings auch die eingebetteten Bilder, etwa Screenshots (höchstens 20, die neuesten zuerst; kleine Symbole und Bilder in eingeklappten Signaturen nicht), sofern die Administration das nicht abgeschaltet hat. Dateianhänge werden nicht mitgegeben.
+Alles, was die KI tut, sieht gleich aus: einfarbiges Schiefergrau (im Dunkelmodus hell), Funkel-Symbol und ein **KI**-Schild. Was sie schreibt oder vorauswählt, ist nur ein Vorschlag, bis Sie ihn senden oder speichern. Unabhängig von der KI springt **Antworten** im Ticketkopf zum Editor, **Strg+Enter** (⌘+Enter) sendet, der Sendeknopf zeigt, ob der Kunde die Nachricht erhält (**An Kunden senden**) oder nicht (**Interne Notiz speichern**, mit eingefärbtem Editor), und **Link kopieren** kopiert den öffentlichen Link (nur mit HTTPS).
 
-Unter **KI-Vorgaben** im Benutzermenü hinterlegen Sie Ihren eigenen Systemprompt für Antworten, etwa zu Begrüßung, Anrede, Länge oder Signatur. Er gilt für *Antwort vorschlagen* und *Entwurf überarbeiten*, nur für Sie. Ohne Eintrag gilt der Standard.
+Sind die KI-Funktionen eingeschaltet, finden Sie unter dem Antwort-Editor im Kasten **Schreibassistent** ein Feld für die **Richtung** (optional). Ein einziger Button übernimmt beide Aufgaben: Ist der Editor leer, heißt er **Antwort vorschlagen** und schreibt eine neue Antwort. Steht schon Text im Editor, heißt er **Entwurf überarbeiten** und verbessert diesen Text, wobei Inhalt und Zusagen erhalten bleiben; die Richtung dient dann als Anweisung, etwa „freundlicher“ oder „kürzer“. Eine ganz neue Antwort erhalten Sie, indem Sie den Editor zuvor leeren. Mit **Vorherigen Text wiederherstellen** holen Sie Ihren Text zurück; Formatierungen gehen in der überarbeiteten Fassung verloren. Auch beim **Briefing** und beim **Titelvorschlag** können Sie Hinweise mitgeben. Prüfen Sie jeden Vorschlag, bevor Sie ihn senden. **Interne Notizen** werden für Antwortvorschläge und Überarbeitungen nicht an die KI übergeben; das Briefing nutzt sie weiterhin. Mit AWS Bedrock sieht die KI bei Antwortvorschlägen und Briefings auch die eingebetteten Bilder, etwa Screenshots (höchstens 20, die neuesten zuerst; kleine Symbole und Bilder in eingeklappten Signaturen nicht), sofern die Administration das nicht abgeschaltet hat. Dateianhänge werden nicht mitgegeben.
+
+Unter **KI-Vorgaben** im Benutzermenü hinterlegen Sie eigene Systemprompts je KI-Funktion: *Antwort vorschlagen*, *Entwurf überarbeiten*, *Briefing* und *Titel vorschlagen*. Sie gelten nur für Sie; ein leeres Feld bedeutet Standard. Ohne eigene Vorgaben für *Entwurf überarbeiten* gelten dort die für *Antwort vorschlagen*.
 
 **Passendes Issue/PR suchen** (im Bereich *GitHub*) lässt die KI Suchbegriffe bilden, durchsucht Ihre GitHub-Organisation und zeigt bis zu drei passende Issues oder Pull Requests mit Begründung; **Verknüpfen** übernimmt einen davon. Passt nichts, wird ein Repository für ein neues Issue vorgeschlagen, das Sie mit **Issue erstellen** anlegen.
 

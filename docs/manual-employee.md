@@ -40,10 +40,11 @@ The badge on each tab shows how many active tickets it contains.
 
 ### Summary cards
 
-The four cards at the top count tickets in the current view. Click a card to filter by that status instantly.
+The cards at the top count tickets in the current view. Click a card to filter by it, click it again to remove the filter.
 
 | Card | Meaning |
 |------|---------|
+| Reply pending | Active tickets where the customer wrote last |
 | Open | Not yet being worked on |
 | In Progress | Actively being handled |
 | Unassigned | No assignee yet (hidden on the *Mine* tab) |
@@ -51,7 +52,7 @@ The four cards at the top count tickets in the current view. Click a card to fil
 
 ### Filters
 
-- **Search box** — searches subject, description, messages, and submitter email.
+- **Search box** — searches subject, description, messages, and submitter email. Press **/** to jump into it.
 - **Status drop-down** — shows *Open & In Progress* by default; *All Statuses* includes resolved and closed tickets. This choice is remembered. Or filter by a single status.
 - **Project list** (left of the tickets, appears when projects exist) — click to filter by project or by *No project*. The number shows how many tickets of that project match the other filters; projects with none are listed under *Without matches*.
 - **Clear** — removes all active filters.
@@ -62,11 +63,15 @@ Resolved and closed tickets are hidden by default. Choose *All Statuses* to show
 
 A yellow badge on a ticket row means the customer has replied and is waiting for a response from your team.
 
+The activity heatmap sits below the ticket list. On phones the list shows each ticket as its own block with status, assignee and age.
+
 ---
 
 ## 3. Opening a Ticket
 
 Click the ticket subject or ID to open the detail view.
+
+Links that plain-text mails write as `text<https://…>` are shown as a link on the text. If the target is a different host than the text names, it follows in brackets; hover to see the full address.
 
 **Message colour coding:**
 
@@ -135,9 +140,11 @@ If a customer belongs to **exactly one** project, their tickets get it automatic
 
 ### AI assistance
 
-If the AI features are enabled, a field for an optional **direction** sits below the reply editor. One button does both: with an empty editor it reads **Suggest reply** and writes a new answer. With text already in the editor it reads **Revise draft** and improves that text while keeping its content and commitments; the direction then acts as an instruction, such as "friendlier" or "shorter". To get a completely new answer, clear the editor first. **Restore previous text** brings your own text back; the revised version loses formatting. The **briefing** and the **title suggestion** take hints too. Check every suggestion before sending it. **Internal notes** are not given to the AI for reply suggestions and revisions; the briefing still uses them. With AWS Bedrock the AI also sees embedded images such as screenshots in reply suggestions and briefings (at most 20, the newest first; not small icons or images in folded signatures), unless your administrator has switched this off. File attachments are not passed on.
+Everything the AI does looks the same: a flat slate grey (light in dark mode), the sparkles symbol and an **AI** tag. Whatever it writes or preselects is only a suggestion until you send or save it. Independently of the AI, **Reply** in the ticket header jumps to the editor, **Ctrl+Enter** (⌘+Enter) sends, the send button says whether the customer gets the message (**Send to customer**) or not (**Save internal note**, with a tinted editor), and **Copy link** copies the public link (HTTPS only).
 
-Under **AI instructions** in the user menu you can set your own system prompt for replies, for example greeting, form of address, length or signature. It applies to *Suggest reply* and *Revise draft*, only to you. Without an entry the default applies.
+If the AI features are enabled, a field for an optional **direction** sits below the reply editor in the **Writing assistant** box. One button does both: with an empty editor it reads **Suggest reply** and writes a new answer. With text already in the editor it reads **Revise draft** and improves that text while keeping its content and commitments; the direction then acts as an instruction, such as "friendlier" or "shorter". To get a completely new answer, clear the editor first. **Restore previous text** brings your own text back; the revised version loses formatting. The **briefing** and the **title suggestion** take hints too. Check every suggestion before sending it. **Internal notes** are not given to the AI for reply suggestions and revisions; the briefing still uses them. With AWS Bedrock the AI also sees embedded images such as screenshots in reply suggestions and briefings (at most 20, the newest first; not small icons or images in folded signatures), unless your administrator has switched this off. File attachments are not passed on.
+
+Under **AI instructions** in the user menu you can set your own system prompt for each AI function: *Suggest reply*, *Revise draft*, *Briefing* and *Suggest title*. They apply only to you; an empty field means the default. Without own instructions for *Revise draft*, those for *Suggest reply* apply there too.
 
 **Find matching issue/PR** (in the *GitHub* panel) lets the AI form search terms, searches your GitHub organisation and shows up to three matching issues or pull requests with a reason; **Link** applies one. If nothing fits, a repository for a new issue is suggested, which you create with **Create Issue**.
 

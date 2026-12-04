@@ -1,46 +1,53 @@
 {% extends 'base.html' %}
+{% from '_ai.html' import ai_tag with context %}
 {% block title %}{{ _('AI instructions') }} – {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-xl-9">
-    <h1 class="h3 mb-1">{{ _('AI instructions') }}</h1>
-    <p class="text-muted mb-4">{{ _('Your personal system prompt for answering messages. It applies to "Suggest reply" and "Revise draft", and only to you.') }}</p>
+    <h1 class="h3 mb-1 d-flex align-items-center gap-2">
+      <i class="bi bi-stars ai-icon" aria-hidden="true"></i>{{ _('AI instructions') }}{{ ai_tag() }}
+    </h1>
+    <p class="text-muted mb-4">{{ _('Your personal system prompts, one for each AI function. They apply only to you; an empty field means the default. The app always adds the ticket, your direction and, for replies, the draft and the chosen tone.') }}</p>
 
-    <div class="card shadow-sm">
-      <div class="card-header d-flex align-items-center justify-content-between gap-2">
-        <h6 class="mb-0">{{ _('System prompt') }}</h6>
-        <span class="badge bg-{{ 'primary' if prompt else 'secondary' }}">{{ _('Your own') if prompt else _('Default') }}</span>
-      </div>
-      <div class="card-body">
-        <form method="post">
-          <label for="prompt" class="visually-hidden">{{ _('System prompt') }}</label>
-          <textarea class="form-control mb-2" id="prompt" name="prompt" rows="10" maxlength="{{ max_length }}"
-                    placeholder="{{ _('Leave empty to use the default.') }}">{{ prompt }}</textarea>
-          <p class="form-text mb-3">{{ _('Say how replies should read, for example greeting, form of address, length or signature. The app always adds the ticket, your direction and draft, and the chosen tone. Internal notes are never passed on.') }}</p>
+    <form method="post">
+      {# first in the form: Enter or a script submitting it never resets anything #}
+      <button type="submit" class="d-none" aria-hidden="true" tabindex="-1"></button>
+      {% for p in prompts %}
+      <div class="card shadow-sm ai-card mb-3">
+        <div class="card-header d-flex align-items-center justify-content-between gap-2">
+          <h6 class="mb-0">{{ p.label }}</h6>
+          <span class="badge bg-{{ 'primary' if p.text else 'secondary' }}">{{ _('Your own') if p.text else _('Default') }}</span>
+        </div>
+        <div class="card-body">
+          <label for="{{ p.field }}" class="visually-hidden">{{ _('System prompt') }}: {{ p.label }}</label>
+          <textarea class="form-control mb-2" id="{{ p.field }}" name="{{ p.field }}" rows="5" maxlength="{{ max_length }}"
+                    placeholder="{{ _('Leave empty to use the default.') }}">{{ p.text }}</textarea>
+          <p class="form-text mb-3">{{ p.help }}</p>
           <div class="d-flex flex-wrap gap-2">
-            <button type="submit" class="btn btn-primary btn-sm">{{ _('Save') }}</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="useDefault">{{ _('Use default as starting point') }}</button>
-            <button type="submit" name="reset" value="1" class="btn btn-outline-secondary btn-sm ms-auto" {{ 'disabled' if not prompt }}>{{ _('Back to default') }}</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm use-default" data-field="{{ p.field }}">{{ _('Use default as starting point') }}</button>
+            <button type="submit" name="reset" value="{{ p.kind }}" class="btn btn-outline-secondary btn-sm ms-auto" {{ 'disabled' if not p.text }}>{{ _('Back to default') }}</button>
           </div>
-        </form>
-        <details class="mt-3">
-          <summary class="small text-muted">{{ _('Show default') }}</summary>
-          <pre class="small text-body bg-body-tertiary rounded p-3 mt-2 mb-0" style="white-space: pre-wrap;" id="defaultPrompt">{{ default_prompt }}</pre>
-        </details>
+          <details class="mt-3">
+            <summary class="small text-muted">{{ _('Show default') }}</summary>
+            <pre class="small text-body bg-body-tertiary rounded p-3 mt-2 mb-0" style="white-space: pre-wrap;" id="default-{{ p.field }}">{{ p.default }}</pre>
+          </details>
+        </div>
       </div>
-    </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">{{ _('Save') }}</button>
+    </form>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-  document.getElementById('useDefault').addEventListener('click', function () {
-    const field = document.getElementById('prompt');
+  document.querySelectorAll('.use-default').forEach(button => button.addEventListener('click', () => {
+    const field = document.getElementById(button.dataset.field);
     if (field.value.trim() && !confirm({{ _('Replace your text with the default?')|tojson }})) return;
-    field.value = document.getElementById('defaultPrompt').textContent;
+    field.value = document.getElementById('default-' + button.dataset.field).textContent;
     field.focus();
-  });
+  }));
 </script>
 {% endblock %}
