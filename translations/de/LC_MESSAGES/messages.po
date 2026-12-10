@@ -2711,3 +2711,12 @@ msgstr "Sie können antworten, indem Sie auf diese E-Mail antworten. Bitte lasse
 
 msgid "Some attachments were too large to send by email."
 msgstr "Einige Anhänge waren zu groß für den Versand per E-Mail."
+
+msgid "Reply as"
+msgstr "Antworten als"
+
+msgid "As submitter"
+msgstr "Als Einreicher"
+
+msgid "As support"
+msgstr "Als Support"

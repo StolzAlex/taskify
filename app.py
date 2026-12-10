@@ -1622,12 +1622,20 @@ def _require_ticket_access(customer, ticket):
         abort(403)
 
 
+def _is_own_ticket(ticket):
+    """Whether the logged-in employee submitted the ticket, so that they may choose
+    on the status page which side they reply on."""
+    return bool(current_user.is_authenticated and not session.get('view_as_customer_id')
+                and (current_user.email or '').lower() == ticket.submitter_email.lower())
+
+
 def _is_support_reply(ticket):
     """Whether a reply on the status page is one of the support team: from a
-    logged-in employee, unless the ticket is their own or an admin looks at the
-    page as a customer."""
-    return bool(current_user.is_authenticated and not session.get('view_as_customer_id')
-                and (current_user.email or '').lower() != ticket.submitter_email.lower())
+    logged-in employee who does not look at the page as a customer. On their own
+    ticket they are the submitter unless they switch to support (as=support)."""
+    if not current_user.is_authenticated or session.get('view_as_customer_id'):
+        return False
+    return not _is_own_ticket(ticket) or request.values.get('as') == 'support'
 
 
 @app.route('/status/<token>')
@@ -1661,6 +1669,7 @@ def ticket_status(token):
                            submitter_employee=submitter_employee,
                            is_submitter=is_submitter,
                            support_reply=_is_support_reply(ticket),
+                           own_ticket=_is_own_ticket(ticket),
                            ai_assistant=_ai_available() and _is_support_reply(ticket))
 
 
@@ -1682,7 +1691,9 @@ def customer_reply(token):
     if _is_support_reply(ticket):
         if _post_employee_message(ticket, body, True, draft_form=f'reply:{token}'):
             flash(_('Message added.'), 'success')
-        return redirect(url_for('ticket_status', token=token))
+        # who switched to support on their own ticket stays there
+        role = {'as': 'support'} if _is_own_ticket(ticket) else {}
+        return redirect(url_for('ticket_status', token=token, **role))
     msg = Message(ticket_id=ticket.id, employee_id=None, body=body,
                   is_customer_visible=False, is_customer_reply=True)
     db.session.add(msg)
@@ -5829,6 +5840,38 @@ def _run_admin_tests():
             return 'pass', 'Replies on the status page are attributed correctly', steps
         return _with_ticket('[test] Status page reply', body)
     check('Functional: Ticket', 'Replies on the status page', func_ticket_status_page_reply)
+
+    def func_ticket_status_page_role():
+        from unittest.mock import patch
+
+        def body(t, steps):
+            t.submitter_email = current_user.email
+            db.session.commit()
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            url = f'/status/{t.token}'
+            with app.app_context():
+                page = c.get(url).get_data(as_text=True)
+            assert f'{url}?as=support' in page and 'aiReplyBtn' not in page
+            steps.add('Own ticket: submitter by default, switch offered ✓')
+            with app.app_context():
+                page = c.get(f'{url}?as=support').get_data(as_text=True)
+            assert 'name="as" value="support"' in page
+            assert ('id="aiReplyBtn"' in page) == _ai_available()
+            steps.add('As support: writing assistant if AI is on ✓')
+            module = sys.modules[_run_admin_tests.__module__]
+            with patch.object(module, 'notify_submitter_update'), \
+                    patch.object(module, 'notify_watchers'):
+                with app.app_context():
+                    c.post(f'{url}/reply', data={'body': '<p>From support</p>', 'as': 'support'})
+                    msg = Message.query.filter_by(ticket_id=t.id).one()
+                    assert msg.is_customer_visible and not msg.is_customer_reply
+            steps.add('Reply as support stored as support reply (no mail sent) ✓')
+            return 'pass', 'Own tickets can be answered as support', steps
+        return _with_ticket('[test] Status page role', body)
+    check('Functional: Ticket', 'Role switch on the status page', func_ticket_status_page_role)
 
     def func_ticket_list_formatting():
         def body(t, steps):
