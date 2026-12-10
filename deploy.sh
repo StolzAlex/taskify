@@ -43,6 +43,11 @@ echo "  Updating Python packages …"
 
 if grep -qiE '^AI_PROVIDER=[[:space:][:punct:]]*bedrock' "$REMOTE_DIR/.env"; then
 echo "  AI provider is AWS Bedrock: skipping Ollama, keeping the AI settings."
+# Ollama left over from an earlier deploy: stop it and keep it from starting at boot
+if systemctl cat ollama &>/dev/null; then
+  echo "  Disabling leftover Ollama service …"
+  sudo systemctl disable --now ollama
+fi
 else
 
 # ── Ollama ────────────────────────────────────────────────────────────────────
@@ -103,6 +108,9 @@ if ! grep -q -- '--timeout' "$SERVICE"; then
   sudo sed -i 's|app:app|app:app \\\n    --timeout 120|' "$SERVICE"
   sudo systemctl daemon-reload
 fi
+
+echo "  Enabling taskify at boot …"
+sudo systemctl enable taskify
 
 echo "  Restarting taskify …"
 sudo systemctl restart taskify
