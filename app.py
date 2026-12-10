@@ -85,7 +85,28 @@ def set_security_headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'SAMEORIGIN'
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    # Apache sets X-Forwarded-Proto itself, so clients cannot fake it
+    if request.is_secure or request.headers.get('X-Forwarded-Proto') == 'https':
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000'
     return response
+
+
+@app.before_request
+def reject_cross_site_writes():
+    """CSRF guard: a state-changing request must come from this site.
+
+    Browsers send ``Origin`` on every cross-site POST, so a foreign Origin is refused.
+    Requests without Origin or Referer (non-browser clients) are not touched here;
+    the SameSite session cookie still applies to them.
+    """
+    if request.method not in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        return None
+    source = request.headers.get('Origin') or request.headers.get('Referer')
+    if not source:
+        return None
+    if urlparse(source).netloc.lower() != request.host.lower():
+        abort(403)
+    return None
 
 
 login_manager = LoginManager(app)
@@ -1435,6 +1456,9 @@ def setup():
     if Employee.query.count() > 0:
         flash(_('Setup already complete.'), 'info')
         return redirect(url_for('login'))
+    expected = app.config.get('SETUP_TOKEN')
+    if expected and not secrets.compare_digest(request.values.get('token', ''), expected):
+        abort(404)   # the page stays invisible without the token
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
         email = request.form.get('email', '').strip()
@@ -1739,6 +1763,8 @@ def rate_ticket(token):
 
 @app.route('/login', methods=['GET', 'POST'])
 @limiter.limit('20 per minute')
+@limiter.limit('10 per 15 minutes', methods=['POST'],
+               key_func=lambda: 'login-account:' + request.form.get('email', '').strip().lower())
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
@@ -4670,6 +4696,11 @@ def edit_employee(emp_id):
     if not username or not email:
         flash(_('Name and email are required.'), 'danger')
         return redirect(back)
+    # Managers may change their own name and e-mail only; for others that is admin work
+    if emp.id != current_user.id and not current_user.is_admin:
+        if username != emp.username or email != (emp.email or '').lower():
+            flash(_('Only an admin may change another employee\'s name or e-mail.'), 'danger')
+            return redirect(back)
     # Uniqueness checks (exclude self)
     if Employee.query.filter(Employee.username == username, Employee.id != emp.id).first():
         flash(_('Username already taken.'), 'danger')
@@ -4934,10 +4965,14 @@ def admin_mail_test():
     return render_template('admin/mail_test.html', info=info, result=result)
 
 
-@app.route('/admin/tests')
+@app.route('/admin/tests', methods=['GET', 'POST'])
 @login_required
 @admin_required
 def admin_tests():
+    if request.method == 'GET':
+        # Showing the page writes nothing; the tests only run on POST
+        return render_template('admin/tests.html', results=None, counts={},
+                               infra_categories=[])   # no results to group yet
     # The mail tests expect confirmations and status mails
     token = _customer_auto_mails_override.set(True)
     try:
@@ -7634,14 +7669,17 @@ def _run_admin_tests():
         try:
             has_csrf = 'CSRFProtect' in str(app.extensions) or \
                        any('csrf' in str(ext).lower() for ext in app.extensions)
+            has_guard = any(f.__name__ == 'reject_cross_site_writes'
+                            for f in app.before_request_funcs.get(None, []))
             steps.add(f'Flask extensions: {list(app.extensions.keys())}')
             if has_csrf:
                 steps.add('CSRF protection extension detected ✓')
                 return 'pass', 'CSRF protection is active', steps
-            else:
-                steps.add('No Flask-WTF/CSRFProtect extension found')
-                steps.add('POST forms rely on session-cookie SameSite + short-lived tokens only')
-                return 'warn', 'No CSRF middleware — ensure SameSite cookies or add Flask-WTF', steps
+            if has_guard:
+                steps.add('Origin/Referer guard on all POST, PUT, PATCH and DELETE requests ✓')
+                return 'pass', 'Cross-site writes are refused by the Origin check', steps
+            steps.add('No Flask-WTF/CSRFProtect extension and no Origin guard found')
+            return 'warn', 'No CSRF protection — ensure SameSite cookies or add Flask-WTF', steps
         except Exception as e:
             steps.fail(e)
             return 'fail', str(e), steps
@@ -7674,6 +7712,27 @@ def _run_admin_tests():
             steps.fail(e)
             return 'fail', str(e), steps
     check('Security', 'POST-only routes reject GET', sec_post_only_routes)
+
+    # --- Cross-site writes are refused, same-site writes are not -------------
+    def sec_cross_site_post():
+        steps = Steps()
+        try:
+            base = 'https://taskify.test'
+            c = app.test_client()
+            # Probe path does not exist: a refused request gives 403, an accepted one 404
+            foreign = c.post('/__csrf_probe', base_url=base,
+                             headers={'Origin': 'https://evil.example'})
+            steps.add(f'POST with foreign Origin → {foreign.status_code}')
+            assert foreign.status_code == 403, f'foreign Origin not refused: {foreign.status_code}'
+            own = c.post('/__csrf_probe', base_url=base, headers={'Origin': base})
+            steps.add(f'POST with own Origin → {own.status_code}')
+            assert own.status_code == 404, f'own Origin refused: {own.status_code}'
+            steps.add('Cross-site POST refused, same-site POST passed on ✓')
+            return 'pass', 'Cross-site POST refused', steps
+        except Exception as e:
+            steps.fail(e)
+            return 'fail', str(e), steps
+    check('Security', 'Cross-site POST refused', sec_cross_site_post)
 
     # --- Upload directory not directly web-accessible ------------------------
     def sec_upload_dir_not_web():
@@ -8648,14 +8707,14 @@ def customer_help():
 
 @app.route('/healthz')
 def healthz():
-    """Readiness probe — confirms the process is up and the database is reachable."""
+    """Readiness probe: the process is up and the database answers. Reveals nothing else."""
     from sqlalchemy import text as _text
     try:
         db.session.execute(_text('SELECT 1'))
-        admin_ok = Employee.query.filter_by(is_admin=True, is_active=True).count() > 0
-        return jsonify(status='ok', db='ok', admin=admin_ok), 200
-    except Exception as exc:
-        return jsonify(status='error', db='unreachable', error=str(exc)), 503
+        return jsonify(status='ok'), 200
+    except Exception:
+        app.logger.exception('healthz: database check failed')
+        return jsonify(status='error'), 503
 
 
 # ---------------------------------------------------------------------------
