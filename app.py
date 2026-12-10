@@ -1622,6 +1622,14 @@ def _require_ticket_access(customer, ticket):
         abort(403)
 
 
+def _is_support_reply(ticket):
+    """Whether a reply on the status page is one of the support team: from a
+    logged-in employee, unless the ticket is their own or an admin looks at the
+    page as a customer."""
+    return bool(current_user.is_authenticated and not session.get('view_as_customer_id')
+                and (current_user.email or '').lower() != ticket.submitter_email.lower())
+
+
 @app.route('/status/<token>')
 def ticket_status(token):
     ticket = Ticket.query.filter_by(token=token).first_or_404()
@@ -1652,8 +1660,8 @@ def ticket_status(token):
                            submitter_customer=submitter_customer,
                            submitter_employee=submitter_employee,
                            is_submitter=is_submitter,
-                           # not while an admin looks at the page as a customer
-                           ai_assistant=_ai_available() and not session.get('view_as_customer_id'))
+                           support_reply=_is_support_reply(ticket),
+                           ai_assistant=_ai_available() and _is_support_reply(ticket))
 
 
 @app.route('/status/<token>/reply', methods=['POST'])
@@ -1670,6 +1678,10 @@ def customer_reply(token):
     body = request.form.get('body', '').strip()
     if not body or body == '<p><br></p>':
         flash(_('Reply cannot be empty.'), 'danger')
+        return redirect(url_for('ticket_status', token=token))
+    if _is_support_reply(ticket):
+        if _post_employee_message(ticket, body, True, draft_form=f'reply:{token}'):
+            flash(_('Message added.'), 'success')
         return redirect(url_for('ticket_status', token=token))
     msg = Message(ticket_id=ticket.id, employee_id=None, body=body,
                   is_customer_visible=False, is_customer_reply=True)
@@ -2779,22 +2791,9 @@ def ticket_detail(ticket_id):
                            addable_customers=addable_customers)
 
 
-@app.route('/tickets/<int:ticket_id>/message')
-@login_required
-def message_form(ticket_id):
-    # Where the login leads back to if it expired while a message was being sent
-    return redirect(url_for('ticket_detail', ticket_id=ticket_id))
-
-
-@app.route('/tickets/<int:ticket_id>/message', methods=['POST'])
-@login_required
-def add_message(ticket_id):
-    ticket = db.session.get(Ticket, ticket_id) or abort(404)
-    body = request.form.get('body', '').strip()
-    if not body or body == '<p><br></p>':
-        flash(_('Message body cannot be empty.'), 'danger')
-        return redirect(url_for('ticket_detail', ticket_id=ticket_id))
-    is_visible = request.form.get('is_customer_visible') == 'on'
+def _post_employee_message(ticket, body, is_visible, draft_form):
+    """Store a message of the logged-in employee with the file of the request and
+    send the mails. False if the file could not be saved; nothing is stored then."""
     msg = Message(ticket_id=ticket.id, employee_id=current_user.id,
                   body=body, is_customer_visible=is_visible)
     db.session.add(msg)
@@ -2807,7 +2806,7 @@ def add_message(ticket_id):
             original_name = secure_filename(f.filename)
             ext = os.path.splitext(original_name)[1]
             stored_name = f'{uuid.uuid4().hex}{ext}'
-            upload_dir = os.path.join(app.config['UPLOAD_FOLDER'], str(ticket_id))
+            upload_dir = os.path.join(app.config['UPLOAD_FOLDER'], str(ticket.id))
             os.makedirs(upload_dir, exist_ok=True)
             filepath = os.path.join(upload_dir, stored_name)
             f.save(filepath)
@@ -2820,13 +2819,13 @@ def add_message(ticket_id):
             db.session.rollback()
             app.logger.warning(f'Inline file upload failed: {e}')
             flash(_('File upload failed.'), 'danger')
-            return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+            return False
 
     log_event(ticket, 'message_added',
               to_value='visible' if is_visible else 'internal',
               actor_id=current_user.id)
     db.session.commit()
-    _draft_accepted(f'ticket:{ticket.id}')
+    _draft_accepted(draft_form)
     plain     = _html_to_text(body)
     mentioned = set(re.findall(r'data-mention="([^"]+)"', body))
     mail_files = _message_mail_files(msg) if is_visible else None
@@ -2845,6 +2844,27 @@ def add_message(ticket_id):
         author=author,
     )
     notify_mentions(ticket, mentioned, sender_id=current_user.id)
+    return True
+
+
+@app.route('/tickets/<int:ticket_id>/message')
+@login_required
+def message_form(ticket_id):
+    # Where the login leads back to if it expired while a message was being sent
+    return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+
+
+@app.route('/tickets/<int:ticket_id>/message', methods=['POST'])
+@login_required
+def add_message(ticket_id):
+    ticket = db.session.get(Ticket, ticket_id) or abort(404)
+    body = request.form.get('body', '').strip()
+    if not body or body == '<p><br></p>':
+        flash(_('Message body cannot be empty.'), 'danger')
+        return redirect(url_for('ticket_detail', ticket_id=ticket_id))
+    is_visible = request.form.get('is_customer_visible') == 'on'
+    if not _post_employee_message(ticket, body, is_visible, draft_form=f'ticket:{ticket.id}'):
+        return redirect(url_for('ticket_detail', ticket_id=ticket_id))
     flash(_('Message added.'), 'success')
     return redirect(url_for('ticket_detail', ticket_id=ticket_id))
 
@@ -5777,6 +5797,38 @@ def _run_admin_tests():
             return 'pass', 'AI on the status page only for employees', steps
         return _with_ticket('[test] AI status page', body)
     check('Functional: Ticket', 'Writing assistant on the status page', func_ticket_ai_status_page)
+
+    def func_ticket_status_page_reply():
+        from unittest.mock import MagicMock, patch
+
+        def body(t, steps):
+            uid = current_user.id
+            staff = app.test_client()
+            with staff.session_transaction() as sess:
+                sess['_user_id'] = str(uid)
+                sess['_fresh']   = True
+            mail = MagicMock()
+            module = sys.modules[_run_admin_tests.__module__]
+            with patch.object(module, 'notify_submitter_update', mail), \
+                    patch.object(module, 'notify_watchers'), \
+                    patch.object(module, 'notify_assignee_customer_reply'):
+                with app.app_context():
+                    staff.post(f'/status/{t.token}/reply', data={'body': '<p>From support</p>'})
+                    msg = Message.query.filter_by(ticket_id=t.id).one()
+                    assert msg.employee_id == uid and msg.is_customer_visible \
+                        and not msg.is_customer_reply, 'not stored as a support reply'
+                    steps.add('Reply of an employee stored as support reply ✓')
+                    assert mail.call_count == 1
+                    steps.add('Submitter is mailed (not really sent) ✓')
+                with app.app_context():
+                    app.test_client().post(f'/status/{t.token}/reply', data={'body': '<p>Thanks</p>'})
+                    if app.config['PUBLIC_TICKETS']:
+                        assert Message.query.filter_by(ticket_id=t.id, is_customer_reply=True).count() == 1
+                        assert mail.call_count == 1
+                        steps.add('Reply without employee login stays a customer reply ✓')
+            return 'pass', 'Replies on the status page are attributed correctly', steps
+        return _with_ticket('[test] Status page reply', body)
+    check('Functional: Ticket', 'Replies on the status page', func_ticket_status_page_reply)
 
     def func_ticket_list_formatting():
         def body(t, steps):
