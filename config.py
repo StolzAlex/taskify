@@ -80,6 +80,12 @@ class Config:
     # Session cookies are not sent with cross-site POSTs (basic CSRF protection)
     SESSION_COOKIE_SAMESITE  = 'Lax'
     REMEMBER_COOKIE_SAMESITE = 'Lax'
+    # Cookies only over HTTPS; set SESSION_COOKIE_SECURE=false for plain-HTTP local use
+    SESSION_COOKIE_SECURE  = os.environ.get('SESSION_COOKIE_SECURE', 'true').lower() == 'true'
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+
+    # Optional: when set, the first-admin setup page needs ?token=<this value>
+    SETUP_TOKEN = os.environ.get('SETUP_TOKEN', '').strip()
 
     # Public address, used for links in mails sent outside a web request
     APP_BASE_URL = os.environ.get('APP_BASE_URL', '')

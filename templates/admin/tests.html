@@ -5,15 +5,24 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h3 mb-0">{{ _('System Tests') }}</h1>
   <div class="d-flex gap-2">
-    <a href="{{ url_for('admin_tests') }}" class="btn btn-outline-secondary btn-sm">
-      <i class="bi bi-arrow-clockwise me-1"></i>{{ _('Re-run') }}
-    </a>
+    <form method="post" action="{{ url_for('admin_tests') }}" class="m-0">
+      <button type="submit" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-clockwise me-1"></i>{{ _('Re-run') }}
+      </button>
+    </form>
     <a href="{{ url_for('admin_employees') }}" class="btn btn-outline-secondary btn-sm">
       <i class="bi bi-arrow-left me-1"></i>{{ _('Back') }}
     </a>
   </div>
 </div>
 
+{% if results is none %}
+{# Tests write to the database, so they only start on an explicit POST #}
+<form method="post" action="{{ url_for('admin_tests') }}" class="text-center py-5">
+  <p class="text-muted">{{ _('The tests write test data to the database and clean it up afterwards.') }}</p>
+  <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill me-1"></i>{{ _('Run tests') }}</button>
+</form>
+{% else %}
 {# ── Summary bar ─────────────────────────────────────────────────────────── #}
 <div class="row g-2 mb-4">
   {% set n_pass = counts.get('pass', 0) %}
@@ -157,6 +166,8 @@
   </div>
 </div>
 {% endfor %}
+{% endif %}
+
 {% endif %}
 
 <script>
