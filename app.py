@@ -1651,7 +1651,9 @@ def ticket_status(token):
                            current_customer=customer,
                            submitter_customer=submitter_customer,
                            submitter_employee=submitter_employee,
-                           is_submitter=is_submitter)
+                           is_submitter=is_submitter,
+                           # not while an admin looks at the page as a customer
+                           ai_assistant=_ai_available() and not session.get('view_as_customer_id'))
 
 
 @app.route('/status/<token>/reply', methods=['POST'])
@@ -5753,6 +5755,45 @@ def _run_admin_tests():
             return 'pass', 'AI functions are recognisable as such', steps
         return _with_ticket('[test] AI marking', body)
     check('Functional: Ticket', 'AI functions marked as AI', func_ticket_ai_marked)
+
+    def func_ticket_ai_status_page():
+        if not _ai_available():
+            return 'info', 'AI features are switched off (for the app or your account)', []
+
+        def body(t, steps):
+            staff = app.test_client()
+            with staff.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            with app.app_context():
+                page = staff.get(f'/status/{t.token}').get_data(as_text=True)
+            assert 'id="aiReplyBtn"' in page and f'/tickets/{t.id}/ai/suggest' in page
+            steps.add('Writing assistant for employees on the status page ✓')
+            with app.app_context():
+                page = app.test_client().get(f'/status/{t.token}',
+                                             follow_redirects=True).get_data(as_text=True)
+            assert 'aiReplyBtn' not in page and '/ai/suggest' not in page
+            steps.add('Nothing of it without an employee login ✓')
+            return 'pass', 'AI on the status page only for employees', steps
+        return _with_ticket('[test] AI status page', body)
+    check('Functional: Ticket', 'Writing assistant on the status page', func_ticket_ai_status_page)
+
+    def func_ticket_list_formatting():
+        def body(t, steps):
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            with app.app_context():
+                page = c.get(f'/tickets/{t.id}').get_data(as_text=True)
+                css = c.get('/static/style.css').get_data(as_text=True)
+            assert '.message-body li[data-list="bullet"]' in css
+            steps.add('Bullet lists are shown with bullets ✓')
+            assert 'paste.js' in page
+            steps.add('Pasted paragraphs keep their gap (script loaded) ✓')
+            return 'pass', 'Lists and pasted paragraphs keep their form', steps
+        return _with_ticket('[test] List formatting', body)
+    check('Functional: Ticket', 'Formatting of lists and pasted text', func_ticket_list_formatting)
 
     def func_ai_own_prompts():
         if not app.config.get('AI_ENABLED'):

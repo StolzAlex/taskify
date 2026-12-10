@@ -123,6 +123,9 @@
               id="replyForm" enctype="multipart/form-data">
           <input type="hidden" name="body" id="replyBody">
           <div id="quill-reply" style="min-height: 120px;" class="mb-3"></div>
+          {% if ai_assistant %}
+          {% include '_ai_assistant.html' %}
+          {% endif %}
           <div class="mb-3">
             <label class="form-label small text-muted">
               <i class="bi bi-paperclip me-1"></i>{{ _('Attach file') }}
@@ -213,6 +216,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
+<script src="{{ url_for('static', filename='paste.js') }}"></script>
 <script>
   // Quill only exists on open/in-progress tickets
   var replyQuill = null;
@@ -242,6 +246,11 @@
     replyQuill.on('text-change', function () {
       replyQuill.root.classList.remove('is-invalid');
     });
+
+    {% if ai_assistant and ticket.status not in ('resolved', 'closed') %}
+    {% include '_ai_script.html' %}
+    aiReplyAssistant(replyQuill, '{{ url_for("ai_suggest_reply", ticket_id=ticket.id) }}');
+    {% endif %}
 
     Drafts.attach({
       key: {{ draft_key('reply:' ~ ticket.token)|tojson }}, quill: replyQuill,

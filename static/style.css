@@ -317,6 +317,26 @@ code { --bs-code-color: var(--bs-secondary-color); }
   margin-bottom: 0;
 }
 
+/* The editor stores bullet lists as <ol> too, and indented items as classes */
+.ticket-body li[data-list="bullet"],
+.message-body li[data-list="bullet"] { list-style-type: disc; }
+.ticket-body li.ql-indent-1,
+.message-body li.ql-indent-1 { margin-left: 1.5rem; }
+.ticket-body li.ql-indent-2,
+.message-body li.ql-indent-2 { margin-left: 3rem; }
+.ticket-body li.ql-indent-3,
+.message-body li.ql-indent-3 { margin-left: 4.5rem; }
+.ticket-body li.ql-indent-4,
+.message-body li.ql-indent-4 { margin-left: 6rem; }
+.ticket-body li.ql-indent-5,
+.message-body li.ql-indent-5 { margin-left: 7.5rem; }
+.ticket-body li.ql-indent-6,
+.message-body li.ql-indent-6 { margin-left: 9rem; }
+.ticket-body li.ql-indent-7,
+.message-body li.ql-indent-7 { margin-left: 10.5rem; }
+.ticket-body li.ql-indent-8,
+.message-body li.ql-indent-8 { margin-left: 12rem; }
+
 .ticket-body pre.ql-syntax,
 .message-body pre.ql-syntax,
 .ticket-body .ql-code-block-container,

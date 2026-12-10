@@ -61,6 +61,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
+<script src="{{ url_for('static', filename='paste.js') }}"></script>
 <script>
   const quill = new Quill('#quill-editor', {
     theme: 'snow',
