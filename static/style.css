@@ -924,6 +924,25 @@ body {
 .card > .card-header:not(.p-0) > div > .btn:not(.btn-link) { border-radius: 50rem; padding-inline: .9rem; }
 .card > .card-header:not(.p-0) .btn:focus-visible { box-shadow: 0 0 0 .18rem rgba(255, 255, 255, .5); }
 
+/* Switch on a panel header: one track, the selected side filled white */
+.role-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 50rem;
+  background: rgba(255, 255, 255, .16);
+}
+.role-switch a {
+  padding: .2rem .8rem;
+  border-radius: 50rem;
+  font-size: .8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.role-switch a:hover { background: rgba(255, 255, 255, .16); }
+.role-switch a:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.card > .card-header:not(.p-0) .role-switch a.active { background: #fff; color: #0f3f87 !important; }
+
 /* ── Slim menu bar ─────────────────────────────────────────────────────────── */
 
 .app-navbar {

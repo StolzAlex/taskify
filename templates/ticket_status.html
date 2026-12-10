@@ -117,12 +117,11 @@
       <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
         <h6 class="mb-0"><i class="bi bi-reply me-1"></i>{{ _('Reply') }}</h6>
         {% if own_ticket %}
-        <div class="btn-group btn-group-sm" role="group" aria-label="{{ _('Reply as') }}">
+        <div class="role-switch" role="group" aria-label="{{ _('Reply as') }}">
           {% for support, url, label in [
                (false, url_for('ticket_status', token=ticket.token), _('As submitter')),
                (true, url_for('ticket_status', token=ticket.token, **{'as': 'support'}), _('As support'))] %}
-          <a class="btn {{ 'btn-secondary active' if support == support_reply else 'btn-outline-secondary' }}"
-             href="{{ url }}" {% if support == support_reply %}aria-current="true"{% endif %}>{{ label }}</a>
+          <a href="{{ url }}" {% if support == support_reply %}class="active" aria-current="true"{% endif %}>{{ label }}</a>
           {% endfor %}
         </div>
         {% endif %}
