@@ -209,3 +209,7 @@ Jedes Ticket kann über die Seitenleiste einem **Projekt** zugewiesen werden. Al
 Wählen Sie ein Projekt aus dem Dropdown *Projekt* in der Seitenleiste und bestätigen Sie. Wählen Sie *— Kein Projekt —*, um die Zuweisung zu entfernen.
 
 Die Seitenleiste zeigt „Sichtbar für alle Kunden in **Projektname**", wenn ein Projekt gesetzt ist.
+
+## Ticket anlegen
+
+**Neues Ticket** führt zum Formular. Unter **Für wen?** wählen Sie einen Kunden oder tippen eine E-Mail-Adresse ein; leer heißt für Sie selbst. **Intern** verbirgt das Ticket vor Kunden. Bei einem Ticket für jemand anderen entscheidet das Häkchen **Kunden per E-Mail benachrichtigen**, ob eine Bestätigung verschickt wird.

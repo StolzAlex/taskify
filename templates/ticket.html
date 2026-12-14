@@ -302,6 +302,9 @@
             {% elif ev.event_type == 'ticket_created' %}
               <i class="bi bi-plus-circle text-success mt-1 flex-shrink-0"></i>
               <span class="flex-grow-1">
+                {% if ev.actor and ev.actor.email|lower != ticket.submitter_email|lower %}
+                  <strong>{{ ev.actor.username }}</strong> {{ _('created this ticket for %(name)s', name=ev.to_value) }}
+                {% else %}
                 {% if submitter_customer %}
                   <strong>{{ submitter_customer.name }}</strong>
                 {% elif submitter_employee %}
@@ -310,6 +313,7 @@
                   <strong>{{ ev.to_value or ticket.submitter_email }}</strong>
                 {% endif %}
                 {{ _('submitted this ticket') }}
+                {% endif %}
               </span>
             {% elif ev.event_type in ('message_added', 'email_received') %}
               <i class="bi bi-chat-left-text text-primary mt-1 flex-shrink-0"></i>

@@ -209,3 +209,7 @@ Every ticket can be linked to a **project** from the sidebar. All customers who 
 Select a project from the *Project* dropdown in the sidebar and confirm. Select *— No project —* to remove the assignment.
 
 The sidebar shows "Visible to all customers in **ProjectName**" when a project is set.
+
+## Creating a ticket
+
+**New Ticket** opens the form. Under **For whom?** choose a customer or type an e-mail address; empty means yourself. **Internal** hides the ticket from customers. For a ticket on somebody's behalf, **Tell the customer by e-mail** decides whether a confirmation is sent.

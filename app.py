@@ -1223,7 +1223,7 @@ def _kept_from(ticket, address):
     return ticket.is_internal and not _mail_employee((address or '').strip().lower())
 
 
-def notify_submitter_confirmation(ticket):
+def notify_submitter_confirmation(ticket, opened_for_them=False):
     if _kept_from(ticket, ticket.submitter_email):
         return
     if not _wants_auto_mail(ticket.submitter_email):
@@ -1241,7 +1241,8 @@ def notify_submitter_confirmation(ticket):
         online = _can_view_online(ticket.submitter_email)
         notes = [_("We'll keep you updated by email."), None if online else _reply_hint()]
         text, html_body = _compose_mail(
-            ticket, _('Thank you for submitting your support request.'),
+            ticket, _('We have opened a support ticket for you.') if opened_for_them
+            else _('Thank you for submitting your support request.'),
             status_url if online else None, _('View ticket status'),
             note=' '.join(filter(None, notes)))
         send_email(
@@ -1787,23 +1788,35 @@ def submit():
         return redirect(url_for('login'))
     # An admin previewing a customer must see exactly the customer's form
     is_staff = current_user.is_authenticated and not customer
+    # Staff may write for a customer, who is chosen from the list or typed in
+    customers = []
     if is_staff:
         all_projects = Group.query.order_by(Group.name).all()
+        customers = Customer.query.filter_by(is_active=True).order_by(Customer.name).all()
     else:
         all_projects = None
     customer_projects = list(customer.groups) if customer else []
     if request.method == 'POST':
+        on_behalf = request.form.get('on_behalf', '').strip().lower() if is_staff else ''
+        if on_behalf == (current_user.is_authenticated and current_user.email.lower()):
+            on_behalf = ''
+        internal = is_staff and request.form.get('internal') == '1'
         if current_user.is_authenticated:
-            email = current_user.email
+            email = on_behalf or current_user.email
         elif customer:
             email = customer.email
         else:
             email = request.form.get('email', '').strip()
         subject = request.form.get('subject', '').strip()
         body = request.form.get('body', '').strip()
+        error = None
         if not email or not subject or not body:
-            flash(_('All fields are required.'), 'danger')
-            return render_template('submit.html', customer=customer,
+            error = _('All fields are required.')
+        elif on_behalf and not re.fullmatch(r'[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+', on_behalf):
+            error = _('"For whom" needs one e-mail address.')
+        if error:
+            flash(error, 'danger')
+            return render_template('submit.html', customer=customer, customers=customers,
                                    customer_projects=customer_projects,
                                    all_projects=all_projects)
         # Staff choose the project; a customer's only project follows from the
@@ -1815,22 +1828,38 @@ def submit():
         elif customer and not current_user.is_authenticated and len(customer_projects) == 1:
             group_id = customer_projects[0].id
         ticket = Ticket(submitter_email=email, subject=subject, body=body,
-                        locale=get_locale_selector(), group_id=group_id)
+                        # not the language of the employee's screen
+                        locale=_ticket_locale(subject, body) if on_behalf else get_locale_selector(),
+                        group_id=group_id, is_internal=internal)
         db.session.add(ticket)
         db.session.commit()
         _draft_accepted('new')
-        if current_user.is_authenticated:
+        if on_behalf:
+            submitter_display = sender_name(email)
+        elif current_user.is_authenticated:
             submitter_display = current_user.username
         elif customer:
             submitter_display = customer.name
         else:
             submitter_display = email
-        log_event(ticket, 'ticket_created', to_value=submitter_display)
+        log_event(ticket, 'ticket_created', to_value=submitter_display,
+                  actor_id=current_user.id if current_user.is_authenticated else None)
         db.session.commit()
-        notify_submitter_confirmation(ticket)
+        if not on_behalf:
+            notify_submitter_confirmation(ticket)
+        elif request.form.get('notify') == '1':
+            # Asked for by the employee, so also while automatic mails are off
+            chosen = _customer_auto_mails_override.set(True)
+            try:
+                notify_submitter_confirmation(ticket, opened_for_them=True)
+            finally:
+                _customer_auto_mails_override.reset(chosen)
         told = notify_responsible_new_ticket(
             ticket, current_user.id if current_user.is_authenticated else None)
         notify_new_ticket_addresses(ticket, skip=told)
+        if is_staff:
+            flash(_('Ticket #%(id)s has been created.', id=ticket.id), 'success')
+            return redirect(url_for('ticket_detail', ticket_id=ticket.id))
         flash(
             Markup(_('Your ticket has been submitted! Track it at'
                      ' <a href="%(url)s">/status/%(token)s\u2026</a>',
@@ -1839,7 +1868,7 @@ def submit():
             'success'
         )
         return redirect(url_for('submit'))
-    return render_template('submit.html', customer=customer,
+    return render_template('submit.html', customer=customer, customers=customers,
                            customer_projects=customer_projects,
                            all_projects=all_projects)
 
@@ -8319,6 +8348,37 @@ def _run_admin_tests():
             return 'pass', 'Internal tickets stay with the staff', steps
         return _with_customer('internal', body)
     check('Security', 'Internal tickets', internal_tickets)
+
+    def staff_ticket_for_customer():
+        from unittest.mock import patch
+
+        def body(cust, steps):
+            me = Employee.query.filter_by(is_active=True).first()
+            subject = f'Sentinel on behalf {uuid.uuid4().hex[:8]}'
+            client = app.test_client()
+            with client.session_transaction() as s:
+                s['_user_id'], s['_fresh'] = str(me.id), True
+            try:
+                for internal, mails in (('', True), ('1', False)):
+                    with patch('app.send_email') as mock_send:
+                        response = client.post('/', data={
+                            'on_behalf': cust.email, 'subject': subject, 'body': '<p>x</p>',
+                            'notify': '1', 'internal': internal})
+                    t = Ticket.query.filter_by(subject=subject).order_by(Ticket.id.desc()).first()
+                    assert response.location.endswith(f'/tickets/{t.id}'), response.location
+                    assert t.submitter_email == cust.email and t.is_internal is bool(internal)
+                    told = any(c.kwargs['recipients'] == [cust.email]
+                               for c in mock_send.call_args_list)
+                    assert told is mails, (internal, told)
+                steps.add('Ticket belongs to the customer, internal ones stay unmailed ✓')
+            finally:
+                for t in Ticket.query.filter_by(subject=subject).all():
+                    TicketEvent.query.filter_by(ticket_id=t.id).delete()
+                    db.session.delete(t)
+                db.session.commit()
+            return 'pass', 'Staff can open tickets for customers', steps
+        return _with_customer('onbehalf', body)
+    check('Functional: Accounts', 'Ticket for a customer', staff_ticket_for_customer)
 
     def ticket_language():
         from unittest.mock import patch

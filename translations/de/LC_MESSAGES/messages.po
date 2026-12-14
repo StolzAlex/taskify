@@ -2841,3 +2841,30 @@ msgstr "alle Kunden von %(project)s"
 
 msgid "Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them."
 msgstr "Bisher sehen konnten es: %(names)s. Was sie schon gelesen oder per E-Mail erhalten haben, bleibt ihnen."
+
+msgid "We have opened a support ticket for you."
+msgstr "Wir haben ein Support-Ticket für Sie angelegt."
+
+msgid "\"For whom\" needs one e-mail address."
+msgstr "Bei „Für wen?“ wird genau eine E-Mail-Adresse gebraucht."
+
+msgid "Ticket #%(id)s has been created."
+msgstr "Ticket #%(id)s wurde angelegt."
+
+msgid "For whom?"
+msgstr "Für wen?"
+
+msgid "Customer or e-mail address; empty: myself"
+msgstr "Kunde oder E-Mail-Adresse; leer: für mich"
+
+msgid "Internal: customers do not see it"
+msgstr "Intern: Kunden sehen es nicht"
+
+msgid "Tell the customer by e-mail"
+msgstr "Kunden per E-Mail benachrichtigen"
+
+msgid "Create Ticket"
+msgstr "Ticket anlegen"
+
+msgid "created this ticket for %(name)s"
+msgstr "hat dieses Ticket für %(name)s angelegt"

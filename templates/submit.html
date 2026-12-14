@@ -8,8 +8,13 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-xl-10 col-xxl-9">
+    {% set staff = all_projects is not none %}
+    {% if staff %}
+    <h1 class="h3 mb-4">{{ _('New Ticket') }}</h1>
+    {% else %}
     <h1 class="h3 mb-1">{{ _('Submit a Support Ticket') }}</h1>
     <p class="text-muted mb-4">{{ _("Fill in the form below and we'll get back to you by email.") }}</p>
+    {% endif %}
 
     <div class="card shadow-sm">
       <div class="card-body p-4">
@@ -17,6 +22,19 @@
         <form method="post" novalidate id="submitForm" class="submit-form">
           {% set prefill_email = current_user.email if current_user.is_authenticated else (current_customer.email if current_customer else '') %}
           <div class="row g-3 mb-3">
+          {% if staff %}
+          <div class="col-md">
+            <label for="on_behalf" class="form-label fw-semibold">{{ _('For whom?') }}</label>
+            <input type="email" class="form-control" id="on_behalf" name="on_behalf" list="customerList"
+                   autocomplete="off" placeholder="{{ _('Customer or e-mail address; empty: myself') }}"
+                   value="{{ request.form.on_behalf or '' }}">
+            <datalist id="customerList">
+              {% for c in customers %}
+              <option value="{{ c.email }}" data-project="{{ c.groups[0].id if c.groups|length == 1 }}">{{ c.name }}</option>
+              {% endfor %}
+            </datalist>
+          </div>
+          {% else %}
           <div class="col-md">
             <label for="email" class="form-label fw-semibold">{{ _('Your Email') }} <span class="text-danger">*</span></label>
             <input type="email" class="form-control" id="email" name="email" required
@@ -24,6 +42,7 @@
                    value="{{ prefill_email or request.form.email or '' }}"
                    {{ 'readonly' if prefill_email }}>
           </div>
+          {% endif %}
           {% if all_projects %}
           <div class="col-md-5">
             <label for="group_id" class="form-label fw-semibold">{{ _('Project') }}</label>
@@ -49,8 +68,22 @@
             <div id="quill-editor" style="min-height: 180px;">{{ request.form.body|clean_html }}</div>
             <input type="hidden" name="body" id="body">
           </div>
+          {% if staff %}
+          <div class="d-flex flex-wrap gap-4 mb-3">
+            <div class="form-check">
+              <input type="checkbox" class="form-check-input" id="internal" name="internal" value="1"
+                     {{ 'checked' if request.form.internal }}>
+              <label class="form-check-label" for="internal"><i class="bi bi-lock me-1"></i>{{ _('Internal: customers do not see it') }}</label>
+            </div>
+            <div class="form-check d-none" id="notifyBox">
+              <input type="checkbox" class="form-check-input" id="notify" name="notify" value="1"
+                     {{ 'checked' if request.method == 'GET' or request.form.notify }}>
+              <label class="form-check-label" for="notify">{{ _('Tell the customer by e-mail') }}</label>
+            </div>
+          </div>
+          {% endif %}
           <button type="submit" class="btn btn-primary px-4">
-            <i class="bi bi-send me-1"></i>{{ _('Submit Ticket') }}
+            <i class="bi bi-send me-1"></i>{{ _('Create Ticket') if staff else _('Submit Ticket') }}
           </button>
         </form>
       </div>
@@ -91,9 +124,26 @@
   });
 
   Drafts.attach({
-    key: {{ draft_key('new')|tojson }}, quill: quill, fields: ['email', 'subject', 'group_id'],
+    key: {{ draft_key('new')|tojson }}, quill: quill, fields: ['email', 'on_behalf', 'subject', 'group_id'],
     form: document.getElementById('submitForm'),
     notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
   });
+
+  // Staff writing for somebody: offer the mail, preselect their only project
+  const forWhom = document.getElementById('on_behalf');
+  if (forWhom) {
+    const internal = document.getElementById('internal');
+    const update = function () {
+      const address = forWhom.value.trim().toLowerCase();
+      document.getElementById('notifyBox').classList.toggle('d-none', !address || internal.checked);
+      const known = Array.from(document.querySelectorAll('#customerList option'))
+        .find(o => o.value.toLowerCase() === address);
+      const project = document.getElementById('group_id');
+      if (known && known.dataset.project && project && !project.value) project.value = known.dataset.project;
+    };
+    forWhom.addEventListener('input', update);
+    internal.addEventListener('change', update);
+    update();
+  }
 </script>
 {% endblock %}
