@@ -2835,3 +2835,9 @@ msgstr "Noch nicht Eingeladene markieren"
 
 msgid "Send a link to set the password to the selected customers not yet invited? Number: "
 msgstr "Den ausgewählten, noch nicht eingeladenen Kunden einen Link zum Setzen des Passworts schicken? Anzahl: "
+
+msgid "all customers of %(project)s"
+msgstr "alle Kunden von %(project)s"
+
+msgid "Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them."
+msgstr "Bisher sehen konnten es: %(names)s. Was sie schon gelesen oder per E-Mail erhalten haben, bleibt ihnen."

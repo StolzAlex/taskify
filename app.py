@@ -1341,6 +1341,20 @@ def _customer_events(ticket_ids):
 
 
 @app.template_global()
+def customers_with_sight(ticket):
+    """Who outside the staff can see this ticket, in words."""
+    found = []
+    submitter = ticket.submitter_email.strip().lower()
+    if not _mail_employee(submitter) and submitter != 'mantis-import@taskify.local':
+        found.append(sender_name(ticket.submitter_email))
+    found += [w.customer.name for w in ticket.watches
+              if w.customer and w.customer.name not in found]
+    if ticket.group and ticket.group.shared_tickets:
+        found.append(_('all customers of %(project)s', project=ticket.group.name))
+    return found
+
+
+@app.template_global()
 def feed_day(when):
     """The heading of a day in the activity feed (stored times are UTC)."""
     age = (datetime.utcnow().date() - when.date()).days
@@ -8295,6 +8309,8 @@ def _run_admin_tests():
                     assert not mock_send.called, 'customer was mailed'
                 steps.add('No mail to the customer ✓')
                 t.is_internal = False
+                assert customers_with_sight(t) == [cust.name], customers_with_sight(t)
+                steps.add('Who could see it is named ✓')
                 assert _customer_may_access(cust, t)
                 steps.add('Visible again when released ✓')
             finally:

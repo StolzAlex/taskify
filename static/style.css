@@ -1591,3 +1591,9 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 /* ── Recent activity on the dashboard: one line per entry ──────────────────── */
 .dash-feed .activity-feed .feed-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dash-feed .activity-feed :is(time, .feed-number) { flex: 0 0 2.4rem; text-align: right; }
+
+/* Tickets customers do not see are tinted amber, with a stripe on the left */
+tr.ticket-internal { --bs-table-bg: rgba(255, 193, 7, .16); }
+tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
+.internal-ticket { background: rgba(255, 193, 7, .12); box-shadow: inset 4px 0 0 #e0a800; }
+.internal-lock { color: #b58100; }

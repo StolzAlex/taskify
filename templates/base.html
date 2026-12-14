@@ -19,7 +19,8 @@
 <nav class="navbar navbar-expand-md app-navbar sticky-top">
   <div class="container-xl">
     <a class="navbar-brand fw-bold"
-       href="{{ url_for('submit') if (public_tickets or current_user.is_authenticated or current_customer) else url_for('login') }}">
+       {# home: the ticket list of whoever is logged in; visitors come to write #}
+       href="{{ url_for('customer_dashboard') if current_customer else url_for('dashboard') if current_user.is_authenticated else url_for('submit') if public_tickets else url_for('login') }}">
       <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="30" height="30"
            class="d-inline-block align-text-bottom me-2">{{ app_name }}
     </a>

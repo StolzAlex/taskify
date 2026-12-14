@@ -31,12 +31,18 @@
           <button type="button" id="replyJump" class="btn btn-sm text-nowrap">
             <i class="bi bi-reply me-1"></i>{{ _('Reply') }}
           </button>
+          {% if ticket.is_internal %}
+            {% set question = _('Let customers see this ticket?') %}
+          {% else %}
+            {% set sight = customers_with_sight(ticket) %}
+            {% set question = _('Hide this ticket from customers?') ~ ('\n\n' ~ _('Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them.', names=sight|join(', ')) if sight else '') %}
+          {% endif %}
           <form method="post" action="{{ url_for('set_ticket_internal', ticket_id=ticket.id) }}"
-                onsubmit="return confirm({{ (_('Let customers see this ticket?') if ticket.is_internal else _('Hide this ticket from customers?'))|js_attr }})">
+                onsubmit="return confirm({{ question|js_attr }})">
             <input type="hidden" name="internal" value="{{ '0' if ticket.is_internal else '1' }}">
-            <button type="submit" class="btn btn-sm text-nowrap {{ 'btn-secondary' if ticket.is_internal else '' }}"
+            <button type="submit" class="btn btn-sm text-nowrap {{ 'btn-warning' if ticket.is_internal else '' }}"
                     title="{{ _('Internal ticket: customers neither see it nor get e-mails about it') if ticket.is_internal else _('Make internal') }}">
-              <i class="bi {{ 'bi-lock-fill me-1' if ticket.is_internal else 'bi-unlock' }}"></i>{{ _('Internal') if ticket.is_internal }}
+              <i class="bi {{ 'bi-lock-fill' if ticket.is_internal else 'bi-unlock' }}"></i>
             </button>
           </form>
           <span class="badge bg-{{ ticket.status_badge }} fs-6">
@@ -44,7 +50,7 @@
           </span>
         </div>
       </div>
-      <div class="card-body">
+      <div class="card-body{{ ' internal-ticket' if ticket.is_internal }}">
         <p class="text-muted small mb-2">
           <i class="bi bi-person me-1"></i>
           {% if submitter_customer %}

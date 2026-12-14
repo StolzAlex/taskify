@@ -118,11 +118,11 @@
       </thead>
       <tbody>
         {% for ticket in tickets %}
-        <tr>
+        <tr{% if ticket.is_internal %} class="ticket-internal"{% endif %}>
           <td class="text-muted small text-center">{{ ticket.id }}</td>
           <td>
             <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}" class="text-decoration-none fw-semibold">
-              {% if ticket.is_internal %}<i class="bi bi-lock-fill text-muted me-1" title="{{ _('Internal') }}"></i>{% endif %}{{ ticket.internal_title or ticket.subject }}
+              {% if ticket.is_internal %}<i class="bi bi-lock-fill internal-lock me-1" title="{{ _('Internal ticket: customers neither see it nor get e-mails about it') }}"></i>{% endif %}{{ ticket.internal_title or ticket.subject }}
             </a>
             {% if ticket.internal_title and ticket.internal_title != ticket.subject %}
             <div class="small text-muted">{{ ticket.subject }}</div>

@@ -32,7 +32,7 @@
           {{ status_label(ticket.status) }}
         </span>
       </div>
-      <div class="card-body">
+      <div class="card-body{{ ' internal-ticket' if ticket.is_internal }}">
         <p class="text-muted small mb-2">
           <i class="bi bi-person me-1"></i>
           {% if submitter_customer %}
