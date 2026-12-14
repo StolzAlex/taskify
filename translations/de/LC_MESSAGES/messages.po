@@ -2868,3 +2868,18 @@ msgstr "Ticket anlegen"
 
 msgid "created this ticket for %(name)s"
 msgstr "hat dieses Ticket für %(name)s angelegt"
+
+msgid "With a project, mails from senders of the domain who are in no project yet go into it. Customers who see all tickets of that project can read them."
+msgstr "Ist ein Projekt gewählt, landen Mails von Absendern der Domain, die noch in keinem Projekt sind, darin. Kunden, die alle Tickets dieses Projekts sehen, können sie lesen."
+
+msgid "Saved."
+msgstr "Gespeichert."
+
+msgid "Mails from every sender are accepted at the moment, so the list only decides the project. Set INBOUND_CUSTOMERS_ONLY=true to restrict them."
+msgstr "Derzeit werden Mails aller Absender angenommen, die Liste bestimmt also nur das Projekt. Zum Einschränken INBOUND_CUSTOMERS_ONLY=true setzen."
+
+msgid "made internal"
+msgstr "intern gemacht"
+
+msgid "released to customers"
+msgstr "für Kunden freigegeben"

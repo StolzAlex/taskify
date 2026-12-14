@@ -52,7 +52,9 @@ from config import Config, database_url
 from sqlalchemy import event
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import flag_modified
+from sqlalchemy.schema import CreateTable
 from models import db, Employee, Customer, CustomerEmail, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
 
 app = Flask(__name__)
@@ -1052,7 +1054,7 @@ def _over_sender_limit(ticket):
     public form from flooding a stranger's mailbox.
     """
     recent = Ticket.query.filter(
-        db.func.lower(Ticket.submitter_email) == ticket.submitter_email.lower(),
+        Ticket.submitter_email == ticket.submitter_email.lower(),
         Ticket.created_at >= datetime.utcnow() - timedelta(hours=1),
     ).count()
     return recent > app.config['CONFIRMATION_LIMIT_PER_HOUR']
@@ -1327,8 +1329,6 @@ def _customer_map(addresses):
 def _customer_events(ticket_ids):
     """The latest activity on these tickets which their customer may know of:
     nothing about internal notes."""
-    if not ticket_ids:
-        return []
     return (TicketEvent.query
             .filter(
                 TicketEvent.ticket_id.in_(ticket_ids),
@@ -1817,6 +1817,7 @@ def submit():
         if error:
             flash(error, 'danger')
             return render_template('submit.html', customer=customer, customers=customers,
+                                   domain_projects=_domain_projects() if is_staff else {},
                                    customer_projects=customer_projects,
                                    all_projects=all_projects)
         # Staff choose the project; a customer's only project follows from the
@@ -1870,6 +1871,7 @@ def submit():
         return redirect(url_for('submit'))
     return render_template('submit.html', customer=customer, customers=customers,
                            customer_projects=customer_projects,
+                           domain_projects=_domain_projects() if is_staff else {},
                            all_projects=all_projects)
 
 
@@ -2236,7 +2238,7 @@ def customer_dashboard():
     customer_group_ids = [g.id for g in customer.shared_groups]
 
     # Always base own-ticket queries on the customer's email (for stats + awaiting)
-    own = db.and_(db.func.lower(Ticket.submitter_email).in_(customer.all_emails),
+    own = db.and_(Ticket.submitter_email.in_(customer.all_emails),
                   Ticket.is_internal.is_(False))
     own_base = Ticket.query.filter(own)
 
@@ -2246,23 +2248,19 @@ def customer_dashboard():
     )
     latest_msg_sq = (
         db.session.query(Message.ticket_id, db.func.max(Message.created_at).label('latest'))
-        .filter(db.or_(Message.is_customer_visible == True, Message.is_customer_reply == True))
+        .filter(db.or_(Message.is_customer_visible == True, Message.is_customer_reply == True),
+                Message.ticket_id.in_(cust_ticket_ids_sq))
         .group_by(Message.ticket_id)
         .subquery()
     )
-    awaiting_reply_ids = {
-        row[0] for row in
+    awaiting = (
         db.session.query(Message.ticket_id)
         .join(latest_msg_sq, db.and_(
             Message.ticket_id == latest_msg_sq.c.ticket_id,
             Message.created_at == latest_msg_sq.c.latest,
         ))
-        .filter(
-            Message.is_customer_reply == False,
-            Message.ticket_id.in_(cust_ticket_ids_sq),
-        )
-        .all()
-    }
+        .filter(Message.is_customer_reply == False)
+    )
 
     # Choose list base: own tickets or group tickets
     if view == 'groups' and customer_group_ids:
@@ -2279,7 +2277,7 @@ def customer_dashboard():
     query = list_base.filter(Ticket.is_internal.is_(False))
 
     if view == 'awaiting':
-        query = query.filter(Ticket.id.in_(awaiting_reply_ids))
+        query = query.filter(Ticket.id.in_(awaiting))
     elif view == 'closed':
         query = query.filter(Ticket.status.in_(['resolved', 'closed']))
 
@@ -2305,13 +2303,14 @@ def customer_dashboard():
     tickets = pagination.items
 
     # Stats always from own tickets
-    all_own_tickets = own_base.all()
+    per_status = dict(own_base.with_entities(Ticket.status, db.func.count(Ticket.id))
+                              .group_by(Ticket.status).all())
     stats = {
-        'open':           sum(1 for t in all_own_tickets if t.status == 'open'),
-        'in_progress':    sum(1 for t in all_own_tickets if t.status == 'in_progress'),
-        'awaiting_reply': sum(1 for t in all_own_tickets
-                              if t.id in awaiting_reply_ids and t.status not in ('resolved', 'closed')),
-        'closed':         sum(1 for t in all_own_tickets if t.status in ('resolved', 'closed')),
+        'open':           per_status.get('open', 0),
+        'in_progress':    per_status.get('in_progress', 0),
+        'awaiting_reply': own_base.filter(Ticket.status.notin_(['resolved', 'closed']),
+                                          Ticket.id.in_(awaiting)).count(),
+        'closed':         per_status.get('resolved', 0) + per_status.get('closed', 0),
     }
 
     # Per-ticket metadata for the displayed page
@@ -2322,6 +2321,8 @@ def customer_dashboard():
         .filter(Attachment.ticket_id.in_(_page_ticket_ids))
         .distinct().all()
     } if _page_ticket_ids else set()
+    awaiting_reply_ids = {row[0] for row in
+                          awaiting.filter(Message.ticket_id.in_(_page_ticket_ids))}
     ticket_meta = {
         t.id: {
             'reply_count':    t.messages.filter_by(is_customer_visible=True).count(),
@@ -2341,8 +2342,7 @@ def customer_dashboard():
     else:
         submitter_map = {}
 
-    all_own_ids = [t.id for t in all_own_tickets]
-    recent_events = _customer_events(all_own_ids)
+    recent_events = _customer_events(own_base.with_entities(Ticket.id))
 
     return render_template('customer/dashboard.html',
                            customer=customer,
@@ -2488,13 +2488,16 @@ def manager_customers():
             _mail_invitation(customer, external_url('setup_password', token=token))
             flash(_('A setup link has been sent to %(email)s.', email=email), 'success')
         return redirect(url_for('manager_customers'))
-    customers  = Customer.query.order_by(Customer.created_at.desc()).all()
+    customers  = (Customer.query.options(selectinload(Customer.groups),
+                                         selectinload(Customer.other_emails))
+                  .order_by(Customer.created_at.desc()).all())
     all_groups = Group.query.order_by(Group.name).all()
-    group_ticket_counts = {
-        g.id: g.tickets.count() for g in all_groups
-    }
+    counted = dict(db.session.query(Ticket.group_id, db.func.count(Ticket.id))
+                             .group_by(Ticket.group_id).all())
+    group_ticket_counts = {g.id: counted.get(g.id, 0) for g in all_groups}
     return render_template('manager/customers.html', customers=customers,
-                           all_groups=all_groups, group_ticket_counts=group_ticket_counts)
+                           all_groups=all_groups, group_ticket_counts=group_ticket_counts,
+                           domain_projects=_domain_projects())
 
 
 @app.route('/manager/customers/invite', methods=['POST'])
@@ -2598,6 +2601,7 @@ def delete_unused_groups():
     unused = Group.query.filter(~Group.tickets.any()).all()
     count = len(unused)
     for grp in unused:
+        MailDomain.query.filter_by(group_id=grp.id).update({'group_id': None})
         db.session.delete(grp)
     db.session.commit()
     flash(_('%(n)d unused project(s) deleted.', n=count), 'success')
@@ -2615,6 +2619,7 @@ def delete_group(group_id):
         flash(_('Cannot delete project "%(name)s" because it has tickets assigned to it.', name=grp.name), 'danger')
         return redirect(url_for('manager_customers'))
     name = grp.name
+    MailDomain.query.filter_by(group_id=grp.id).update({'group_id': None})
     db.session.delete(grp)
     db.session.commit()
     flash(_('Project "%(name)s" deleted.', name=name), 'success')
@@ -2746,27 +2751,23 @@ def dashboard():
     if date_filter:
         query = query.filter(db.func.date(Ticket.created_at) == date_filter)
     responsible_ids, assigned_to_me, mine, watch_conditions, followed = _view_conditions()
-    # Rows marked with the eye icon (being the assignee alone does not count)
-    watched_ids = {row[0] for row in
-                   db.session.query(Ticket.id).filter(db.or_(*watch_conditions)).all()}
 
     # Tickets where the most recent message is a customer reply (needs a response)
-    latest_msg_sq = (
-        db.session.query(Message.ticket_id, db.func.max(Message.created_at).label('latest'))
-        .group_by(Message.ticket_id).subquery()
-    )
-    awaiting_query = (
-        db.session.query(Message.ticket_id)
-        .join(latest_msg_sq, db.and_(
-            Message.ticket_id == latest_msg_sq.c.ticket_id,
-            Message.created_at == latest_msg_sq.c.latest,
-        ))
-        .filter(Message.is_customer_reply == True)
-    )
-    awaiting_reply_ids = {row[0] for row in awaiting_query.all()}
+    def last_is_customers(tickets):
+        """Those of ``tickets`` (ids) whose latest message is a customer reply."""
+        latest = (db.session.query(Message.ticket_id,
+                                   db.func.max(Message.created_at).label('latest'))
+                  .filter(Message.ticket_id.in_(tickets))
+                  .group_by(Message.ticket_id).subquery())
+        return (db.session.query(Message.ticket_id)
+                .join(latest, db.and_(Message.ticket_id == latest.c.ticket_id,
+                                      Message.created_at == latest.c.latest))
+                .filter(Message.is_customer_reply == True))
     # What the key figure and its filter count: replies on tickets still being worked on
-    needs_reply = db.and_(Ticket.status.in_(['open', 'in_progress']),
-                          Ticket.id.in_(awaiting_query))
+    needs_reply = db.and_(
+        Ticket.status.in_(['open', 'in_progress']),
+        Ticket.id.in_(last_is_customers(db.session.query(Ticket.id).filter(
+            Ticket.status.in_(['open', 'in_progress'])))))
     if awaiting_filter:
         query = query.filter(needs_reply)
 
@@ -2803,6 +2804,10 @@ def dashboard():
     } if ticket_ids else set()
 
     thread_sizes = _thread_sizes(ticket_ids)
+    # Rows marked with the eye icon (being the assignee alone does not count)
+    watched_ids = {row[0] for row in db.session.query(Ticket.id)
+                   .filter(Ticket.id.in_(ticket_ids), db.or_(*watch_conditions))}
+    awaiting_reply_ids = {row[0] for row in last_is_customers(ticket_ids)}
 
     # Build name lookups for the submitter column
     submitter_emails = [t.submitter_email.lower() for t in tickets]
@@ -3135,7 +3140,8 @@ def set_ticket_internal(ticket_id):
     internal = request.form.get('internal') == '1'
     if internal != ticket.is_internal:
         ticket.is_internal = internal
-        log_event(ticket, 'visibility', to_value='internal' if internal else 'customer')
+        log_event(ticket, 'visibility', to_value='internal' if internal else 'customer',
+                  actor_id=current_user.id)
         db.session.commit()
     return redirect(url_for('ticket_detail', ticket_id=ticket.id))
 
@@ -5349,7 +5355,19 @@ def admin_mail_domains():
         return redirect(url_for('admin_mail_domains'))
     return render_template('admin/mail_domains.html',
                            domains=MailDomain.query.order_by(MailDomain.domain).all(),
+                           all_groups=Group.query.order_by(Group.name).all(),
                            active=app.config['INBOUND_CUSTOMERS_ONLY'])
+
+
+@app.route('/admin/mail-domains/project', methods=['POST'])
+@login_required
+@admin_required
+def admin_mail_domain_project():
+    row = db.session.get(MailDomain, request.form.get('domain', '')) or abort(404)
+    row.group = db.session.get(Group, request.form.get('group_id', type=int) or 0)
+    db.session.commit()
+    flash(_('Saved.'), 'success')
+    return redirect(url_for('admin_mail_domains'))
 
 
 @app.route('/admin/mail-domains/delete', methods=['POST'])
@@ -8380,6 +8398,35 @@ def _run_admin_tests():
         return _with_customer('onbehalf', body)
     check('Functional: Accounts', 'Ticket for a customer', staff_ticket_for_customer)
 
+    def domain_project():
+        run = uuid.uuid4().hex[:8]
+        domain = f'sentinel-{run}.example'
+        group = Group(name=f'Sentinel domain {run}')
+        row = MailDomain(domain=domain, group=group)
+        ticket = Ticket(submitter_email=f'new@{domain}', subject='Sentinel domain', body='x')
+        db.session.add_all([group, row, ticket])
+        db.session.commit()
+        try:
+            _apply_sender_project(ticket)
+            assert ticket.group_id == group.id, 'mail was not put into the project'
+            assert _domain_projects()[domain] == group.id
+            return 'pass', 'The project of a mail domain is applied and suggested', []
+        finally:
+            TicketEvent.query.filter_by(ticket_id=ticket.id).delete()
+            db.session.delete(ticket)
+            db.session.delete(row)
+            db.session.delete(group)
+            db.session.commit()
+    check('Email: Inbound', 'Project by mail domain', domain_project)
+
+    def indexes():
+        inspector = db.inspect(db.engine)
+        missing = [index.name for table in db.metadata.sorted_tables for index in table.indexes
+                   if index.name not in {i['name'] for i in inspector.get_indexes(table.name)}]
+        assert not missing, f'missing indexes: {", ".join(missing)}'
+        return 'pass', 'All indexes of the data model exist', []
+    check('Database', 'Indexes', indexes)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -10426,12 +10473,49 @@ def _try_inbound(key, label, process, keep=False):
     return 'retry'
 
 
+# Anybody can have an address there, so the domain says nothing about a project
+_PUBLIC_MAIL_DOMAINS = frozenset("""
+    gmail.com googlemail.com gmx.de gmx.net gmx.at gmx.ch web.de t-online.de freenet.de
+    arcor.de posteo.de mailbox.org outlook.com outlook.de hotmail.com hotmail.de live.com
+    live.de msn.com yahoo.com yahoo.de icloud.com me.com mac.com aol.com proton.me
+    protonmail.com mail.com mail.de bluewin.ch
+""".split())
+
+
+def _domain_projects():
+    """{domain: project id} to preselect in forms: what staff set for a mail
+    domain, else the one project all customers of the domain are in."""
+    ours = {a.rpartition('@')[2] for a in own_addresses()}
+    ours |= {address.rpartition('@')[2].lower() for address, in db.session.query(Employee.email)}
+    seen = {}
+    for customer in Customer.query.filter_by(is_active=True):
+        domain = customer.email.rpartition('@')[2].lower()
+        ids = [g.id for g in customer.groups]
+        seen.setdefault(domain, set()).add(ids[0] if len(ids) == 1 else None)
+    found = {domain: ids.pop() for domain, ids in seen.items()
+             if len(ids) == 1 and None not in ids
+             and domain not in _PUBLIC_MAIL_DOMAINS and domain not in ours}
+    found.update({row.domain: row.group_id for row in MailDomain.query
+                  if row.group_id})
+    return found
+
+
 def _apply_sender_project(ticket):
-    """Put a mailed-in ticket into the project of a customer who has exactly one."""
-    customer = _customer_by_email(ticket.submitter_email)
-    if ticket.group_id or not customer or not customer.is_active or len(customer.groups) != 1:
+    """Put a mailed-in ticket into the project of a customer who has exactly one,
+    or of a sender without one into the project set for their mail domain."""
+    address = ticket.submitter_email.strip().lower()
+    customer = _customer_by_email(address)
+    if ticket.group_id or (customer and not customer.is_active):
         return
-    ticket.group = customer.groups[0]
+    group = None
+    if customer and len(customer.groups) == 1:
+        group = customer.groups[0]
+    elif not (customer and customer.groups) and not _mail_employee(address):
+        row = db.session.get(MailDomain, address.rpartition('@')[2])
+        group = row.group if row else None
+    if not group:
+        return
+    ticket.group = group
     log_event(ticket, 'group', to_value=ticket.group.name)
     db.session.commit()
 
@@ -10969,7 +11053,7 @@ def _process_graph_inbox():
             # Spares a request per poll for strangers who answer no ticket
             if (allowed and not allowed(sender) and not _mail_employee(sender)
                     and not Ticket.query.filter(
-                        db.func.lower(Ticket.submitter_email) == sender).first()):
+                        Ticket.submitter_email == sender).first()):
                 continue
             received = _graph_received(msg)
             # Older mails have probably been dealt with: nobody is mailed about them
@@ -11434,6 +11518,80 @@ def _fill_mantis_ids():
     db.session.commit()
 
 
+def _upgrade_tables():
+    """Bring tables of an existing database up to the model: lower-case sender
+    addresses, numbers which are never reused, indexes."""
+    Ticket.query.filter(Ticket.submitter_email != db.func.lower(Ticket.submitter_email)).update(
+        {'submitter_email': db.func.lower(Ticket.submitter_email),
+         'updated_at': Ticket.updated_at}, synchronize_session=False)
+    db.session.commit()
+    db.session.remove()
+    if db.engine.dialect.name == 'sqlite':
+        _keep_numbers([Employee.__table__, Customer.__table__, Ticket.__table__])
+    inspector = db.inspect(db.engine)
+    created = False
+    for table in db.metadata.sorted_tables:
+        have = {index['name'] for index in inspector.get_indexes(table.name)}
+        for index in table.indexes:
+            if index.name in have:
+                continue
+            try:
+                index.create(db.engine)
+                created = True
+                app.logger.info('[startup] Added index %s', index.name)
+            except Exception as exc:    # e.g. another worker was faster
+                app.logger.warning('[startup] Index %s not created: %s', index.name, exc)
+    if created and db.engine.dialect.name == 'sqlite':
+        with db.engine.begin() as connection:
+            connection.exec_driver_sql('ANALYZE')   # lets SQLite choose well
+
+
+# Columns of earlier versions which the model has given up
+_OBSOLETE_COLUMNS = {'customers': {'company'}}     # projects took their place
+
+
+def _keep_numbers(tables):
+    """Rebuild SQLite tables made without AUTOINCREMENT, keeping every row."""
+    import sqlite3
+    path = db.engine.url.database
+    if not path or path == ':memory:':
+        return
+    connection = sqlite3.connect(path, timeout=120, isolation_level=None)
+    try:
+        for table in tables:
+            connection.execute('BEGIN IMMEDIATE')    # one worker at a time
+            try:
+                name = table.name
+                found = connection.execute(
+                    "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone()
+                info = connection.execute(f'PRAGMA table_info("{name}")').fetchall()
+                if found and 'AUTOINCREMENT' not in found[0].upper():
+                    create = str(CreateTable(table).compile(db.engine))
+                    new = f'{name}_rebuilt'
+                    head, rest = create.split('(', 1)
+                    connection.execute(f'CREATE TABLE "{new}" ({rest}')
+                    columns = []
+                    for _cid, column, kind, *_rest in info:
+                        if column not in table.columns.keys():
+                            # given up and empty: gone; anything else comes along
+                            if column in _OBSOLETE_COLUMNS.get(name, ()) and not connection.execute(
+                                    f'SELECT 1 FROM "{name}" WHERE TRIM("{column}") <> \'\' LIMIT 1').fetchone():
+                                continue
+                            connection.execute(f'ALTER TABLE "{new}" ADD COLUMN "{column}" {kind}')
+                        columns.append(column)
+                    listed = ', '.join(f'"{c}"' for c in columns)
+                    connection.execute(f'INSERT INTO "{new}" ({listed}) SELECT {listed} FROM "{name}"')
+                    connection.execute(f'DROP TABLE "{name}"')
+                    connection.execute(f'ALTER TABLE "{new}" RENAME TO "{name}"')
+                    app.logger.info('[startup] Rebuilt table %s', name)
+                connection.execute('COMMIT')
+            except BaseException:
+                connection.execute('ROLLBACK')
+                raise
+    finally:
+        connection.close()
+
+
 def _fill_invited_at():
     """Once, when the column is new: accounts entered by hand got a link when
     they were created; imported ones only if a link is still waiting."""
@@ -11493,6 +11651,7 @@ def _startup_checks():
         ('messages',       'author_name',      'VARCHAR(120)'),
         ('groups',         'shared_tickets',   'BOOLEAN NOT NULL DEFAULT FALSE'),
         ('customers',      'invited_at',       'DATETIME'),
+        ('mail_domains',   'group_id',         'INTEGER REFERENCES {groups}(id)'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
         table = prefix + table
@@ -11510,6 +11669,12 @@ def _startup_checks():
         else:
             if col == 'invited_at':
                 _fill_invited_at()
+
+    try:
+        _upgrade_tables()
+    except Exception as exc:
+        db.session.rollback()
+        log.error('[startup] FAIL \u2013 could not upgrade the tables: %s', exc)
 
     # Tickets imported before the column existed carry the number in their title
     try:

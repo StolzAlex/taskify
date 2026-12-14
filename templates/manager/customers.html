@@ -345,7 +345,11 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='suggest-project.js') }}"></script>
 <script>
+const newSelect = document.querySelector('select[name="group_ids"]:not(#editGroupIds)');
+suggestProject(newSelect?.form.querySelector('input[name="email"]'), newSelect, {{ domain_projects|tojson }});
+
 function toggleAll(cls, checked) {
   document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = checked; });
   updateBulkBtn(cls, cls === 'chkCustomer' ? 'btnDeleteCustomers' : 'btnDeleteEmployees');

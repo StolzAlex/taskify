@@ -95,6 +95,7 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
 <script src="{{ url_for('static', filename='paste.js') }}"></script>
+<script src="{{ url_for('static', filename='suggest-project.js') }}"></script>
 <script>
   const quill = new Quill('#quill-editor', {
     theme: 'snow',
@@ -136,14 +137,13 @@
     const update = function () {
       const address = forWhom.value.trim().toLowerCase();
       document.getElementById('notifyBox').classList.toggle('d-none', !address || internal.checked);
-      const known = Array.from(document.querySelectorAll('#customerList option'))
-        .find(o => o.value.toLowerCase() === address);
-      const project = document.getElementById('group_id');
-      if (known && known.dataset.project && project && !project.value) project.value = known.dataset.project;
     };
     forWhom.addEventListener('input', update);
     internal.addEventListener('change', update);
     update();
+    suggestProject(forWhom, document.getElementById('group_id'), {{ domain_projects|default({})|tojson }},
+      address => Array.from(document.querySelectorAll('#customerList option'))
+        .find(o => o.value.toLowerCase() === address)?.dataset.project);
   }
 </script>
 {% endblock %}

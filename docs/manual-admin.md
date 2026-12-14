@@ -437,3 +437,7 @@ RewriteRule ^/?view\.php$ https://taskify.pubengine.de/mantis-tickets/%1? [R=302
 Requirements: `mod_rewrite` is enabled (`sudo a2enmod rewrite`); for `.htaccess`, `AllowOverride` must permit it. Then reload Apache (`sudo systemctl reload apache2`). Taskify has to be deployed with the `/mantis-tickets/` path first.
 
 Check: `curl -sI "https://mantis.pubengine.de/view.php?id=00075"` shows `302` and `https://taskify.pubengine.de/mantis-tickets/75` as `Location`.
+
+## Project by mail domain
+
+When you add a customer or use **New Ticket**, the project is preselected if all customers of the domain are in exactly one and the same project (not for free mail providers or your own domain). Under *Admin → Mail Domains* you can give a domain a project: incoming mails from senders without a project then go into it too. Note that a domain listed there may open tickets without a customer account.

@@ -4,6 +4,7 @@ from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from sqlalchemy import event
+from sqlalchemy.orm import validates
 from sqlalchemy.dialects.mysql import DATETIME as MySQLDateTime, MEDIUMTEXT
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -34,6 +35,10 @@ employee_groups = db.Table(
 
 class Employee(UserMixin, db.Model):
     __tablename__ = _name('employees')
+
+    # SQLite would hand the number of a deleted row to the next one, and with it
+    # the old sessions and links
+    __table_args__ = {'sqlite_autoincrement': True}
 
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
@@ -113,6 +118,7 @@ class CustomerEmail(db.Model):
 
 class Customer(db.Model):
     __tablename__ = _name('customers')
+    __table_args__ = {'sqlite_autoincrement': True}
 
     id                  = db.Column(db.Integer, primary_key=True)
     email               = db.Column(db.String(120), unique=True, nullable=False)
@@ -161,6 +167,7 @@ class Customer(db.Model):
 
 class Ticket(db.Model):
     __tablename__ = _name('tickets')
+    __table_args__ = {'sqlite_autoincrement': True}
 
     id = db.Column(db.Integer, primary_key=True)
     token = db.Column(db.String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
@@ -172,7 +179,7 @@ class Ticket(db.Model):
     github_sync = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
     internal_title = db.Column(db.String(200), nullable=True)
     # Number in the former MantisBT; old links lead here by it
-    mantis_id = db.Column(db.Integer, nullable=True, index=True)
+    mantis_id = db.Column(db.Integer, nullable=True)
     # For staff only: customers neither see the ticket nor get mail about it
     is_internal = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
     github_pr_url = db.Column(db.String(500), nullable=True)
@@ -195,6 +202,11 @@ class Ticket(db.Model):
                               cascade='all, delete-orphan')
 
     STATUS_CHOICES = ['open', 'in_progress', 'resolved', 'closed']
+
+    @validates('submitter_email')
+    def _lower_address(self, key, address):
+        # one spelling, so that the index finds all tickets of an address
+        return address.strip().lower() if address else address
 
     @property
     def status_badge(self):
@@ -297,7 +309,11 @@ class MailDomain(db.Model):
     __tablename__ = _name('mail_domains')
 
     domain     = db.Column(db.String(253), primary_key=True)    # lower case, without "@"
+    # The project mails from this domain belong to, if staff have said so
+    group_id   = db.Column(db.Integer, db.ForeignKey(_name('groups.id')), nullable=True)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
+
+    group = db.relationship('Group')
 
 
 class Attachment(db.Model):
@@ -311,6 +327,36 @@ class Attachment(db.Model):
     size = db.Column(db.Integer, nullable=False)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
+
+# What the pages search by. Without these every list, thread and count reads the
+# whole table. MySQL indexes foreign keys itself, SQLite and PostgreSQL do not.
+def _index(model, *columns, unique=False):
+    table = model if isinstance(model, db.Table) else model.__table__
+    kind = 'uq' if unique else 'ix'
+    db.Index(f'{kind}_{table.name}_{"_".join(columns)}', *(table.c[c] for c in columns),
+             unique=unique)
+
+
+_index(Ticket, 'mantis_id', unique=True)     # an issue is imported once
+_index(Ticket, 'submitter_email', 'updated_at')
+_index(Ticket, 'group_id', 'status')
+_index(Ticket, 'status', 'updated_at')
+_index(Ticket, 'updated_at')
+_index(Ticket, 'created_at')
+_index(Ticket, 'satisfaction_rating')
+_index(Message, 'ticket_id', 'created_at')
+_index(Message, 'ticket_id', 'is_customer_visible')
+_index(Attachment, 'ticket_id', 'filename')
+_index(Attachment, 'message_id')
+_index(TicketEvent, 'ticket_id', 'created_at')
+_index(TicketEvent, 'created_at')
+_index(TicketWatch, 'employee_id')
+_index(TicketWatch, 'customer_id')
+_index(Assignment, 'employee_id')
+_index(CustomerEmail, 'customer_id')
+_index(customer_groups, 'group_id')
+_index(employee_groups, 'group_id')
+_index(InboundMail, 'ticket_id')
 
 # utf8mb4 even where the shared database defaults to something else
 for _table in db.metadata.tables.values():
