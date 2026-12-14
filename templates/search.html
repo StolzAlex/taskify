@@ -122,7 +122,7 @@
           <td class="text-muted small text-center">{{ ticket.id }}</td>
           <td>
             <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}" class="text-decoration-none fw-semibold">
-              {{ ticket.internal_title or ticket.subject }}
+              {% if ticket.is_internal %}<i class="bi bi-lock-fill text-muted me-1" title="{{ _('Internal') }}"></i>{% endif %}{{ ticket.internal_title or ticket.subject }}
             </a>
             {% if ticket.internal_title and ticket.internal_title != ticket.subject %}
             <div class="small text-muted">{{ ticket.subject }}</div>

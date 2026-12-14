@@ -124,9 +124,13 @@ MantisBT access levels are mapped to Taskify roles as follows:
 
 The preview shows when each user last logged in to MantisBT, those in use first. Accounts blocked in MantisBT are marked; *Alle* leaves them out, and if you import them they are created deactivated and not invited. In Taskify, employees and customers show below their status when the account was last used.
 
+### Tickets
+
+The projects of the chosen tickets are created with them, also those disabled in MantisBT. When in doubt, things stay *internal*: private issues become internal tickets (customers neither see them nor get e-mail about them; can be changed on the ticket). Private notes, notes of deleted accounts, *steps to reproduce* and *additional information* become internal notes. The Mantis number is shown on the ticket and can be searched. Import users **before or with** the tickets, otherwise assignees are missing; a second run does not add them. Authors without a Taskify account are named in the note. A dry run also counts which attachments are found; if files are in another folder, enter it as upload path. Each ticket is stored on its own: after an interruption a new run goes on with the rest.
+
 ### Invitations
 
-The import sends **no e-mail** unless **Einladungen verschicken** (send invitations) is ticked. If it is, new employees and managers get a link to set their password at once; customers are never mailed by the import. Invite people later under *Admin → Employees* or *Customers* by resetting their password. Note that employees who were not invited are active too and get notifications, for example about new tickets without a project. Deactivate accounts which should not.
+The import sends **no e-mail** unless **Einladungen verschicken** (send invitations) is ticked. If it is, new employees and managers get a link to set their password at once; customers are never mailed by the import; invite them together under *Customers*: tick them (*Select imported customers not yet invited*) and choose **Invite selected**. Invite people later under *Admin → Employees* or *Customers* by resetting their password. Note that employees who were not invited are active too and get notifications, for example about new tickets without a project. Deactivate accounts which should not.
 
 ### Project handling
 

@@ -159,6 +159,8 @@ class Ticket(db.Model):
     internal_title = db.Column(db.String(200), nullable=True)
     # Number in the former MantisBT; old links lead here by it
     mantis_id = db.Column(db.Integer, nullable=True, index=True)
+    # For staff only: customers neither see the ticket nor get mail about it
+    is_internal = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
     github_pr_url = db.Column(db.String(500), nullable=True)
     github_pr_title = db.Column(db.String(500), nullable=True)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
@@ -219,6 +221,7 @@ class Message(db.Model):
     edited_at = db.Column(Timestamp, nullable=True)
     from_mailbox = db.Column(db.Boolean, nullable=True)   # sent from the support mailbox
     sender_email = db.Column(db.String(255), nullable=True)   # of a customer reply, if known
+    author_name = db.Column(db.String(120), nullable=True)    # of an author without an account
 
     attachments = db.relationship('Attachment', backref='message', lazy='dynamic')
 
@@ -306,6 +309,7 @@ for _table in db.metadata.tables.values():
 TRUNCATABLE = {
     Customer: ('name',),
     Ticket: ('subject', 'internal_title', 'github_pr_title'),
+    Message: ('author_name',),
     TicketEvent: ('from_value', 'to_value'),
     Attachment: ('original_filename',),
 }

@@ -464,7 +464,8 @@ function rowHtml(tab, item) {
   var onChange = ' onchange="onCheck(this,\'' + tab + '\',' + id + ')"';
   var cb      = '<input class="form-check-input" type="checkbox"' + chk + onChange + '>';
   if (tab === 'projects') {
-    var existsBadge = item.existing ? ' <span class="badge bg-secondary ms-1">Bereits vorhanden</span>' : '';
+    var existsBadge = (item.existing ? ' <span class="badge bg-secondary ms-1">Bereits vorhanden</span>' : '') +
+      (item.disabled ? ' <span class="badge bg-light text-dark border ms-1">In MantisBT deaktiviert</span>' : '');
     return '<tr><td>' + cb + '</td>' +
       '<td class="fw-semibold">' + esc(item.name) + existsBadge + '</td>' +
       '<td class="text-muted small">' + id + '</td></tr>';
@@ -830,6 +831,7 @@ function renderStats(stats, dryRun) {
     ['Notizen importiert',          stats.notes],
     ['Anhänge importiert',          stats.attachments],
     ['Anhänge nicht gefunden',      stats.attachments_skipped],
+    ['Tickets mit Fehler',          stats.tickets_failed || 0],
     ['Historieneinträge',           stats.history],
     ['Beobachter importiert',       stats.watches],
   ].filter(function (r) { return r[1] > 0; });

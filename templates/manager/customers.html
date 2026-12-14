@@ -62,12 +62,10 @@
         <table class="table table-hover table-sm align-middle mb-0" id="customerTable">
           <thead class="table-light">
             <tr>
-              {% if current_user.is_admin %}
-              <th style="width:36px">
+                            <th style="width:36px">
                 <input type="checkbox" class="form-check-input" id="chkAllCustomers"
                        onchange="toggleAll('chkCustomer', this.checked)">
               </th>
-              {% endif %}
               <th>{{ _('Name') }}</th>
               <th>{{ _('Email') }}</th>
               <th>{{ _('Projects') }}</th>
@@ -80,13 +78,12 @@
           <tbody>
             {% for cust in customers %}
             <tr class="{{ 'table-danger' if not cust.is_active else '' }}">
-              {% if current_user.is_admin %}
-              <td>
+                            <td>
                 <input type="checkbox" class="form-check-input chkCustomer"
                        name="chkCustomer" value="{{ cust.id }}"
+                       {% if cust.mantis_imported and cust.is_active and not cust.setup_token_expires and not cust.last_seen_at %}data-uninvited{% endif %}
                        onchange="updateBulkBtn('chkCustomer', 'btnDeleteCustomers')">
               </td>
-              {% endif %}
               <td class="fw-semibold">{{ cust.name }}</td>
               <td class="text-muted small">{{ cust.email }}{% for row in cust.other_emails %}<div class="text-muted small">{{ row.email }}</div>{% endfor %}</td>
               <td class="small">
@@ -107,6 +104,10 @@
                 <div class="small text-muted text-nowrap" title="{{ _('Recorded to the hour, since this was introduced.') }}">
                   {{ _('seen %(date)s', date=cust.last_seen_at.strftime('%Y-%m-%d')) if cust.last_seen_at else _('not seen yet') }}
                 </div>
+                {# the link lasts 72 hours, so it was sent that long before it expires #}
+                {% if cust.setup_token_expires and not cust.last_seen_at %}
+                <div class="small text-muted text-nowrap">{{ _('invited %(date)s', date=cust.setup_token_expires|link_sent) }}</div>
+                {% endif %}
               </td>
               <td class="text-muted small">{{ cust.created_at.strftime('%Y-%m-%d') }}</td>
               <td class="text-muted small">
@@ -159,12 +160,24 @@
         </div>
         {% endif %}
       </div>
-      {% if current_user.is_admin and customers %}
-      <div class="card-footer d-flex justify-content-end py-2">
+      {% if customers %}
+      <div class="card-footer d-flex flex-wrap justify-content-end gap-2 py-2">
+        {% if customers|selectattr('mantis_imported')|list %}
+        <button type="button" class="btn btn-sm btn-link me-auto px-0" id="btnPickUninvited">
+          {{ _('Select imported customers not yet invited') }}
+        </button>
+        {% endif %}
+        <form method="post" action="{{ url_for('invite_customers') }}" id="inviteForm">
+          <button type="submit" class="btn btn-sm btn-outline-primary" id="btnInviteCustomers" disabled>
+            <i class="bi bi-envelope me-1"></i>{{ _('Invite selected') }}
+          </button>
+        </form>
+        {% if current_user.is_admin %}
         <button type="button" class="btn btn-sm btn-outline-danger" id="btnDeleteCustomers"
                 disabled data-bs-toggle="modal" data-bs-target="#bulkDeleteCustomerModal">
           <i class="bi bi-trash me-1"></i>{{ _('Delete selected') }}
         </button>
+        {% endif %}
       </div>
       {% endif %}
     </div>
@@ -334,12 +347,31 @@ function updateBulkBtn(cls, btnId) {
   var any = !!document.querySelector('.' + cls + ':checked');
   var btn = document.getElementById(btnId);
   if (btn) btn.disabled = !any;
+  var invite = document.getElementById('btnInviteCustomers');
+  if (cls === 'chkCustomer' && invite) invite.disabled = !any;
   // Sync header checkbox
   var all  = document.querySelectorAll('.' + cls);
   var chkd = document.querySelectorAll('.' + cls + ':checked');
   var hdr  = document.getElementById(cls === 'chkCustomer' ? 'chkAllCustomers' : 'chkAllEmployees');
   if (hdr) { hdr.checked = all.length && chkd.length === all.length; hdr.indeterminate = chkd.length && chkd.length < all.length; }
 }
+
+document.getElementById('btnPickUninvited')?.addEventListener('click', function() {
+  document.querySelectorAll('.chkCustomer').forEach(function(cb) { cb.checked = cb.hasAttribute('data-uninvited'); });
+  updateBulkBtn('chkCustomer', 'btnDeleteCustomers');
+});
+
+document.getElementById('inviteForm')?.addEventListener('submit', function(event) {
+  var chosen = document.querySelectorAll('.chkCustomer:checked');
+  var question = {{ _('Send a link to set the password to the selected customers? Number: ')|tojson }};
+  if (!confirm(question + chosen.length)) { event.preventDefault(); return; }
+  this.querySelectorAll('input[name=ids]').forEach(function(i) { i.remove(); });
+  chosen.forEach(function(cb) {
+    var input = document.createElement('input');
+    input.type = 'hidden'; input.name = 'ids'; input.value = cb.value;
+    this.appendChild(input);
+  }, this);
+});
 
 document.getElementById('bulkDeleteCustomerModal') && document.getElementById('bulkDeleteCustomerModal').addEventListener('show.bs.modal', function() {
   var list   = document.getElementById('bulkCustomerList');

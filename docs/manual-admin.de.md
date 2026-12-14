@@ -123,9 +123,13 @@ MantisBT-Zugriffsebenen werden wie folgt auf Taskify-Rollen abgebildet:
 
 Die Vorschau zeigt je Nutzer, wann er sich zuletzt in MantisBT angemeldet hat, die aktiven zuerst. In MantisBT gesperrte Konten sind als *Gesperrt* markiert; *Alle* wählt sie nicht mit aus, und wenn Sie sie importieren, werden sie deaktiviert angelegt und nicht eingeladen. In Taskify selbst steht bei Mitarbeitern und Kunden unter dem Status, wann das Konto zuletzt benutzt wurde.
 
+### Tickets
+
+Die Projekte der gewählten Tickets werden mit angelegt, auch in MantisBT deaktivierte. Im Zweifel gilt *intern*: Private Tickets werden interne Tickets (Kunden sehen sie nicht und bekommen dazu keine E-Mails; am Ticket umschaltbar). Private Notizen, Notizen gelöschter Konten sowie *Schritte zur Reproduktion* und *Zusätzliche Informationen* werden interne Notizen. Die Mantis-Nummer steht am Ticket und ist suchbar. Importieren Sie Nutzer **vor oder mit** den Tickets, sonst fehlen Bearbeiter; ein zweiter Lauf trägt sie nicht nach. Autoren ohne Konto in Taskify werden in der Notiz genannt. Der Testlauf zählt auch, welche Anhänge gefunden werden; liegen Dateien in einem anderen Ordner, geben Sie ihn als Upload-Pfad an. Jedes Ticket wird einzeln gespeichert: Nach einem Abbruch setzt ein neuer Lauf mit den übrigen fort.
+
 ### Einladungen
 
-Der Import verschickt **keine E-Mails**, solange das Häkchen **Einladungen verschicken** nicht gesetzt ist. Mit Häkchen erhalten neu angelegte Mitarbeiter und Manager sofort einen Link zum Setzen ihres Passworts; Kunden werden beim Import nie angeschrieben. Später laden Sie einzelne Personen unter *Admin → Mitarbeiter* bzw. *Kunden* über das Zurücksetzen des Passworts ein. Beachten Sie: Auch nicht eingeladene Mitarbeiter sind aktiv und erhalten Benachrichtigungen, etwa über neue Tickets ohne Projekt. Deaktivieren Sie Konten, die das nicht sollen.
+Der Import verschickt **keine E-Mails**, solange das Häkchen **Einladungen verschicken** nicht gesetzt ist. Mit Häkchen erhalten neu angelegte Mitarbeiter und Manager sofort einen Link zum Setzen ihres Passworts; Kunden werden beim Import nie angeschrieben; laden Sie sie gesammelt unter *Kunden* ein: markieren (*Importierte ohne Einladung markieren*) und **Ausgewählte einladen**. Später laden Sie einzelne Personen unter *Admin → Mitarbeiter* bzw. *Kunden* über das Zurücksetzen des Passworts ein. Beachten Sie: Auch nicht eingeladene Mitarbeiter sind aktiv und erhalten Benachrichtigungen, etwa über neue Tickets ohne Projekt. Deaktivieren Sie Konten, die das nicht sollen.
 
 ### Projektverwaltung
 

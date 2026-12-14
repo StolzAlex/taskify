@@ -2772,3 +2772,39 @@ msgstr "noch nicht da gewesen"
 
 msgid "Recorded to the hour, since this was introduced."
 msgstr "Wird stundengenau erfasst, erst seit Einführung dieser Funktion."
+
+msgid "No active customer selected."
+msgstr "Kein aktiver Kunde ausgewählt."
+
+msgid "Invitations to %(n)d customers are being sent."
+msgstr "Die Einladungen an %(n)d Kunden werden verschickt."
+
+msgid "invited %(date)s"
+msgstr "eingeladen %(date)s"
+
+msgid "Invite selected"
+msgstr "Ausgewählte einladen"
+
+msgid "Select imported customers not yet invited"
+msgstr "Importierte ohne Einladung markieren"
+
+msgid "Send a link to set the password to the selected customers? Number: "
+msgstr "Den ausgewählten Kunden einen Link zum Setzen des Passworts schicken? Anzahl: "
+
+msgid "Let customers see this ticket?"
+msgstr "Dieses Ticket für Kunden sichtbar machen?"
+
+msgid "Hide this ticket from customers?"
+msgstr "Dieses Ticket vor Kunden verbergen?"
+
+msgid "Internal ticket: customers neither see it nor get e-mails about it"
+msgstr "Internes Ticket: Kunden sehen es nicht und bekommen dazu keine E-Mails"
+
+msgid "Make internal"
+msgstr "Intern machen"
+
+msgid "made the ticket internal"
+msgstr "hat das Ticket intern gemacht"
+
+msgid "released the ticket to customers"
+msgstr "hat das Ticket für Kunden freigegeben"

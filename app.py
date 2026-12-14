@@ -508,7 +508,7 @@ def _ticket_id_filter(q):
     """Return a ticket-ID condition if the search term looks like ``123`` / ``#123``."""
     number = q.lstrip('#')
     if number.isdecimal() and len(number) <= 18:   # must fit into a 64-bit integer
-        return [Ticket.id == int(number)]
+        return [Ticket.id == int(number), Ticket.mantis_id == int(number)]
     return []
 
 
@@ -1218,7 +1218,14 @@ def _reply_hint():
     return None
 
 
+def _kept_from(ticket, address):
+    """Whether ``address`` must hear nothing about this internal ticket."""
+    return ticket.is_internal and not _mail_employee((address or '').strip().lower())
+
+
 def notify_submitter_confirmation(ticket):
+    if _kept_from(ticket, ticket.submitter_email):
+        return
     if not _wants_auto_mail(ticket.submitter_email):
         app.logger.info(f'No confirmation for ticket #{ticket.id}: CUSTOMER_AUTO_MAILS is off')
         return
@@ -1247,6 +1254,8 @@ def notify_submitter_confirmation(ticket):
 
 def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
                             extra_html=None):
+    if _kept_from(ticket, ticket.submitter_email):
+        return
     # Without an author nobody has written anything: a mere status mail
     if not author and not _wants_auto_mail(ticket.submitter_email):
         app.logger.info(f'No status mail for ticket #{ticket.id}: CUSTOMER_AUTO_MAILS is off')
@@ -1331,6 +1340,12 @@ def _customer_events(ticket_ids):
             .limit(15).all())
 
 
+@app.template_filter('link_sent')
+def link_sent(expires):
+    """The day a password link was sent, from when it expires."""
+    return (expires - timedelta(hours=72)).strftime('%Y-%m-%d')
+
+
 @app.template_global()
 def feed_day(when):
     """The heading of a day in the activity feed (stored times are UTC)."""
@@ -1352,7 +1367,7 @@ def notify_submitter_of_reply(ticket, message, skip=()):
     unless they are in ``skip``: they got it by mail already."""
     submitter = ticket.submitter_email.strip().lower()
     author = message.sender_email
-    if not author or _same_person(submitter, author) \
+    if not author or _kept_from(ticket, submitter) or _same_person(submitter, author) \
             or _addresses_of(submitter) & {a.lower() for a in skip}:
         return
     files = _message_mail_files(message)
@@ -1492,6 +1507,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
     submitter_cust = _customer_by_email(ticket.submitter_email)
     excluded_cust = {submitter_cust.id} if submitter_cust else set()
 
+    notify_customers = notify_customers and not ticket.is_internal
     watches = TicketWatch.query.filter_by(ticket_id=ticket.id).all()
     notified = []
     skipped = {address.strip().lower() for address in skip}
@@ -1580,8 +1596,27 @@ def send_setup_email(user_email, user_name, setup_url):
             setup_url, _('Set password'), greeting=_('Hello %(name)s,', name=user_name),
             note=_('The link is valid for 72 hours. If you did not expect this email, '
                    'you can ignore it.'))
-    send_email(subject=f'{app_name} \u2013 {title}', recipients=[user_email],
-               body_text=text, body_html=html_body)
+    return send_email(subject=f'{app_name} \u2013 {title}', recipients=[user_email],
+                      body_text=text, body_html=html_body)
+
+
+def _send_invitations(invites, base_url):
+    """Mail the password links of ``invites``, (customer id, token) pairs, one
+    after the other. A mail which fails takes its token back, so the list of
+    customers does not claim an invitation."""
+    suppressed = app.config.get('MAIL_SUPPRESS_SEND') or app.config.get('TESTING')
+    with app.test_request_context(base_url=base_url):
+        for number, (customer_id, token) in enumerate(invites):
+            customer = db.session.get(Customer, customer_id)
+            if not customer or customer.setup_token != token:
+                continue
+            if number and not suppressed:
+                time.sleep(2)   # mail servers limit how fast one may send
+            sent = send_setup_email(customer.email, customer.name,
+                                    external_url('setup_password', token=token))
+            if not sent and not suppressed:
+                customer.setup_token = customer.setup_token_expires = None
+                db.session.commit()
 
 
 # ---------------------------------------------------------------------------
@@ -1791,7 +1826,7 @@ def submit():
 def _customer_may_access(customer, ticket):
     """A customer sees tickets they submitted, tickets of their projects and
     tickets they watch."""
-    return bool(
+    return not ticket.is_internal and bool(
         customer.owns(ticket.submitter_email)
         or any(g.id == ticket.group_id for g in customer.groups)
         or TicketWatch.query.filter_by(ticket_id=ticket.id, customer_id=customer.id).first())
@@ -1800,6 +1835,8 @@ def _customer_may_access(customer, ticket):
 def _require_ticket_access(customer, ticket):
     """403 for a logged-in customer who has nothing to do with the ticket. Without
     a login the token alone counts (PUBLIC_TICKETS); employees see everything."""
+    if ticket.is_internal and not current_user.is_authenticated:
+        abort(404)
     if customer and not _customer_may_access(customer, ticket):
         abort(403)
 
@@ -1861,6 +1898,7 @@ def ticket_status(token):
 def _may_watch(customer, ticket):
     """Customers may watch the tickets of others in their projects."""
     return bool(customer
+                and not ticket.is_internal
                 and not customer.owns(ticket.submitter_email)
                 and any(g.id == ticket.group_id for g in customer.groups))
 
@@ -1974,6 +2012,7 @@ def customer_resolve(token):
     # Only the submitter may resolve their own ticket
     if not customer or not customer.owns(ticket.submitter_email):
         abort(403)
+    _require_ticket_access(customer, ticket)
     if ticket.status in ('resolved', 'closed'):
         return redirect(url_for('ticket_status', token=token))
     old_status = ticket.status
@@ -1997,6 +2036,7 @@ def rate_ticket(token):
     )
     if not is_submitter:
         abort(403)
+    _require_ticket_access(customer, ticket)
     if ticket.satisfaction_rating is not None:
         flash(_('You have already rated this ticket.'), 'info')
         return redirect(url_for('ticket_status', token=token))
@@ -2146,7 +2186,8 @@ def customer_dashboard():
     customer_group_ids = [g.id for g in customer.groups]
 
     # Always base own-ticket queries on the customer's email (for stats + awaiting)
-    own = db.func.lower(Ticket.submitter_email).in_(customer.all_emails)
+    own = db.and_(db.func.lower(Ticket.submitter_email).in_(customer.all_emails),
+                  Ticket.is_internal.is_(False))
     own_base = Ticket.query.filter(own)
 
     # Tickets where the last customer-visible message is from support (not the customer)
@@ -2185,7 +2226,7 @@ def customer_dashboard():
     else:
         list_base = own_base
 
-    query = list_base
+    query = list_base.filter(Ticket.is_internal.is_(False))
 
     if view == 'awaiting':
         query = query.filter(Ticket.id.in_(awaiting_reply_ids))
@@ -2279,12 +2320,12 @@ def serve_attachment_customer(ticket_id, filename):
     customer = get_current_customer()
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
     own = customer.owns(ticket.submitter_email)
-    if not own and not TicketWatch.query.filter_by(
+    if ticket.is_internal or not own and not TicketWatch.query.filter_by(
             ticket_id=ticket_id, customer_id=customer.id).first():
         abort(403)
     att = Attachment.query.filter_by(ticket_id=ticket_id, filename=filename).first_or_404()
-    # Watchers see what the conversation shows, not the files of internal notes
-    if not own and att.message and not (att.message.is_customer_visible
+    # Customers get what the conversation shows, not the files of internal notes
+    if att.message and not (att.message.is_customer_visible
                                         or att.message.is_customer_reply):
         abort(403)
     return _send_attachment(ticket_id, filename, att.original_filename)
@@ -2405,6 +2446,23 @@ def manager_customers():
     }
     return render_template('manager/customers.html', customers=customers,
                            all_groups=all_groups, group_ticket_counts=group_ticket_counts)
+
+
+@app.route('/manager/customers/invite', methods=['POST'])
+@login_required
+@manager_required
+def invite_customers():
+    ids = request.form.getlist('ids', type=int)
+    customers = Customer.query.filter(Customer.id.in_(ids), Customer.is_active.is_(True)).all()
+    invites = [(c.id, _make_setup_token(c)) for c in customers]
+    if not invites:
+        flash(_('No active customer selected.'), 'warning')
+    else:
+        # in the background: many mails take longer than a request may
+        threading.Thread(target=_send_invitations, args=(invites, request.host_url),
+                         daemon=True).start()
+        flash(_('Invitations to %(n)d customers are being sent.', n=len(invites)), 'success')
+    return redirect(url_for('manager_customers'))
 
 
 @app.route('/manager/customers/<int:cust_id>/toggle', methods=['POST'])
@@ -3001,6 +3059,18 @@ def _ticket_timeline(messages, events):
         items.append((ev.created_at, 1, 'event', ev))
     items.sort(key=lambda item: item[:2])
     return [(kind, obj) for _time, _order, kind, obj in items]
+
+
+@app.route('/tickets/<int:ticket_id>/internal', methods=['POST'])
+@login_required
+def set_ticket_internal(ticket_id):
+    ticket = db.session.get(Ticket, ticket_id) or abort(404)
+    internal = request.form.get('internal') == '1'
+    if internal != ticket.is_internal:
+        ticket.is_internal = internal
+        log_event(ticket, 'visibility', to_value='internal' if internal else 'customer')
+        db.session.commit()
+    return redirect(url_for('ticket_detail', ticket_id=ticket.id))
 
 
 @app.route('/mantis-tickets/<int:mantis_id>')
@@ -8146,6 +8216,59 @@ def _run_admin_tests():
         return _with_employee('last-seen', body)
     check('Functional: Accounts', 'Last visit of an account', last_seen)
 
+    def customer_invitations():
+        from unittest.mock import patch
+
+        def body(cust, steps):
+            with patch.dict(app.config, MAIL_SUPPRESS_SEND=False, TESTING=False):
+                for works in (True, False):
+                    token = _make_setup_token(cust)
+                    with patch('app.send_email', return_value=works) as send:
+                        _send_invitations([(cust.id, token)], request.host_url)
+                    db.session.refresh(cust)
+                    assert send.call_args.kwargs['recipients'] == [cust.email]
+                    assert (cust.setup_token == token) is works, works
+                    steps.add('Sent invitation is noted ✓' if works
+                              else 'Failed invitation is not noted ✓')
+            return 'pass', 'Invitations to customers can be sent together', steps
+        return _with_customer('invite', body)
+    check('Functional: Accounts', 'Invitations to several customers', customer_invitations)
+
+    def mantis_texts():
+        from types import SimpleNamespace
+        body = _mantis_details(SimpleNamespace(steps_to_reproduce='Beta',
+                                               additional_information=''))
+        assert 'Beta' in body and 'Schritte' in body, body
+        assert 'Zusätzliche' not in body, body
+        return 'pass', 'The further text fields of a Mantis issue are taken over', []
+    check('Configuration', 'Mantis import: text fields', mantis_texts)
+
+    def internal_tickets():
+        from unittest.mock import patch
+
+        def body(cust, steps):
+            t = Ticket(submitter_email=cust.email, subject='Sentinel internal', body='x',
+                       is_internal=True)
+            db.session.add(t)
+            db.session.commit()
+            try:
+                assert not _customer_may_access(cust, t), 'customer may see it'
+                steps.add('Hidden from the submitting customer ✓')
+                with app.test_request_context(), patch('app.send_email') as mock_send:
+                    notify_submitter_confirmation(t)
+                    notify_submitter_update(t, extra_message='x', author=None)
+                    assert not mock_send.called, 'customer was mailed'
+                steps.add('No mail to the customer ✓')
+                t.is_internal = False
+                assert _customer_may_access(cust, t)
+                steps.add('Visible again when released ✓')
+            finally:
+                db.session.delete(t)
+                db.session.commit()
+            return 'pass', 'Internal tickets stay with the staff', steps
+        return _with_customer('internal', body)
+    check('Security', 'Internal tickets', internal_tickets)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -8568,6 +8691,26 @@ _MANTIS_STATUS_LABEL = {
     40: 'confirmed', 50: 'assigned', 80: 'resolved', 90: 'closed',
 }
 
+def _mantis_details(row):
+    """The two further text fields of a Mantis issue, or ''."""
+    body = ''
+    for title, text in (('Schritte zur Reproduktion', row.steps_to_reproduce),
+                        ('Zusätzliche Informationen', row.additional_information)):
+        more = _plain_to_html(text)
+        if more:
+            body += f'<p><strong>{title}</strong></p>{more}'
+    return body
+
+
+def _take_mantis_attachment(ticket_id, message_id, att, upload_path, dry_run, stats):
+    """Store an attachment, or in a dry run only see whether its file is there."""
+    if dry_run:
+        found = _read_mantis_attachment(att, upload_path) is not None
+    else:
+        found = _save_mantis_attachment(ticket_id, message_id, att, upload_path)
+    stats['attachments' if found else 'attachments_skipped'] += 1
+
+
 _MANTIS_STATUS_MAP = {
     10: 'open',         # new
     20: 'open',         # feedback
@@ -8700,14 +8843,8 @@ def _mantis_wiki_to_html(text: str) -> str:
 _plain_to_html = _mantis_wiki_to_html
 
 
-def _save_mantis_attachment(ticket_id, message_id, att_row, mantis_upload_path=None):
-    """Write a Mantis attachment to Taskify's upload folder and create an Attachment record.
-
-    When mantis_upload_path is given, reads from the Mantis upload folder on
-    disk using the diskfile column (standard disk-storage mode).
-    Otherwise falls back to the DB-stored content blob.
-    Returns True on success, False when the file cannot be obtained.
-    """
+def _read_mantis_attachment(att_row, mantis_upload_path=None):
+    """The content of a Mantis attachment, from disk or database, or None."""
     diskfile = getattr(att_row, 'diskfile', None) or ''
     folder   = getattr(att_row, 'folder',   None) or ''
     basename = os.path.basename(diskfile) or diskfile
@@ -8734,7 +8871,7 @@ def _save_mantis_attachment(ticket_id, message_id, att_row, mantis_upload_path=N
                     raw = fh.read()
             except PermissionError:
                 app.logger.warning('Permission denied reading Mantis attachment: %s', path)
-                return False
+                return None
             break
 
     # Fall back to DB-stored content (database-storage mode)
@@ -8745,6 +8882,21 @@ def _save_mantis_attachment(ticket_id, message_id, att_row, mantis_upload_path=N
         elif blob and isinstance(blob, (bytes, bytearray)):
             raw = blob
 
+    if not raw:
+        return None
+
+    return raw or None
+
+
+def _save_mantis_attachment(ticket_id, message_id, att_row, mantis_upload_path=None):
+    """Write a Mantis attachment to Taskify's upload folder and create an Attachment record.
+
+    When mantis_upload_path is given, reads from the Mantis upload folder on
+    disk using the diskfile column (standard disk-storage mode).
+    Otherwise falls back to the DB-stored content blob.
+    Returns True on success, False when the file cannot be obtained.
+    """
+    raw = _read_mantis_attachment(att_row, mantis_upload_path)
     if not raw:
         return False
 
@@ -8796,7 +8948,7 @@ def admin_mantis_sync():
         'upload_path': cfg.get('MANTIS_UPLOAD_PATH', ''),
     }
     revert_counts = {
-        'tickets':   Ticket.query.filter(Ticket.internal_title.like('%[mantis:%')).count(),
+        'tickets':   Ticket.query.filter(Ticket.mantis_id.isnot(None)).count(),
         'customers': Customer.query.filter_by(mantis_imported=True).count(),
         'employees': Employee.query.filter_by(mantis_imported=True).count(),
     }
@@ -8825,8 +8977,8 @@ def admin_mantis_preview():
 
         with engine.connect() as con:
             projects = [dict(r._mapping) for r in con.execute(_sa_text(
-                f"SELECT id, name FROM {p}project_table "
-                f"WHERE enabled=1 ORDER BY name"
+                f"SELECT id, name, enabled FROM {p}project_table "
+                f"ORDER BY enabled DESC, name"
             ))]
 
             users = [dict(r._mapping) for r in con.execute(_sa_text(
@@ -8875,11 +9027,12 @@ def admin_mantis_preview():
         # Mark projects that already exist in Taskify
         existing_names = {
             g.name for g in Group.query.filter(
-                Group.name.in_([p['name'] for p in projects])
+                Group.name.in_([p['name'][:120] for p in projects])
             ).all()
         } if projects else set()
         for p in projects:
-            p['existing'] = p['name'] in existing_names
+            p['existing'] = p['name'][:120] in existing_names
+            p['disabled'] = not p.pop('enabled')
 
         # Mark users already in Taskify (by email)
         import re as _re
@@ -8890,16 +9043,9 @@ def admin_mantis_preview():
             u['exists_in_taskify'] = (u.get('email') or '').lower() in existing_emails
 
         # Mark bugs already imported into Taskify (by mantis ID in internal_title)
-        existing_mantis_ids = set()
-        for (title,) in db.session.query(Ticket.internal_title).filter(
-            Ticket.internal_title.like('[mantis:%')
-        ).all():
-            m = _re.match(r'\[mantis:(\d+)\]', title or '')
-            if m:
-                existing_mantis_ids.add(int(m.group(1)))
-        existing_mantis_ids.update(
+        existing_mantis_ids = {
             number for (number,) in db.session.query(Ticket.mantis_id)
-            .filter(Ticket.mantis_id.isnot(None)))
+            .filter(Ticket.mantis_id.isnot(None))}
         for b in bugs:
             b['exists_in_taskify'] = b['id'] in existing_mantis_ids
 
@@ -8967,6 +9113,13 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
 
             with engine.connect() as mcon:
 
+                # A ticket keeps its project, chosen in the list or not
+                if sel_bug_ids:
+                    id_list = ','.join(str(i) for i in sel_bug_ids)
+                    sel_project_ids = sel_project_ids | {
+                        row.project_id for row in mcon.execute(_sa_text(
+                            f"SELECT DISTINCT project_id FROM {p}bug_table WHERE id IN ({id_list})"))}
+
                 # 1. Projects
                 group_map: dict = {}
                 new_project_ids: set = set()
@@ -8976,9 +9129,9 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                     for row in mcon.execute(_sa_text(
                         f"SELECT id, name FROM {p}project_table WHERE id IN ({id_list})"
                     )).fetchall():
-                        grp = Group.query.filter_by(name=row.name).first()
+                        grp = Group.query.filter_by(name=row.name[:120]).first()
                         if not grp:
-                            grp = Group(name=row.name)
+                            grp = Group(name=row.name[:120])
                             db.session.add(grp)
                             db.session.flush()
                             stats['groups'] += 1
@@ -9014,6 +9167,9 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                 group_map[proj.id] = existing_grp
 
                     for row in user_rows:
+                        if not (row.email or '').strip():
+                            log(f'Ohne E-Mail-Adresse nicht importiert: {row.username}', 'warning')
+                            continue
                         target_type, is_manager = _MANTIS_ROLE_MAP.get(
                             row.access_level, ('customer', False)
                         )
@@ -9063,10 +9219,10 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                     id_list = ','.join(str(i) for i in sel_bug_ids)
                     bug_rows = mcon.execute(_sa_text(
                         f"SELECT b.id, b.project_id, b.summary, b.status, "
-                        f"b.date_submitted, "
+                        f"b.date_submitted, b.view_state, "
                         f"u.email AS reporter_email, "
                         f"h.email AS handler_email, h.username AS handler_username, "
-                        f"bt.description "
+                        f"bt.description, bt.steps_to_reproduce, bt.additional_information "
                         f"FROM {p}bug_table b "
                         f"JOIN {p}bug_text_table bt ON bt.id = b.bug_text_id "
                         f"LEFT JOIN {p}user_table u ON u.id = b.reporter_id "
@@ -9095,166 +9251,200 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                     for mr in monitor_rows:
                         monitor_map.setdefault(mr.bug_id, []).append(mr.email)
 
+                    # Names of all accounts, for authors and for the history
+                    mantis_names = {
+                        r.id: (r.realname or '').strip() or r.username for r in mcon.execute(_sa_text(
+                            f"SELECT id, username, realname FROM {p}user_table"))}
+                    if not dry_run:
+                        db.session.commit()     # projects and users stay, whatever follows
+
                     task['total_bugs'] = len(bug_rows)
                     log(f'Importiere {len(bug_rows)} Ticket(e)…')
 
                     for idx, row in enumerate(bug_rows):
                         task['bugs_done'] = idx + 1
-                        if Ticket.query.filter(db.or_(
-                            Ticket.mantis_id == row.id,
-                            Ticket.internal_title.like(f'%[mantis:{row.id}]%'),
-                        )).first():
+                        if Ticket.query.filter_by(mantis_id=row.id).first():
                             stats['tickets_skipped'] += 1
                             continue
 
-                        log(f'#{row.id}: {row.summary[:70]}')
-                        ticket = Ticket(
-                            submitter_email=row.reporter_email or 'mantis-import@taskify.local',
-                            subject=row.summary,
-                            body=_plain_to_html(row.description),
-                            status=_MANTIS_STATUS_MAP.get(row.status, 'open'),
-                            internal_title=f'[mantis:{row.id}] {row.summary}',
-                            mantis_id=row.id,
-                            locale=_ticket_locale(row.summary, row.description),
-                            group_id=group_map[row.project_id].id if row.project_id in group_map else None,
-                        )
-                        if row.date_submitted:
-                            ts = datetime.utcfromtimestamp(row.date_submitted)
-                            ticket.created_at = ts
-                            ticket.updated_at = ts
-                        db.session.add(ticket)
-                        db.session.flush()
-                        stats['tickets'] += 1
-
-                        if not dry_run:
-                            os.makedirs(os.path.join(
-                                flask_app.config['UPLOAD_FOLDER'], str(ticket.id)
-                            ), exist_ok=True)
-
-                        if row.handler_email:
-                            handler_emp = Employee.query.filter(
-                                Employee.email.ilike(row.handler_email)
-                            ).first()
-                            if handler_emp:
-                                db.session.add(Assignment(
-                                    ticket_id=ticket.id, employee_id=handler_emp.id,
-                                ))
-
-                        note_rows = mcon.execute(_sa_text(
-                            f"SELECT bn.id, bn.date_submitted, bn.view_state, "
-                            f"u.email AS reporter_email, bnt.note "
-                            f"FROM {p}bugnote_table bn "
-                            f"JOIN {p}bugnote_text_table bnt ON bnt.id = bn.bugnote_text_id "
-                            f"LEFT JOIN {p}user_table u ON u.id = bn.reporter_id "
-                            f"WHERE bn.bug_id = :bid ORDER BY bn.date_submitted"
-                        ), {'bid': row.id}).fetchall()
-
-                        for note in note_rows:
-                            note_body = _plain_to_html(note.note)
-                            if not note_body:
-                                continue
-                            is_public = (note.view_state == 10)
-                            emp = cust_author = None
-                            if note.reporter_email:
-                                emp = Employee.query.filter(
-                                    Employee.email.ilike(note.reporter_email)
-                                ).first()
-                                if not emp:
-                                    cust_author = _customer_by_email(note.reporter_email)
-                            msg = Message(
-                                ticket_id=ticket.id,
-                                employee_id=emp.id if emp else None,
-                                body=note_body,
-                                is_customer_visible=True if cust_author else is_public,
-                                is_customer_reply=bool(cust_author),
+                        # Stored ticket by ticket: a failure or a restart keeps the
+                        # ones done, and the next run goes on with the rest
+                        counted = dict(stats)
+                        try:
+                            log(f'#{row.id}: {row.summary[:70]}')
+                            ticket = Ticket(
+                                submitter_email=row.reporter_email or 'mantis-import@taskify.local',
+                                subject=row.summary,
+                                body=_plain_to_html(row.description),
+                                is_internal=row.view_state != 10,
+                                status=_MANTIS_STATUS_MAP.get(row.status, 'open'),
+                                mantis_id=row.id,
+                                locale=_ticket_locale(row.summary, row.description,
+                                                      row.steps_to_reproduce, row.additional_information),
+                                group_id=group_map[row.project_id].id if row.project_id in group_map else None,
                             )
-                            if note.date_submitted:
-                                msg.created_at = datetime.utcfromtimestamp(note.date_submitted)
-                            db.session.add(msg)
+                            if row.date_submitted:
+                                ts = datetime.utcfromtimestamp(row.date_submitted)
+                                ticket.created_at = ts
+                                ticket.updated_at = ts
+                            db.session.add(ticket)
                             db.session.flush()
-                            stats['notes'] += 1
+                            stats['tickets'] += 1
 
                             if not dry_run:
+                                os.makedirs(os.path.join(
+                                    flask_app.config['UPLOAD_FOLDER'], str(ticket.id)
+                                ), exist_ok=True)
+
+                            if row.handler_email:
+                                handler_emp = Employee.query.filter(
+                                    Employee.email.ilike(row.handler_email)
+                                ).first()
+                                if handler_emp:
+                                    db.session.add(Assignment(
+                                        ticket_id=ticket.id, employee_id=handler_emp.id,
+                                    ))
+
+                            # Further fields often hold technical details: staff only
+                            details = _mantis_details(row)
+                            if details:
+                                note = Message(ticket_id=ticket.id, body=details,
+                                               author_name='MantisBT')
+                                note.created_at = ticket.created_at
+                                db.session.add(note)
+                            private_notes = []
+
+                            note_rows = mcon.execute(_sa_text(
+                                f"SELECT bn.id, bn.date_submitted, bn.view_state, "
+                                f"bn.reporter_id, u.email AS reporter_email, bnt.note "
+                                f"FROM {p}bugnote_table bn "
+                                f"JOIN {p}bugnote_text_table bnt ON bnt.id = bn.bugnote_text_id "
+                                f"LEFT JOIN {p}user_table u ON u.id = bn.reporter_id "
+                                f"WHERE bn.bug_id = :bid ORDER BY bn.date_submitted"
+                            ), {'bid': row.id}).fetchall()
+
+                            for note in note_rows:
+                                note_body = _plain_to_html(note.note)
                                 att_rows = mcon.execute(_sa_text(
                                     f"SELECT title, filename, diskfile, folder, content, date_added "
                                     f"FROM {p}bug_file_table "
                                     f"WHERE bug_id = :bid AND bugnote_id = :nid"
                                 ), {'bid': row.id, 'nid': note.id}).fetchall()
-                                for att in att_rows:
-                                    if _save_mantis_attachment(ticket.id, msg.id, att, upload_path):
-                                        stats['attachments'] += 1
-                                    else:
-                                        stats['attachments_skipped'] += 1
+                                if not note_body and not att_rows:
+                                    continue
+                                # Anything but "public" stays internal, whoever wrote it,
+                                # and so do notes of accounts which no longer exist
+                                is_public = (note.view_state == 10
+                                             and note.reporter_id in mantis_names)
+                                emp = cust_author = author = None
+                                if note.reporter_email:
+                                    emp = Employee.query.filter(
+                                        Employee.email.ilike(note.reporter_email)
+                                    ).first()
+                                    if not emp:
+                                        cust_author = _customer_by_email(note.reporter_email)
+                                if not emp and not cust_author:
+                                    author = mantis_names.get(note.reporter_id)
+                                msg = Message(
+                                    ticket_id=ticket.id,
+                                    employee_id=emp.id if emp else None,
+                                    body=note_body,
+                                    author_name=author,
+                                    is_customer_visible=is_public,
+                                    is_customer_reply=is_public and bool(cust_author),
+                                )
+                                if note.date_submitted:
+                                    msg.created_at = datetime.utcfromtimestamp(note.date_submitted)
+                                db.session.add(msg)
+                                db.session.flush()
+                                stats['notes'] += 1
+                                if not is_public and note.date_submitted:
+                                    private_notes.append((note.date_submitted, msg.id))
 
-                        if not dry_run:
-                            att_rows = mcon.execute(_sa_text(
+                                for att in att_rows:
+                                    _take_mantis_attachment(ticket.id, msg.id, att, upload_path,
+                                                            dry_run, stats)
+
+                            for att in mcon.execute(_sa_text(
                                 f"SELECT title, filename, diskfile, folder, content, date_added "
                                 f"FROM {p}bug_file_table "
                                 f"WHERE bug_id = :bid AND (bugnote_id = 0 OR bugnote_id IS NULL)"
+                            ), {'bid': row.id}).fetchall():
+                                # Older MantisBT did not link files to notes: one added
+                                # together with a private note belongs to that note
+                                note_id = next((mid for when, mid in private_notes
+                                                if abs((att.date_added or 0) - when) <= 60), None)
+                                _take_mantis_attachment(ticket.id, note_id, att, upload_path,
+                                                        dry_run, stats)
+
+                            hist_rows = mcon.execute(_sa_text(
+                                f"SELECT bh.date_modified, bh.field_name, bh.old_value, "
+                                f"bh.new_value, bh.type, u.email AS user_email "
+                                f"FROM {p}bug_history_table bh "
+                                f"LEFT JOIN {p}user_table u ON u.id = bh.user_id "
+                                f"WHERE bh.bug_id = :bid AND bh.type = 0 "
+                                f"ORDER BY bh.date_modified"
                             ), {'bid': row.id}).fetchall()
-                            for att in att_rows:
-                                if _save_mantis_attachment(ticket.id, None, att, upload_path):
-                                    stats['attachments'] += 1
+
+                            for h in hist_rows:
+                                actor = (Employee.query.filter(Employee.email.ilike(h.user_email)).first()
+                                         if h.user_email else None)
+                                if h.field_name == 'status':
+                                    try:
+                                        from_val = _MANTIS_STATUS_LABEL.get(int(h.old_value), h.old_value)
+                                        to_val   = _MANTIS_STATUS_LABEL.get(int(h.new_value), h.new_value)
+                                    except (ValueError, TypeError):
+                                        from_val, to_val = h.old_value, h.new_value
+                                    ev_type = 'status'
+                                elif h.field_name in ('handler_id', 'assigned_to'):
+                                    ev_type  = 'assignment'
+                                    from_val, to_val = (
+                                        mantis_names.get(int(v)) if str(v).isdigit() else None
+                                        for v in (h.old_value, h.new_value))
                                 else:
-                                    stats['attachments_skipped'] += 1
+                                    ev_type  = 'mantis_history'
+                                    from_val = f'{h.field_name}: {h.old_value}' if h.old_value else h.field_name
+                                    to_val   = h.new_value
+                                ev = TicketEvent(
+                                    ticket_id=ticket.id,
+                                    employee_id=actor.id if actor else None,
+                                    event_type=ev_type,
+                                    from_value=str(from_val)[:500] if from_val else None,
+                                    to_value=str(to_val)[:500]     if to_val   else None,
+                                )
+                                if h.date_modified:
+                                    ev.created_at = datetime.utcfromtimestamp(h.date_modified)
+                                db.session.add(ev)
+                                stats['history'] += 1
 
-                        hist_rows = mcon.execute(_sa_text(
-                            f"SELECT bh.date_modified, bh.field_name, bh.old_value, "
-                            f"bh.new_value, bh.type, u.email AS user_email "
-                            f"FROM {p}bug_history_table bh "
-                            f"LEFT JOIN {p}user_table u ON u.id = bh.user_id "
-                            f"WHERE bh.bug_id = :bid AND bh.type = 0 "
-                            f"ORDER BY bh.date_modified"
-                        ), {'bid': row.id}).fetchall()
-
-                        for h in hist_rows:
-                            actor = (Employee.query.filter(Employee.email.ilike(h.user_email)).first()
-                                     if h.user_email else None)
-                            if h.field_name == 'status':
-                                try:
-                                    from_val = _MANTIS_STATUS_LABEL.get(int(h.old_value), h.old_value)
-                                    to_val   = _MANTIS_STATUS_LABEL.get(int(h.new_value), h.new_value)
-                                except (ValueError, TypeError):
-                                    from_val, to_val = h.old_value, h.new_value
-                                ev_type = 'status'
-                            elif h.field_name == 'assigned_to':
-                                ev_type  = 'assignment'
-                                from_val = h.old_value
-                                to_val   = h.new_value
-                            else:
-                                ev_type  = 'mantis_history'
-                                from_val = f'{h.field_name}: {h.old_value}' if h.old_value else h.field_name
-                                to_val   = h.new_value
-                            ev = TicketEvent(
-                                ticket_id=ticket.id,
-                                employee_id=actor.id if actor else None,
-                                event_type=ev_type,
-                                from_value=str(from_val)[:500] if from_val else None,
-                                to_value=str(to_val)[:500]     if to_val   else None,
-                            )
-                            if h.date_modified:
-                                ev.created_at = datetime.utcfromtimestamp(h.date_modified)
-                            db.session.add(ev)
-                            stats['history'] += 1
-
-                        # Watchers (bug_monitor_table)
-                        for w_email in monitor_map.get(row.id, []):
-                            if not w_email:
-                                continue
-                            w_emp = Employee.query.filter(Employee.email.ilike(w_email)).first()
-                            if w_emp:
-                                if not TicketWatch.query.filter_by(
-                                        ticket_id=ticket.id, employee_id=w_emp.id).first():
-                                    db.session.add(TicketWatch(
-                                        ticket_id=ticket.id, employee_id=w_emp.id))
-                                    stats['watches'] += 1
-                            else:
-                                w_cust = _customer_by_email(w_email)
-                                if w_cust and not TicketWatch.query.filter_by(
-                                        ticket_id=ticket.id, customer_id=w_cust.id).first():
-                                    db.session.add(TicketWatch(
-                                        ticket_id=ticket.id, customer_id=w_cust.id))
-                                    stats['watches'] += 1
+                            # Watchers (bug_monitor_table)
+                            for w_email in monitor_map.get(row.id, []):
+                                if not w_email:
+                                    continue
+                                w_emp = Employee.query.filter(Employee.email.ilike(w_email)).first()
+                                if w_emp:
+                                    if not TicketWatch.query.filter_by(
+                                            ticket_id=ticket.id, employee_id=w_emp.id).first():
+                                        db.session.add(TicketWatch(
+                                            ticket_id=ticket.id, employee_id=w_emp.id))
+                                        stats['watches'] += 1
+                                else:
+                                    w_cust = _customer_by_email(w_email)
+                                    if w_cust and not TicketWatch.query.filter_by(
+                                            ticket_id=ticket.id, customer_id=w_cust.id).first():
+                                        db.session.add(TicketWatch(
+                                            ticket_id=ticket.id, customer_id=w_cust.id))
+                                        stats['watches'] += 1
+                            if not dry_run:
+                                db.session.commit()
+                        except Exception as exc:
+                            if dry_run:
+                                raise
+                            db.session.rollback()
+                            stats.update(counted)
+                            stats['tickets_failed'] = stats.get('tickets_failed', 0) + 1
+                            flask_app.logger.exception('MantisBT ticket %s failed', row.id)
+                            log(f'#{row.id} nicht importiert: {exc}', 'error')
 
             if dry_run:
                 db.session.rollback()
@@ -9369,7 +9559,7 @@ def admin_mantis_revert():
     try:
         if revert_tickets:
             mantis_tickets = Ticket.query.filter(
-                Ticket.internal_title.like('%[mantis:%')
+                Ticket.mantis_id.isnot(None)
             ).all()
             for ticket in mantis_tickets[:1000]:
                 upload_dir = os.path.join(app.config['UPLOAD_FOLDER'], str(ticket.id))
@@ -11011,7 +11201,7 @@ def _imported_entries():
     replied = {row[0] for row in db.session.query(InboundMail.ticket_id)
                .filter(InboundMail.ticket_id.isnot(None))}
     mantis = {row[0] for row in db.session.query(Ticket.id)
-              .filter(Ticket.internal_title.like('%[mantis:%'))}
+              .filter(Ticket.mantis_id.isnot(None))}
     for ticket in Ticket.query.filter(Ticket.id.in_(mailed | mantis)):
         yield ticket
     for msg in Message.query.filter(Message.ticket_id.in_(mailed | replied | mantis),
@@ -11104,6 +11294,13 @@ def _fill_mantis_ids():
             Ticket.query.filter_by(id=ticket.id).update(
                 {'mantis_id': int(match.group(1)), 'updated_at': ticket.updated_at},
                 synchronize_session=False)
+    # A title which only repeats number and subject says nothing
+    for ticket in Ticket.query.filter(Ticket.internal_title.like('[mantis:%'),
+                                      Ticket.mantis_id.isnot(None)).all():
+        if ticket.internal_title == f'[mantis:{ticket.mantis_id}] {ticket.subject}'[:200]:
+            Ticket.query.filter_by(id=ticket.id).update(
+                {'internal_title': None, 'updated_at': ticket.updated_at},
+                synchronize_session=False)
     db.session.commit()
 
 
@@ -11151,6 +11348,8 @@ def _startup_checks():
         ('tickets',        'mantis_id',        'INTEGER'),
         ('employees',      'last_seen_at',     'DATETIME'),
         ('customers',      'last_seen_at',     'DATETIME'),
+        ('tickets',        'is_internal',      'BOOLEAN NOT NULL DEFAULT FALSE'),
+        ('messages',       'author_name',      'VARCHAR(120)'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
         table = prefix + table
