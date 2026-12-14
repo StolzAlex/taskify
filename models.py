@@ -98,6 +98,15 @@ class Group(db.Model):
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
 
+class CustomerEmail(db.Model):
+    """A further address of a customer, stored in lower case."""
+    __tablename__ = _name('customer_emails')
+
+    id          = db.Column(db.Integer, primary_key=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey(_name('customers.id')), nullable=False)
+    email       = db.Column(db.String(120), unique=True, nullable=False)
+
+
 class Customer(db.Model):
     __tablename__ = _name('customers')
 
@@ -114,6 +123,16 @@ class Customer(db.Model):
 
     created_by = db.relationship('Employee', backref='created_customers')
     groups     = db.relationship('Group', secondary=customer_groups, backref='customers')
+    # Private or old addresses; staff enter them. Login stays with ``email``.
+    other_emails = db.relationship('CustomerEmail', backref='customer',
+                                   cascade='all, delete-orphan')
+
+    @property
+    def all_emails(self):
+        return [self.email.strip().lower()] + [row.email for row in self.other_emails]
+
+    def owns(self, address):
+        return (address or '').strip().lower() in self.all_emails
 
     def set_password(self, p):
         self.password_hash = generate_password_hash(p, method='scrypt')

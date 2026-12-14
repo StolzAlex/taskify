@@ -582,6 +582,38 @@
       </div>
     </div>
 
+    <!-- Internal title, also the title of a new GitHub issue: before that block -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header">
+        <h6 class="mb-0">{{ _('Internal Title') }}
+          <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
+             data-bs-title="{{ _('Staff-only label shown in the ticket list instead of the customer\'s subject. Also used as the GitHub issue title.') }}"></i>
+        </h6>
+      </div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('set_internal_title', ticket_id=ticket.id) }}">
+          <div class="input-group input-group-sm">
+          <input type="text" name="internal_title" id="internalTitleInput"
+                 class="form-control"
+                 placeholder="{{ _('Optional \u2014 used as GitHub issue title') }}"
+                 value="{{ ticket.internal_title or '' }}" maxlength="200">
+            <button type="submit" class="btn btn-outline-secondary" title="{{ _('Save') }}" aria-label="{{ _('Save') }}">
+              <i class="bi bi-check-lg"></i>
+            </button>
+          </div>
+          {% if ai_available %}
+          <div class="ai-box ai-box-body mt-2">
+            <textarea id="aiTitleHint" class="form-control form-control-sm mb-2" rows="1" maxlength="500"
+                      aria-label="{{ _('Context for the AI') }}"
+                      placeholder="{{ _('Direction for the AI (optional)') }}"></textarea>
+            {{ ai_button('aiTitleBtn', _('Suggest title'), 'w-100') }}
+            <div id="aiTitleNote" class="ai-disclaimer d-none" role="status">{{ _('Suggested by AI – please save to apply.') }}</div>
+          </div>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+
     <!-- GitHub -->
     <div class="card shadow-sm mb-3">
       <div class="card-header"><h6 class="mb-0"><i class="bi bi-github me-1"></i>{{ _('GitHub') }}</h6></div>
@@ -677,33 +709,6 @@
     <div class="card shadow-sm">
       <div class="card-header"><h6 class="mb-0"><i class="bi bi-card-list me-1"></i>{{ _('Details') }}</h6></div>
       <div class="card-body">
-        <label class="form-label small fw-semibold text-muted mb-1" for="internalTitleInput">
-          {{ _('Internal Title') }}
-          <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
-             data-bs-title="{{ _('Staff-only label shown in the ticket list instead of the customer\'s subject. Also used as the GitHub issue title.') }}"></i>
-        </label>
-        <form method="post" action="{{ url_for('set_internal_title', ticket_id=ticket.id) }}">
-          <div class="input-group input-group-sm">
-          <input type="text" name="internal_title" id="internalTitleInput"
-                 class="form-control"
-                 placeholder="{{ _('Optional \u2014 used as GitHub issue title') }}"
-                 value="{{ ticket.internal_title or '' }}" maxlength="200">
-            <button type="submit" class="btn btn-outline-secondary" title="{{ _('Save') }}" aria-label="{{ _('Save') }}">
-              <i class="bi bi-check-lg"></i>
-            </button>
-          </div>
-          {% if ai_available %}
-          <div class="ai-box ai-box-body mt-2">
-            <textarea id="aiTitleHint" class="form-control form-control-sm mb-2" rows="1" maxlength="500"
-                      aria-label="{{ _('Context for the AI') }}"
-                      placeholder="{{ _('Direction for the AI (optional)') }}"></textarea>
-            {{ ai_button('aiTitleBtn', _('Suggest title'), 'w-100') }}
-            <div id="aiTitleNote" class="ai-disclaimer d-none" role="status">{{ _('Suggested by AI – please save to apply.') }}</div>
-          </div>
-          {% endif %}
-        </form>
-        <hr class="my-3">
-
         <div class="field-grid">
         <label class="form-label small fw-semibold text-muted mb-1" for="localeSelect">
           {{ _('Language') }}

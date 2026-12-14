@@ -55,3 +55,7 @@ Managers can edit **staff employees** (employees without admin or manager privil
 Go to **Admin → Employees** and click the pencil icon on a staff row to change their name, email, or password.
 
 > Managers cannot create new employees, deactivate accounts, or edit other managers and admins. Those actions require admin privileges.
+
+## Further e-mail addresses of a customer
+
+Under *Customers*, managers and admins can enter further addresses for a customer, such as a private one. Mails from them count like mails from the main address: they get the customer's project, replies join the ticket, and the customer sees these tickets in the portal. Answers go to the address the ticket came from. The customer logs in with the main address only. Enter only addresses which surely belong to this person: their account sees all tickets of that address.

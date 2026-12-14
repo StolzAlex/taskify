@@ -850,7 +850,7 @@ body {
   background: rgba(255, 255, 255, .12);
   color: #fff;
 }
-.view-tabs .nav-link:hover { background: rgba(255, 255, 255, .22); color: #fff; }
+.view-tabs .nav-link:not(.active):hover { background: rgba(255, 255, 255, .22); color: #fff; }
 .view-tabs .nav-link.active {
   background: var(--tf-surface);
   border: 0;
@@ -1055,7 +1055,7 @@ body {
   color: rgba(255, 255, 255, .88);
   transition: background-color .15s ease;
 }
-.view-tabs .nav-link:hover { background: rgba(255, 255, 255, .16); }
+.view-tabs .nav-link:not(.active):hover { background: rgba(255, 255, 255, .16); }
 .view-tabs .nav-link.active {
   border-radius: 50rem;
   box-shadow: 0 2px 8px rgba(5, 25, 60, .25);
@@ -1126,7 +1126,7 @@ body {
 :root,
 [data-bs-theme="light"] { --tf-header: var(--tf-brand); }
 [data-bs-theme="dark"]  { --tf-header: var(--tf-brand); }
-.app-navbar { background: #2b2b2b; }   /* the black of weitkamper.de */
+.app-navbar { background: var(--tf-header); }
 .card > .card-header:not(.p-0) { box-shadow: none; }
 
 /* ── Key figures ───────────────────────────────────────────────────────────── */
@@ -1411,23 +1411,20 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 #employeeTable .emp-github { max-width: 9.5rem; }
 #employeeTable input.emp-github { width: 9rem; }
 
-/* ── Ticket sidebar: quiet and compact, the ticket comes first ─────────────── */
-.ticket-sidebar { font-size: .84rem; }
-.ticket-sidebar .card { margin-bottom: .625rem !important; }
-.ticket-sidebar .card > .card-header:not(.p-0) {
-  background: transparent;
-  color: var(--bs-secondary-color);
-  padding: .6rem .875rem 0;
-  border-bottom: 0;
-}
-.ticket-sidebar .card > .card-header:not(.p-0) :is(h6, a, small, .text-muted) { color: var(--bs-secondary-color) !important; }
-.ticket-sidebar .card > .card-header h6 { font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
-.ticket-sidebar .card > .card-header:not(.p-0) .badge { font-size: .7rem; background: var(--bs-tertiary-bg) !important; color: var(--bs-secondary-color) !important; }
-.ticket-sidebar .card-header .badge.bg-secondary::before { content: none; }
-.ticket-sidebar .card-body { padding: .6rem .875rem .75rem; }
-.ticket-sidebar .form-label { font-weight: 500 !important; margin-bottom: .2rem; }
-.ticket-sidebar :is(.form-select, .form-control, .input-group-text, .btn) { font-size: .82rem; }
-.ticket-sidebar hr { margin: .6rem 0 !important; opacity: .12; }
+/* ── Ticket sidebar: compact ───────────────────────────────────────────────── */
+.ticket-sidebar { font-size: .8rem; }
+.ticket-sidebar .card { margin-bottom: .4rem !important; }
+.ticket-sidebar .card > .card-header:not(.p-0) { padding: .2rem .7rem; }
+.ticket-sidebar .card > .card-header h6 { font-size: .76rem; }
+.ticket-sidebar .card-body { padding: .45rem .7rem .5rem; }
+.ticket-sidebar .form-label { font-weight: 500 !important; margin-bottom: .1rem; }
+.ticket-sidebar :is(.form-select, .form-control, .input-group-text) { font-size: .78rem; padding-top: .1rem; padding-bottom: .1rem; min-height: 0; line-height: 1.5; }
+.ticket-sidebar .btn:not(.btn-link) { font-size: .76rem; padding-top: .08rem; padding-bottom: .08rem; min-height: 0; }
+.ticket-sidebar p { margin-bottom: .15rem !important; }
+.ticket-sidebar hr { margin: .35rem 0 !important; opacity: .12; }
+.ticket-sidebar .mb-3 { margin-bottom: .35rem !important; }
+.ticket-sidebar .mt-2 { margin-top: .25rem !important; }
+.ticket-sidebar .form-check { min-height: 0; margin-bottom: 0; }
 
 /* Label beside its field */
 .ticket-sidebar .field-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem .75rem; align-items: center; }
@@ -1436,84 +1433,23 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 .ticket-sidebar .field-grid > label, .ticket-sidebar .field-grid > form > label { grid-column: 1; }
 .ticket-sidebar .field-grid > form > noscript:empty { display: none; }
 
-/* ── Quiet cards: secondary information such as the activity feed ──────────── */
-.card.card-quiet > .card-header:not(.p-0) { background: transparent; color: var(--bs-secondary-color); padding: .6rem .875rem .3rem; border-bottom: 0; }
-.card.card-quiet > .card-header:not(.p-0) h6 { color: var(--bs-secondary-color) !important; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
+/* The activity feed is secondary information */
 .card-quiet .activity-feed { font-size: .76rem; color: var(--bs-secondary-color); }
 .card-quiet .activity-feed .list-group-item { color: inherit; padding-block: .35rem !important; border-color: color-mix(in srgb, var(--bs-border-color) 55%, transparent); }
 .card-quiet .activity-feed :is(strong, .badge) { color: inherit !important; }
 
 /* ── Lower bars: navigation and card headers ───────────────────────────────── */
-.app-navbar { --bs-navbar-padding-y: .15rem; }
-.app-navbar .nav-link { padding-block: .25rem; }
+.app-navbar { --bs-navbar-padding-y: .3rem; }
+.app-navbar .nav-link { padding-block: .34rem; }
 .card > .card-header:not(.p-0) { padding: .4rem .875rem; }
 .card > .card-header h6 { font-size: .82rem; }
 .card > .card-header:not(.p-0) .btn:not(.btn-link) { --bs-btn-padding-y: .1rem; padding-block: .1rem; }
 .card > .card-header.view-tabs, .view-tabs { padding-block: .3rem !important; }
 .view-tabs .nav-link { padding: .18rem .75rem; font-size: .84rem; }
-.ticket-sidebar .card > .card-header:not(.p-0) { padding: .5rem .875rem 0; }
-.card.card-quiet > .card-header:not(.p-0) { padding: .5rem .875rem .2rem; }
 .md-toc-card { top: 3.75rem; max-height: calc(100vh - 5rem); }
 .md-content :is(h1, h2, h3, h4) { scroll-margin-top: 3.75rem; }
 
-/* Quiet, but still a header: a light tint instead of the full brand colour */
-.card.card-quiet > .card-header:not(.p-0),
-.ticket-sidebar .card > .card-header:not(.p-0) {
-  background: color-mix(in srgb, var(--tf-brand) 11%, var(--tf-surface));
-  padding: .4rem .875rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--tf-brand) 18%, var(--tf-surface));
-}
-.card.card-quiet > .card-header:not(.p-0) h6,
-.ticket-sidebar .card > .card-header:not(.p-0) :is(h6, a, small, .text-muted) { color: var(--bs-body-color) !important; }
-.card.card-quiet > .card-header:not(.p-0) h6,
-.ticket-sidebar .card > .card-header h6 { font-size: .82rem; letter-spacing: .01em; text-transform: none; }
-.ticket-sidebar .card > .card-header:not(.p-0) .badge { background: var(--tf-surface) !important; color: var(--bs-body-color) !important; }
-
-/* ── Ticket page: the left column has the same light headers as the sidebar ── */
-.ticket-main .card > .card-header:not(.p-0) {
-  background: color-mix(in srgb, var(--tf-brand) 11%, var(--tf-surface));
-  color: var(--bs-body-color);
-  padding: .5rem .875rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--tf-brand) 18%, var(--tf-surface));
-  box-shadow: none;
-}
-.ticket-main .card > .card-header:not(.p-0) :is(h5, h6, a, small) { color: var(--bs-body-color) !important; }
-.ticket-main .card > .card-header:not(.p-0) .text-muted { color: var(--bs-secondary-color) !important; }
-.ticket-main .card > .card-header h5 { font-size: 1.05rem; }
-.ticket-main .card > .card-header:not(.p-0) .btn:not(.btn-link, .btn-ai) {
-  --bs-btn-color:               var(--bs-body-color);
-  --bs-btn-bg:                  var(--tf-surface);
-  --bs-btn-border-color:        var(--bs-border-color);
-  --bs-btn-hover-color:         var(--bs-body-color);
-  --bs-btn-hover-bg:            var(--bs-tertiary-bg);
-  --bs-btn-hover-border-color:  var(--bs-secondary-color);
-  --bs-btn-active-color:        var(--bs-body-color);
-  --bs-btn-active-bg:           var(--bs-tertiary-bg);
-  --bs-btn-active-border-color: var(--bs-secondary-color);
-}
-/* Buttons and status of the same height */
-.ticket-main .card > .card-header:not(.p-0) :is(.btn:not(.btn-link), .badge.fs-6) {
-  display: inline-flex; align-items: center; height: 1.85rem; padding-block: 0; font-size: .82rem !important;
-}
-.ticket-main .card > .card-header:not(.p-0) .badge.fs-6 { background: var(--tf-surface) !important; color: var(--bs-body-color) !important; border: 1px solid var(--bs-border-color); }
-
-/* ── Ticket sidebar, dense ─────────────────────────────────────────────────── */
-.ticket-sidebar { font-size: .8rem; }
-.ticket-sidebar .card { margin-bottom: .4rem !important; }
-.ticket-sidebar .card > .card-header:not(.p-0) { padding: .2rem .7rem; }
-.ticket-sidebar .card > .card-header h6 { font-size: .76rem; }
-.ticket-sidebar .card-body { padding: .45rem .7rem .5rem; }
-.ticket-sidebar :is(.form-select, .form-control, .input-group-text) { font-size: .78rem; padding-top: .1rem; padding-bottom: .1rem; min-height: 0; line-height: 1.5; }
-.ticket-sidebar .btn:not(.btn-link) { font-size: .76rem; padding-top: .08rem; padding-bottom: .08rem; min-height: 0; }
-.ticket-sidebar .field-grid { gap: .25rem .6rem; }
-.ticket-sidebar p { margin-bottom: .15rem !important; }
-.ticket-sidebar hr { margin: .35rem 0 !important; }
-.ticket-sidebar .form-label { margin-bottom: .1rem; }
-.ticket-sidebar .mb-3 { margin-bottom: .35rem !important; }
-.ticket-sidebar .mt-2 { margin-top: .25rem !important; }
-.ticket-sidebar .form-check { min-height: 0; margin-bottom: 0; }
-
-/* AI helpers without their frame: the button and its badge say enough */
+/* AI helpers in the sidebar without their frame */
 .ticket-sidebar .ai-box { border: 0; background: transparent; padding: 0; margin-top: .25rem; }
 .ticket-sidebar textarea.form-control { height: 1.6rem; margin-bottom: .25rem !important; }
 
@@ -1525,3 +1461,83 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 
 /* Facts in running text */
 .ticket-sidebar .ticket-facts > p:nth-of-type(-n+3) { display: inline-block; margin-right: .7rem !important; }
+
+/* Ticket header: buttons and status of the same height */
+.ticket-main .card > .card-header h5 { font-size: 1.05rem; }
+.ticket-main .card > .card-header:not(.p-0) :is(.btn:not(.btn-link), .badge.fs-6) {
+  display: inline-flex; align-items: center; height: 1.85rem; padding-block: 0; font-size: .82rem !important;
+}
+
+/* ── One height for every card header ──────────────────────────────────────── */
+:root { --tf-head-height: 2.6rem; }
+.card > .card-header:not(.p-0),
+.card > .card-header.view-tabs, .view-tabs,
+.ticket-sidebar .card > .card-header:not(.p-0),
+.card.card-quiet > .card-header:not(.p-0) {
+  min-height: var(--tf-head-height);
+  padding-block: .2rem !important;
+  align-content: center;
+  align-items: center;
+}
+.card > .card-header h5, .card > .card-header h6 { line-height: 1.3; }
+.card > .card-header:not(.p-0) :is(.btn:not(.btn-link), .badge.fs-6) {
+  display: inline-flex; align-items: center; height: 1.6rem; padding-block: 0; font-size: .8rem !important;
+}
+.card > .card-header .btn-link { padding-block: 0; line-height: 1.3; }
+/* Project and internal title stand beside the subject, not below it */
+.ticket-main .card > .card-header > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .75rem; min-width: 0; }
+.ticket-main .card > .card-header > div:first-child > .mt-1 { margin-top: 0 !important; }
+
+/* ── Sidebar: room between the fields ──────────────────────────────────────── */
+.ticket-sidebar .card { margin-bottom: .75rem !important; }
+.ticket-sidebar .card-body { padding: .75rem .875rem .85rem; }
+.ticket-sidebar .field-grid { gap: .55rem .75rem; }
+.ticket-sidebar :is(.form-select, .form-control, .input-group-text) { padding-top: .25rem; padding-bottom: .25rem; }
+.ticket-sidebar .btn:not(.btn-link) { padding-top: .2rem; padding-bottom: .2rem; }
+.ticket-sidebar .form-label { margin-bottom: .25rem; }
+.ticket-sidebar p { margin-bottom: .35rem !important; }
+.ticket-sidebar hr { margin: .7rem 0 !important; }
+.ticket-sidebar .mb-3 { margin-bottom: .7rem !important; }
+.ticket-sidebar .ai-box { margin-top: .4rem; }
+.ticket-sidebar .field-grid > .ai-box, .ticket-sidebar .field-grid > form > .ai-box { margin-top: 0 !important; }
+.ticket-sidebar textarea.form-control { height: 2rem; margin-bottom: .4rem !important; }
+.ticket-sidebar #watcherList { gap: .4rem; margin-bottom: .6rem; }
+
+/* ── Activity feed: grouped by day and ticket ──────────────────────────────── */
+.card-quiet .activity-feed .list-group-item { border: 0; padding: .1rem .875rem !important; }
+.card-quiet .activity-feed .feed-day { padding-top: .6rem !important; font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.card-quiet .activity-feed .feed-ticket { padding-top: .45rem !important; color: var(--bs-body-color); font-weight: 500; font-size: .8rem; min-width: 0; }
+.card-quiet .activity-feed .feed-ticket ~ .feed-ticket { border-top: 1px solid color-mix(in srgb, var(--bs-border-color) 55%, transparent); margin-top: .35rem; }
+.card-quiet .activity-feed .feed-ticket a { color: var(--bs-body-color); min-width: 0; }
+.card-quiet .activity-feed .feed-ticket a:hover { color: var(--bs-link-color); }
+.card-quiet .activity-feed .feed-number, .activity-feed time { color: var(--bs-secondary-color); font-weight: 400; font-size: .72rem; }
+.card-quiet .activity-feed .feed-event > .bi { font-size: .75rem; opacity: .85; line-height: 1.6; }
+.card-quiet .activity-feed li:last-child { padding-bottom: .55rem !important; }
+
+/* ── Buttons beside a page title: all of one size ──────────────────────────── */
+.page-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  height: 2.25rem;
+  padding: 0 .9rem !important;
+  font-size: .875rem !important;
+  line-height: 1;
+}
+.page-actions .btn > .bi.me-1 { margin-right: 0 !important; }
+
+/* ── One type size for every card header ───────────────────────────────────── */
+.card > .card-header h6,
+.card.card-quiet > .card-header h6,
+.ticket-sidebar .card > .card-header h6 { font-size: .9rem; }
+.view-tabs .nav-link { font-size: .9rem; }
+
+/* ── Sidebar: the same type size as the rest of the page ───────────────────── */
+.ticket-sidebar,
+.ticket-sidebar :is(.form-select, .form-control, .input-group-text),
+.ticket-sidebar .btn:not(.btn-link),
+.ticket-sidebar .btn.btn-link { font-size: .875rem; }
+.ticket-sidebar :is(.small, small, .form-label, .form-text, .form-check-label, .ai-disclaimer, .ai-result) { font-size: .875rem !important; }
+.ticket-sidebar #watcherList .small { font-size: .875rem !important; }
+.ticket-sidebar textarea.form-control { height: 2.15rem; }

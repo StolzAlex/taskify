@@ -2718,3 +2718,18 @@ msgstr "Tests ausführen"
 
 msgid "Open link"
 msgstr "Öffnen"
+
+msgid "Today"
+msgstr "Heute"
+
+msgid "Yesterday"
+msgstr "Gestern"
+
+msgid "Further e-mail addresses"
+msgstr "Weitere E-Mail-Adressen"
+
+msgid "This further address cannot be used: %(email)s"
+msgstr "Diese weitere Adresse kann nicht verwendet werden: %(email)s"
+
+msgid "Private or old addresses, one per line. Mails from them count like mails from the main address, and the account sees their tickets."
+msgstr "Private oder alte Adressen, eine je Zeile. Mails von dort zählen wie Mails von der Hauptadresse, und das Konto sieht deren Tickets."

@@ -53,7 +53,7 @@ from sqlalchemy import event
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
-from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
+from models import db, Employee, Customer, CustomerEmail, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -1183,8 +1183,8 @@ def _can_view_online(address):
     if app.config['PUBLIC_TICKETS']:
         return True
     address = address.strip().lower()
-    return bool(_mail_employee(address) or Customer.query.filter(
-        db.func.lower(Customer.email) == address, Customer.is_active.is_(True)).first())
+    customer = _customer_by_email(address)
+    return bool(_mail_employee(address) or (customer and customer.is_active))
 
 
 def _reply_hint():
@@ -1260,10 +1260,52 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
         )
 
 
+def _customer_by_email(address):
+    """The customer with this address, be it the main or a further one."""
+    address = (address or '').strip().lower()
+    customer = Customer.query.filter(db.func.lower(Customer.email) == address).first()
+    if customer:
+        return customer
+    row = CustomerEmail.query.filter_by(email=address).first()
+    return row.customer if row else None
+
+
+def _addresses_of(address):
+    """All addresses of the person who uses ``address``, in lower case."""
+    customer = _customer_by_email(address)
+    return set(customer.all_emails) if customer else {(address or '').strip().lower()}
+
+
+def _same_person(first, second):
+    return (second or '').strip().lower() in _addresses_of(first)
+
+
+def _customer_map(addresses):
+    """{address: customer} for those of the lower-case ``addresses`` which are
+    known; further addresses count like the main one."""
+    addresses = list(addresses)
+    if not addresses:
+        return {}
+    found = {row.email: row.customer for row in
+             CustomerEmail.query.filter(CustomerEmail.email.in_(addresses))}
+    found.update({c.email.lower(): c for c in
+                  Customer.query.filter(db.func.lower(Customer.email).in_(addresses))})
+    return found
+
+
+@app.template_global()
+def feed_day(when):
+    """The heading of a day in the activity feed (stored times are UTC)."""
+    age = (datetime.utcnow().date() - when.date()).days
+    if age == 0:
+        return _('Today')
+    return _('Yesterday') if age == 1 else when.strftime('%d.%m.%Y')
+
+
 @app.template_global()
 def sender_name(address):
     """The name of the customer with this address, else the address."""
-    customer = Customer.query.filter(db.func.lower(Customer.email) == address).first()
+    customer = _customer_by_email(address)
     return customer.name if customer else address
 
 
@@ -1272,7 +1314,8 @@ def notify_submitter_of_reply(ticket, message, skip=()):
     unless they are in ``skip``: they got it by mail already."""
     submitter = ticket.submitter_email.strip().lower()
     author = message.sender_email
-    if not author or author == submitter or submitter in {a.lower() for a in skip}:
+    if not author or _same_person(submitter, author) \
+            or _addresses_of(submitter) & {a.lower() for a in skip}:
         return
     files = _message_mail_files(message)
     with force_locale(ticket.locale or 'en'):
@@ -1408,8 +1451,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
     excluded_emp = {eid for eid in [exclude_employee_id, assignee_id,
                                     submitter_emp.id if submitter_emp else None] if eid}
     # Exclude the submitter from customer-watcher emails (they get a direct notification)
-    submitter_cust = Customer.query.filter(
-        Customer.email.ilike(ticket.submitter_email)).first()
+    submitter_cust = _customer_by_email(ticket.submitter_email)
     excluded_cust = {submitter_cust.id} if submitter_cust else set()
 
     watches = TicketWatch.query.filter_by(ticket_id=ticket.id).all()
@@ -1425,7 +1467,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
         elif notify_customers and (author or customer_extra_message or _customer_auto_mails()) \
                 and w.customer_id is not None \
                 and w.customer_id not in excluded_cust and w.customer.is_active \
-                and w.customer.email.lower() not in skipped:
+                and not skipped.intersection(w.customer.all_emails):
             ticket_url = external_url('ticket_status', token=ticket.token)
             locale = getattr(ticket, 'locale', None) or 'en'
             with force_locale(locale):
@@ -1712,7 +1754,7 @@ def _customer_may_access(customer, ticket):
     """A customer sees tickets they submitted, tickets of their projects and
     tickets they watch."""
     return bool(
-        customer.email.strip().lower() == ticket.submitter_email.strip().lower()
+        customer.owns(ticket.submitter_email)
         or any(g.id == ticket.group_id for g in customer.groups)
         or TicketWatch.query.filter_by(ticket_id=ticket.id, customer_id=customer.id).first())
 
@@ -1749,7 +1791,7 @@ def ticket_status(token):
         return redirect(url_for('login', next=request.url))
     _require_ticket_access(customer, ticket)
     if ticket.status in ('resolved', 'closed'):
-        is_submitter = customer and customer.email.lower() == ticket.submitter_email.lower()
+        is_submitter = customer and customer.owns(ticket.submitter_email)
         is_project_member = (customer and ticket.group and
                              any(g.id == ticket.group_id for g in customer.groups))
         if not (is_submitter or is_project_member or current_user.is_authenticated):
@@ -1757,12 +1799,11 @@ def ticket_status(token):
     thread = ticket.messages.filter(
         db.or_(Message.is_customer_visible == True, Message.is_customer_reply == True)
     ).all()
-    submitter_customer = Customer.query.filter(
-        Customer.email.ilike(ticket.submitter_email)).first()
+    submitter_customer = _customer_by_email(ticket.submitter_email)
     submitter_employee = None if submitter_customer else Employee.query.filter(
         Employee.email.ilike(ticket.submitter_email)).first()
     is_submitter = (
-        (customer and customer.email.lower() == ticket.submitter_email.lower()) or
+        (customer and customer.owns(ticket.submitter_email)) or
         (not customer and not current_user.is_authenticated)
     )
     watching = bool(customer and TicketWatch.query.filter_by(
@@ -1782,7 +1823,7 @@ def ticket_status(token):
 def _may_watch(customer, ticket):
     """Customers may watch the tickets of others in their projects."""
     return bool(customer
-                and customer.email.strip().lower() != ticket.submitter_email.strip().lower()
+                and not customer.owns(ticket.submitter_email)
                 and any(g.id == ticket.group_id for g in customer.groups))
 
 
@@ -1893,7 +1934,7 @@ def customer_resolve(token):
         return redirect(url_for('login'))
     ticket = Ticket.query.filter_by(token=token).first_or_404()
     # Only the submitter may resolve their own ticket
-    if not customer or customer.email.lower() != ticket.submitter_email.lower():
+    if not customer or not customer.owns(ticket.submitter_email):
         abort(403)
     if ticket.status in ('resolved', 'closed'):
         return redirect(url_for('ticket_status', token=token))
@@ -1913,7 +1954,7 @@ def rate_ticket(token):
         abort(400)
     customer = get_current_customer()
     is_submitter = (
-        (customer and customer.email.lower() == ticket.submitter_email.lower()) or
+        (customer and customer.owns(ticket.submitter_email)) or
         (not customer and not current_user.is_authenticated)
     )
     if not is_submitter:
@@ -2067,11 +2108,12 @@ def customer_dashboard():
     customer_group_ids = [g.id for g in customer.groups]
 
     # Always base own-ticket queries on the customer's email (for stats + awaiting)
-    own_base = Ticket.query.filter(Ticket.submitter_email.ilike(customer.email))
+    own = db.func.lower(Ticket.submitter_email).in_(customer.all_emails)
+    own_base = Ticket.query.filter(own)
 
     # Tickets where the last customer-visible message is from support (not the customer)
     cust_ticket_ids_sq = db.session.query(Ticket.id).filter(
-        Ticket.submitter_email.ilike(customer.email)
+        own
     )
     latest_msg_sq = (
         db.session.query(Message.ticket_id, db.func.max(Message.created_at).label('latest'))
@@ -2163,8 +2205,7 @@ def customer_dashboard():
     # Build submitter name map for project-tab tickets (email → display name)
     if view == 'groups' and tickets:
         _submitter_emails = {t.submitter_email.lower() for t in tickets}
-        _cust_map = {c.email.lower(): c.name for c in Customer.query.filter(
-            db.func.lower(Customer.email).in_(list(_submitter_emails))).all()}
+        _cust_map = {e: c.name for e, c in _customer_map(_submitter_emails).items()}
         _emp_map  = {e.email.lower(): e.username for e in Employee.query.filter(
             db.func.lower(Employee.email).in_(list(_submitter_emails))).all()}
         submitter_map = {e: _cust_map.get(e) or _emp_map.get(e) for e in _submitter_emails}
@@ -2205,7 +2246,7 @@ def customer_dashboard():
 def serve_attachment_customer(ticket_id, filename):
     customer = get_current_customer()
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
-    own = ticket.submitter_email.lower() == customer.email.lower()
+    own = customer.owns(ticket.submitter_email)
     if not own and not TicketWatch.query.filter_by(
             ticket_id=ticket_id, customer_id=customer.id).first():
         abort(403)
@@ -2248,7 +2289,33 @@ def _email_taken_by_other(email, exclude_employee_id=None, exclude_customer_id=N
     cust_q = Customer.query.filter(Customer.email.ilike(email))
     if exclude_customer_id:
         cust_q = cust_q.filter(Customer.id != exclude_customer_id)
-    return cust_q.first() is not None
+    if cust_q.first():
+        return True
+    other_q = CustomerEmail.query.filter_by(email=email.strip().lower())
+    if exclude_customer_id:
+        other_q = other_q.filter(CustomerEmail.customer_id != exclude_customer_id)
+    return other_q.first() is not None
+
+
+def _other_emails(text, main, customer_id=None):
+    """The further addresses typed into the customer form: (addresses, None),
+    or (None, the first one which cannot be used)."""
+    addresses = []
+    for value in re.split(r'[\s,;]+', (text or '').lower()):
+        if not value or value == main.lower() or value in addresses:
+            continue
+        if (not re.fullmatch(r'[^@<>()"]+@[^@<>()"]+\.[^@<>()"]+', value) or len(value) > 120
+                or _is_own_address(value)
+                or _email_taken_by_other(value, exclude_customer_id=customer_id)):
+            return None, value
+        addresses.append(value)
+    return addresses, None
+
+
+def _set_other_emails(customer, addresses):
+    # Unchanged rows are kept: a new row for the same address would clash
+    rows = {row.email: row for row in customer.other_emails}
+    customer.other_emails = [rows.get(a) or CustomerEmail(email=a) for a in addresses]
 
 
 def _delete_customer_record(customer):
@@ -2281,7 +2348,12 @@ def manager_customers():
         elif _email_taken_by_other(email):
             flash(_('Email already in use.'), 'danger')
         else:
+            others, unusable = _other_emails(request.form.get('other_emails'), email)
+            if unusable:
+                flash(_('This further address cannot be used: %(email)s', email=unusable), 'danger')
+                return redirect(url_for('manager_customers'))
             customer = Customer(name=name, email=email, created_by_id=current_user.id)
+            _set_other_emails(customer, others)
             customer.set_password(secrets.token_hex(32))
             customer.groups = _resolve_groups(
                 request.form.getlist('group_ids', type=int),
@@ -2578,8 +2650,7 @@ def dashboard():
     # Build name lookups for the submitter column
     submitter_emails = [t.submitter_email.lower() for t in tickets]
     if submitter_emails:
-        customer_map = {c.email.lower(): c for c in Customer.query.filter(
-            db.func.lower(Customer.email).in_(submitter_emails)).all()}
+        customer_map = _customer_map(submitter_emails)
         employee_map = {e.email.lower(): e for e in Employee.query.filter(
             db.func.lower(Employee.email).in_(submitter_emails)).all()}
     else:
@@ -2616,8 +2687,7 @@ def dashboard():
             .filter(Ticket.id.in_(event_ticket_ids)).all()
         } - set(customer_map.keys()) - set(employee_map.keys())
         if extra_emails:
-            customer_map.update({c.email.lower(): c for c in Customer.query.filter(
-                db.func.lower(Customer.email).in_(list(extra_emails))).all()})
+            customer_map.update(_customer_map(list(extra_emails)))
             employee_map.update({e.email.lower(): e for e in Employee.query.filter(
                 db.func.lower(Employee.email).in_(list(extra_emails))).all()})
 
@@ -2815,8 +2885,7 @@ def search():
         tickets = pagination.items
 
     submitter_emails = [t.submitter_email.lower() for t in tickets]
-    customer_map = {c.email.lower(): c for c in Customer.query.filter(
-        db.func.lower(Customer.email).in_(submitter_emails)).all()} if submitter_emails else {}
+    customer_map = _customer_map(submitter_emails) if submitter_emails else {}
 
     employees = Employee.query.filter_by(is_active=True).order_by(Employee.username).all()
     groups = Group.query.filter(Group.tickets.any()).order_by(Group.name).all()
@@ -2912,8 +2981,7 @@ def ticket_detail(ticket_id):
     events = ticket.events.all()
     is_watching = TicketWatch.query.filter_by(
         ticket_id=ticket_id, employee_id=current_user.id).first() is not None
-    submitter_customer = Customer.query.filter(
-        Customer.email.ilike(ticket.submitter_email)).first()
+    submitter_customer = _customer_by_email(ticket.submitter_email)
     submitter_employee = None if submitter_customer else Employee.query.filter(
         Employee.email.ilike(ticket.submitter_email)).first()
     if submitter_customer and submitter_customer.groups:
@@ -3170,8 +3238,7 @@ def take_ticket(ticket_id):
 @login_required
 def set_ticket_group(ticket_id):
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
-    submitter_cust = Customer.query.filter(
-        Customer.email.ilike(ticket.submitter_email)).first()
+    submitter_cust = _customer_by_email(ticket.submitter_email)
     allowed_ids = {g.id for g in submitter_cust.groups} if (submitter_cust and submitter_cust.groups) else None
     old_group = ticket.group.name if ticket.group else None
     group_id_raw = request.form.get('group_id', '').strip()
@@ -4938,8 +5005,13 @@ def edit_customer(cust_id):
     if _email_taken_by_other(email, exclude_customer_id=customer.id):
         flash(_('Email already in use.'), 'danger')
         return redirect(url_for('manager_customers'))
+    others, unusable = _other_emails(request.form.get('other_emails'), email, customer.id)
+    if unusable:
+        flash(_('This further address cannot be used: %(email)s', email=unusable), 'danger')
+        return redirect(url_for('manager_customers'))
     customer.name      = name
     customer.email     = email
+    _set_other_emails(customer, others)
     customer.groups = _resolve_groups(
         request.form.getlist('group_ids', type=int),
         request.form.get('new_group', '').strip(),
@@ -7907,6 +7979,40 @@ def _run_admin_tests():
         return 'pass', 'German translation is complete', steps
     check('Configuration', 'German translation', german_texts)
 
+    def further_addresses():
+        from unittest.mock import patch
+        other = f'sentinel-private-{uuid.uuid4().hex[:8]}{SENTINEL_SUFFIX}'
+        key = _inbound_key('selftest', other)
+
+        def body(cust, steps):
+            def ticket_body(t, _steps):
+                _set_other_emails(cust, [other])
+                t.submitter_email = cust.email
+                db.session.commit()
+                try:
+                    assert _customer_by_email(other.upper()).id == cust.id
+                    assert _email_taken_by_other(other)
+                    assert not _email_taken_by_other(other, exclude_customer_id=cust.id)
+                    steps.add('Address belongs to the customer and to nobody else ✓')
+                    with patch('app.send_email'):
+                        _store_inbound_mail(
+                            key, other, f"Re: [{app.config['APP_NAME']}] Ticket #{t.id}", '<p>x</p>',
+                            [], reply_text='Sentinel private answer', customers_only=True)
+                    assert t.messages.one().sender_email == other
+                    steps.add('Mailed reply from it lands on the ticket ✓')
+                    t.submitter_email = other
+                    db.session.commit()
+                    assert _customer_may_access(cust, t) and not _may_watch(cust, t)
+                    steps.add('Ticket opened from it is the customer\'s own ✓')
+                    return 'pass', 'Further addresses count like the main one', steps
+                finally:
+                    InboundMail.query.filter_by(key=key).delete()
+                    _set_other_emails(cust, [])
+                    db.session.commit()
+            return _with_ticket('Further address self-test', ticket_body)
+        return _with_customer('further-address', body)
+    check('Inbound email: Processing', 'Further addresses of customers', further_addresses)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -8787,7 +8893,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                 stats['employees'] += 1
                                 log(f'Mitarbeiter importiert: {display_name}')
                         else:
-                            existing_cust = Customer.query.filter_by(email=row.email).first()
+                            existing_cust = _customer_by_email(row.email)
                             if existing_cust:
                                 cust = existing_cust
                                 stats['customers_skipped'] += 1
@@ -8906,9 +9012,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                     Employee.email.ilike(note.reporter_email)
                                 ).first()
                                 if not emp:
-                                    cust_author = Customer.query.filter(
-                                        Customer.email.ilike(note.reporter_email)
-                                    ).first()
+                                    cust_author = _customer_by_email(note.reporter_email)
                             msg = Message(
                                 ticket_id=ticket.id,
                                 employee_id=emp.id if emp else None,
@@ -8997,8 +9101,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                         ticket_id=ticket.id, employee_id=w_emp.id))
                                     stats['watches'] += 1
                             else:
-                                w_cust = Customer.query.filter(
-                                    Customer.email.ilike(w_email)).first()
+                                w_cust = _customer_by_email(w_email)
                                 if w_cust and not TicketWatch.query.filter_by(
                                         ticket_id=ticket.id, customer_id=w_cust.id).first():
                                     db.session.add(TicketWatch(
@@ -9415,10 +9518,9 @@ def _watcher_replied_ticket(from_addr, subject):
     ticket = _tagged_ticket(subject)
     if not ticket or ticket.status == 'closed':
         return None
-    watching = db.session.query(TicketWatch.id).join(
-        Customer, Customer.id == TicketWatch.customer_id).filter(
-        TicketWatch.ticket_id == ticket.id, Customer.is_active.is_(True),
-        db.func.lower(Customer.email) == from_addr).first()
+    customer = _customer_by_email(from_addr)
+    watching = customer and customer.is_active and TicketWatch.query.filter_by(
+        ticket_id=ticket.id, customer_id=customer.id).first()
     return ticket if watching else None
 
 
@@ -9429,7 +9531,7 @@ def _replied_ticket(from_addr, subject):
     the person who submitted that ticket: a number alone proves nothing.
     """
     ticket = _tagged_ticket(subject)
-    if not ticket or ticket.submitter_email.strip().lower() != from_addr:
+    if not ticket or not _same_person(ticket.submitter_email, from_addr):
         return None
     # A closed ticket stays closed; the mail starts a new one
     return None if ticket.status == 'closed' else ticket
@@ -9523,6 +9625,9 @@ def _sender_allowlist():
     blocked even if its domain is listed."""
     accounts = {address.strip().lower(): active for address, active in
                 db.session.query(Customer.email, Customer.is_active)}
+    for address, active in db.session.query(CustomerEmail.email, Customer.is_active).join(
+            Customer, Customer.id == CustomerEmail.customer_id):
+        accounts[address] = active
     domains = {row.domain for row in MailDomain.query}
 
     def allowed(address):
@@ -9553,7 +9658,7 @@ def _may_join_thread(from_addr, ticket, allowed=None):
     from staff, or from a colleague of the submitter (same domain) who passes
     ``allowed``, if given."""
     submitter = ticket.submitter_email.strip().lower()
-    if from_addr == submitter or _mail_employee(from_addr):
+    if _same_person(submitter, from_addr) or _mail_employee(from_addr):
         return True
     return (from_addr.rpartition('@')[2] == submitter.rpartition('@')[2]
             and (allowed is None or allowed(from_addr)))
@@ -9585,7 +9690,7 @@ def _add_thread_mail(ticket, from_addr, body_html, received=None, recipients=())
         employee = _mail_employee(from_addr)
         if employee:
             when = received or datetime.utcnow()
-            visible = ticket.submitter_email.strip().lower() in recipients
+            visible = bool(_addresses_of(ticket.submitter_email) & set(recipients))
             note = Message(ticket_id=ticket.id, employee_id=employee.id, body=body_html,
                            is_customer_visible=visible, is_customer_reply=False,
                            created_at=when)
@@ -9821,8 +9926,7 @@ def _try_inbound(key, label, process, keep=False):
 
 def _apply_sender_project(ticket):
     """Put a mailed-in ticket into the project of a customer who has exactly one."""
-    customer = Customer.query.filter(
-        db.func.lower(Customer.email) == ticket.submitter_email.lower()).first()
+    customer = _customer_by_email(ticket.submitter_email)
     if ticket.group_id or not customer or not customer.is_active or len(customer.groups) != 1:
         return
     ticket.group = customer.groups[0]
@@ -10131,7 +10235,7 @@ def _sent_mail_ticket(msg):
             InboundMail.ticket_id.isnot(None)).order_by(InboundMail.processed_at.desc())
         tickets = [t for t in (db.session.get(Ticket, r.ticket_id) for r in records) if t]
     for ticket in tickets:
-        if ticket.submitter_email.strip().lower() in recipients:
+        if _addresses_of(ticket.submitter_email) & set(recipients):
             return ticket
     for address in recipients:
         ticket = _replied_ticket(address, msg.get('subject'))
@@ -10148,7 +10252,7 @@ def _add_sent_mail(key, ticket, recipients, text, files, full_text, received, co
     note = f"<p><em>Aus dem Support-Postfach an {escape(', '.join(recipients))}</em></p>"
     message = Message(
         ticket_id=ticket.id, employee_id=None, body=note + _EMPTY_LINE + _text_to_html(text),
-        is_customer_visible=ticket.submitter_email.strip().lower() in recipients,
+        is_customer_visible=bool(_addresses_of(ticket.submitter_email) & set(recipients)),
         is_customer_reply=False, from_mailbox=True, created_at=when)
     db.session.add(message)
     changed = max(filter(None, (ticket.updated_at, when)))

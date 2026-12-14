@@ -62,7 +62,7 @@
               <i class="bi bi-person me-1"></i><strong>
                 {%- set viewer = current_customer.email|lower if current_customer else ticket.submitter_email|lower -%}
                 {%- set author = msg.sender_email or (ticket.submitter_email|lower if is_submitter else none) -%}
-                {{ _('You') if author == viewer else (sender_name(author) if author else _('Customer')) }}</strong>
+                {{ _('You') if author == viewer or (current_customer and current_customer.owns(author)) else (sender_name(author) if author else _('Customer')) }}</strong>
               &nbsp;&middot;&nbsp;
               <i class="bi bi-clock me-1"></i>{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}
             </p>
@@ -73,7 +73,7 @@
               {% for att in msg_attachments %}
               <span class="me-3 small">
                 <i class="bi bi-file-earmark me-1 text-muted"></i>
-                {% if current_customer and (watching or current_customer.email|lower == ticket.submitter_email|lower) %}
+                {% if current_customer and (watching or current_customer.owns(ticket.submitter_email)) %}
                 <a href="{{ url_for('serve_attachment_customer', ticket_id=ticket.id, filename=att.filename) }}" target="_blank" rel="noopener">
                   {{ att.original_filename }}
                 </a>
@@ -96,7 +96,7 @@
               <i class="bi bi-clock me-1"></i>{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}
             </p>
             <div class="message-body">{{ msg.body|clean_html|mail_view|mail_links }}</div>
-            {% if current_customer and (watching or current_customer.email|lower == ticket.submitter_email|lower) %}
+            {% if current_customer and (watching or current_customer.owns(ticket.submitter_email)) %}
               {% set msg_attachments = msg.attachments.all() %}
               {% if msg_attachments %}
               <div class="mt-2 pt-2 border-top">
@@ -164,7 +164,7 @@
       </div>
     </div>
     <div class="mt-2 text-end">
-            {% if current_customer and current_customer.email|lower == ticket.submitter_email|lower %}
+            {% if current_customer and current_customer.owns(ticket.submitter_email) %}
             <form method="post" action="{{ url_for('customer_resolve', token=ticket.token) }}"
                   onsubmit="return confirm({{ (_('Mark this ticket as resolved?'))|js_attr }})">
               <button type="submit" class="btn btn-outline-success btn-sm">

@@ -24,6 +24,11 @@
                    required value="{{ request.form.email or '' }}">
           </div>
           <div class="mb-3">
+            <label class="form-label small fw-semibold" for="createOtherEmails">{{ _('Further e-mail addresses') }}</label>
+            <textarea name="other_emails" id="createOtherEmails" class="form-control form-control-sm" rows="2"></textarea>
+            <div class="form-text">{{ _('Private or old addresses, one per line. Mails from them count like mails from the main address, and the account sees their tickets.') }}</div>
+          </div>
+          <div class="mb-3">
             <label class="form-label small fw-semibold">{{ _('Projects') }}
               <i class="bi bi-info-circle text-muted ms-1" data-bs-toggle="tooltip"
                  data-bs-title="{{ _('Projects organise customers by company or team and can be used to filter tickets on the dashboard.') }}"></i>
@@ -83,7 +88,7 @@
               </td>
               {% endif %}
               <td class="fw-semibold">{{ cust.name }}</td>
-              <td class="text-muted small">{{ cust.email }}</td>
+              <td class="text-muted small">{{ cust.email }}{% for row in cust.other_emails %}<div class="text-muted small">{{ row.email }}</div>{% endfor %}</td>
               <td class="small">
                 {% if cust.groups %}
                   {% for grp in cust.groups %}
@@ -110,6 +115,7 @@
                         data-reset-url="{{ url_for('send_reset_customer', cust_id=cust.id) }}"
                         data-name="{{ cust.name|e }}"
                         data-email="{{ cust.email|e }}"
+                        data-other-emails="{{ cust.other_emails|map(attribute='email')|join('\n') }}"
                         data-group-ids="{{ cust.groups|map(attribute='id')|list|tojson }}"
                         aria-label="{{ _('Edit %(name)s', name=cust.name) }}"
                         title="{{ _('Edit') }}">
@@ -281,6 +287,11 @@
             <input type="email" name="email" id="editEmail" class="form-control form-control-sm" required>
           </div>
           <div class="mb-3">
+            <label class="form-label small fw-semibold" for="editOtherEmails">{{ _('Further e-mail addresses') }}</label>
+            <textarea name="other_emails" id="editOtherEmails" class="form-control form-control-sm" rows="2"></textarea>
+            <div class="form-text">{{ _('Private or old addresses, one per line. Mails from them count like mails from the main address, and the account sees their tickets.') }}</div>
+          </div>
+          <div class="mb-3">
             <label class="form-label small fw-semibold">{{ _('Projects') }}</label>
             {% if all_groups %}
             <select multiple class="form-select form-select-sm mb-1" name="group_ids" id="editGroupIds" size="3">
@@ -353,6 +364,7 @@ document.querySelectorAll('.edit-customer-btn').forEach(function(btn) {
   document.getElementById('editCustomerModalTitle').append(this.dataset.name);
     document.getElementById('editName').value  = this.dataset.name;
     document.getElementById('editEmail').value = this.dataset.email;
+    document.getElementById('editOtherEmails').value = this.dataset.otherEmails;
     var sel = document.getElementById('editGroupIds');
     if (sel) {
       for (var i = 0; i < sel.options.length; i++) {

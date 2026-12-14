@@ -194,7 +194,7 @@
                   </span>
                   {% endif %}
                 </div>
-                {% if view == 'groups' and ticket.submitter_email != customer.email %}
+                {% if view == 'groups' and not customer.owns(ticket.submitter_email) %}
                 {% set _name = submitter_map.get(ticket.submitter_email.lower()) %}
                 <div class="small text-muted mt-1">
                   <i class="bi bi-person me-1"></i>
@@ -298,28 +298,46 @@
       </div>
       {% if recent_events %}
       <ul class="list-group list-group-flush small activity-feed">
+        {# One line per day and ticket, the events below it #}
+        {% set last = namespace(day='', ticket=0) %}
         {% for ev in recent_events %}
-        <li class="list-group-item py-2 px-3">
-          <div class="d-flex align-items-start gap-2">
+        {% set day = feed_day(ev.created_at) %}
+        {% if day != last.day %}
+        <li class="list-group-item feed-day">{{ day }}</li>
+        {% endif %}
+        {% if day != last.day or ev.ticket_id != last.ticket %}
+        <li class="list-group-item feed-ticket d-flex gap-2 align-items-baseline">
+                {% if ev.ticket.status not in ('resolved', 'closed') %}
+                  <a href="{{ url_for('ticket_status', token=ev.ticket.token) }}"
+                     class="text-decoration-none text-truncate">
+                    {{ ev.ticket.subject }}
+                  </a>
+                {% else %}
+                  <span class="text-truncate">{{ ev.ticket.subject }}</span>
+                {% endif %}
+                <span class="feed-number flex-shrink-0 ms-auto">#{{ ev.ticket_id }}</span>
+        </li>
+        {% endif %}
+        {% set last.day = day %}{% set last.ticket = ev.ticket_id %}
+        <li class="list-group-item feed-event d-flex gap-2">
             {% if ev.event_type == 'status' %}
-              <i class="bi bi-arrow-repeat text-warning mt-1 flex-shrink-0"></i>
+              <i class="bi bi-arrow-repeat text-warning flex-shrink-0"></i>
             {% elif ev.event_type == 'customer_reply' %}
-              <i class="bi bi-person-exclamation text-warning mt-1 flex-shrink-0"></i>
+              <i class="bi bi-person-exclamation text-warning flex-shrink-0"></i>
             {% elif ev.event_type == 'attachment' %}
-              <i class="bi bi-paperclip text-muted mt-1 flex-shrink-0"></i>
+              <i class="bi bi-paperclip text-muted flex-shrink-0"></i>
             {% elif ev.event_type == 'assignment' %}
-              <i class="bi bi-person-check text-primary mt-1 flex-shrink-0"></i>
+              <i class="bi bi-person-check text-primary flex-shrink-0"></i>
             {% elif ev.event_type == 'group' %}
-              <i class="bi bi-folder text-primary mt-1 flex-shrink-0"></i>
+              <i class="bi bi-folder text-primary flex-shrink-0"></i>
             {% elif ev.event_type == 'ticket_created' %}
-              <i class="bi bi-plus-circle text-success mt-1 flex-shrink-0"></i>
+              <i class="bi bi-plus-circle text-success flex-shrink-0"></i>
             {% elif ev.event_type in ('message_added', 'email_received') %}
-              <i class="bi bi-chat-left-text text-primary mt-1 flex-shrink-0"></i>
+              <i class="bi bi-chat-left-text text-primary flex-shrink-0"></i>
             {% elif ev.event_type == 'rating' %}
-              <i class="bi bi-star-fill text-warning mt-1 flex-shrink-0"></i>
+              <i class="bi bi-star-fill text-warning flex-shrink-0"></i>
             {% endif %}
             <div class="flex-grow-1 overflow-hidden">
-              <div>
                 {% if ev.event_type == 'status' %}
                   {{ _('Status changed') }}
                   <span class="badge bg-secondary">{{ status_label(ev.from_value) }}</span>→<span class="badge bg-{{ {'open':'secondary','in_progress':'primary','resolved':'success','closed':'dark'}.get(ev.to_value,'secondary') }}">{{ status_label(ev.to_value) }}</span>
@@ -340,7 +358,7 @@
                     {{ _('Removed from project') }}
                   {% endif %}
                 {% elif ev.event_type == 'ticket_created' %}
-                  {% if ev.ticket.submitter_email == customer.email %}
+                  {% if customer.owns(ev.ticket.submitter_email) %}
                     {{ _('You submitted this ticket') }}
                   {% else %}
                     {% set actor = ev.actor.username if ev.actor else ev.to_value %}
@@ -348,7 +366,7 @@
                   {% endif %}
                 {% elif ev.event_type in ('message_added', 'email_received') %}
                   {% if ev.event_type == 'email_received' %}
-                    <strong>{{ customer.name if ev.ticket.submitter_email == customer.email else ev.ticket.submitter_email }}</strong>
+                    <strong>{{ customer.name if customer.owns(ev.ticket.submitter_email) else ev.ticket.submitter_email }}</strong>
                     {{ _('added a message') }}
                   {% else %}
                     {% set actor = ev.actor.username if ev.actor else _('Support Team') %}
@@ -366,20 +384,8 @@
                   {% endfor %}
                   </span>
                 {% endif %}
-              </div>
-              <div class="text-muted d-flex justify-content-between mt-1">
-                {% if ev.ticket.status not in ('resolved', 'closed') %}
-                  <a href="{{ url_for('ticket_status', token=ev.ticket.token) }}"
-                     class="text-decoration-none text-truncate me-2">
-                    #{{ ev.ticket_id }} {{ ev.ticket.subject }}
-                  </a>
-                {% else %}
-                  <span class="text-truncate me-2">#{{ ev.ticket_id }} {{ ev.ticket.subject }}</span>
-                {% endif %}
-                <span class="flex-shrink-0">{{ ev.created_at.strftime('%d.%m. %H:%M') }}</span>
-              </div>
             </div>
-          </div>
+            <time class="flex-shrink-0">{{ ev.created_at.strftime('%H:%M') }}</time>
         </li>
         {% endfor %}
       </ul>

@@ -55,3 +55,7 @@ Manager können **Mitarbeiter ohne Sonderrechte** (Staff) bearbeiten sowie ihr e
 Gehen Sie zu **Admin → Mitarbeiter** und klicken Sie auf das Stift-Symbol in einer Staff-Zeile, um Name, E-Mail oder Passwort zu ändern.
 
 > Manager können keine neuen Mitarbeiter anlegen, Konten deaktivieren oder andere Manager und Admins bearbeiten. Diese Aktionen erfordern Admin-Rechte.
+
+## Weitere E-Mail-Adressen eines Kunden
+
+Unter *Kunden* können Manager und Admins je Kunde weitere Adressen eintragen, etwa eine private. Mails von dort zählen wie Mails von der Hauptadresse: Sie bekommen das Projekt des Kunden, Antworten landen im Ticket, und der Kunde sieht diese Tickets im Portal. Antworten gehen an die Adresse, von der das Ticket kam. Anmelden kann sich der Kunde nur mit der Hauptadresse. Tragen Sie nur Adressen ein, die sicher dieser Person gehören: Ihr Konto sieht alle Tickets dieser Adresse.

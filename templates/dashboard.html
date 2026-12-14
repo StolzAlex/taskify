@@ -6,7 +6,7 @@
 {% set filtered = q or status_filter or unassigned_filter or awaiting_filter or resolved_week_filter or group_filter or assignee_filter or date_filter %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h1 class="h3 mb-0">{{ _('Tickets') }}</h1>
-  <div class="d-flex align-items-center gap-3">
+  <div class="d-flex flex-wrap align-items-center gap-2 page-actions">
     {% if not show_heatmap %}
     <form method="post" action="{{ url_for('toggle_heatmap') }}">
       <button type="submit" class="btn btn-link btn-sm text-muted p-0 heatmap-toggle">{{ _('Show activity heatmap') }}</button>
@@ -518,34 +518,48 @@
       </div>
       {% if recent_events %}
       <ul class="list-group list-group-flush small activity-feed">
+        {# One line per day and ticket, the events below it #}
+        {% set last = namespace(day='', ticket=0) %}
         {% for ev in recent_events %}
-        <li class="list-group-item py-2 px-3">
-          <div class="d-flex align-items-start gap-2">
+        {% set day = feed_day(ev.created_at) %}
+        {% if day != last.day %}
+        <li class="list-group-item feed-day">{{ day }}</li>
+        {% endif %}
+        {% if day != last.day or ev.ticket_id != last.ticket %}
+        <li class="list-group-item feed-ticket d-flex gap-2 align-items-baseline">
+                <a href="{{ url_for('ticket_detail', ticket_id=ev.ticket_id) }}"
+                   class="text-decoration-none text-truncate">
+                  {{ ev.ticket.subject }}
+                </a>
+                <span class="feed-number flex-shrink-0 ms-auto">#{{ ev.ticket_id }}</span>
+        </li>
+        {% endif %}
+        {% set last.day = day %}{% set last.ticket = ev.ticket_id %}
+        <li class="list-group-item feed-event d-flex gap-2">
             {% if ev.event_type == 'status' %}
-              <i class="bi bi-arrow-repeat text-warning mt-1 flex-shrink-0"></i>
+              <i class="bi bi-arrow-repeat text-warning flex-shrink-0"></i>
             {% elif ev.event_type == 'assignment' %}
-              <i class="bi bi-person-check text-primary mt-1 flex-shrink-0"></i>
+              <i class="bi bi-person-check text-primary flex-shrink-0"></i>
             {% elif ev.event_type == 'group' %}
-              <i class="bi bi-folder text-primary mt-1 flex-shrink-0"></i>
+              <i class="bi bi-folder text-primary flex-shrink-0"></i>
             {% elif ev.event_type in ('github_link', 'github_issue_created') %}
-              <i class="bi bi-github mt-1 flex-shrink-0"></i>
+              <i class="bi bi-github flex-shrink-0"></i>
             {% elif ev.event_type == 'attachment' %}
-              <i class="bi bi-paperclip text-muted mt-1 flex-shrink-0"></i>
+              <i class="bi bi-paperclip text-muted flex-shrink-0"></i>
             {% elif ev.event_type == 'customer_reply' %}
-              <i class="bi bi-person-exclamation text-warning mt-1 flex-shrink-0"></i>
+              <i class="bi bi-person-exclamation text-warning flex-shrink-0"></i>
             {% elif ev.event_type == 'ticket_created' %}
-              <i class="bi bi-plus-circle text-success mt-1 flex-shrink-0"></i>
+              <i class="bi bi-plus-circle text-success flex-shrink-0"></i>
             {% elif ev.event_type in ('message_added', 'email_received') %}
-              <i class="bi bi-chat-left-text text-primary mt-1 flex-shrink-0"></i>
+              <i class="bi bi-chat-left-text text-primary flex-shrink-0"></i>
             {% elif ev.event_type == 'watcher' %}
-              <i class="bi bi-eye text-secondary mt-1 flex-shrink-0"></i>
+              <i class="bi bi-eye text-secondary flex-shrink-0"></i>
             {% elif ev.event_type == 'rating' %}
-              <i class="bi bi-star-fill text-warning mt-1 flex-shrink-0"></i>
+              <i class="bi bi-star-fill text-warning flex-shrink-0"></i>
             {% else %}
-              <i class="bi bi-dot mt-1 flex-shrink-0"></i>
+              <i class="bi bi-dot flex-shrink-0"></i>
             {% endif %}
             <div class="flex-grow-1 overflow-hidden">
-              <div>
                 {% if ev.event_type == 'status' %}
                   {% if ev.actor %}
                     {% set _actor_name = ev.actor.username %}
@@ -624,16 +638,8 @@
                   {% endfor %}
                   </span>
                 {% endif %}
-              </div>
-              <div class="text-muted d-flex justify-content-between mt-1">
-                <a href="{{ url_for('ticket_detail', ticket_id=ev.ticket_id) }}"
-                   class="text-decoration-none text-truncate me-2">
-                  #{{ ev.ticket_id }} {{ ev.ticket.subject }}
-                </a>
-                <span class="flex-shrink-0">{{ ev.created_at.strftime('%d.%m. %H:%M') }}</span>
-              </div>
             </div>
-          </div>
+            <time class="flex-shrink-0">{{ ev.created_at.strftime('%H:%M') }}</time>
         </li>
         {% endfor %}
       </ul>
