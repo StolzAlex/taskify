@@ -2742,3 +2742,24 @@ msgstr "Als gelöst markieren"
 
 msgid "Close ticket"
 msgstr "Ticket schließen"
+
+msgid "took over"
+msgstr "übernommen"
+
+msgid "for %(name)s"
+msgstr "an %(name)s"
+
+msgid "new ticket"
+msgstr "neues Ticket"
+
+msgid "Message"
+msgstr "Nachricht"
+
+msgid "Internal note"
+msgstr "Interne Notiz"
+
+msgid "Watcher"
+msgstr "Beobachter"
+
+msgid "Answer"
+msgstr "Antwort"

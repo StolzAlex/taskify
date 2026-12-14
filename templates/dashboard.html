@@ -327,12 +327,16 @@
       </div>
 
       {% if tickets %}
-      <div class="table-responsive">
+      {# the same columns whatever is filtered, as long as there are projects at all #}
+      {% set show_project = groups|length > 0 %}
+      <div class="table-responsive ticket-list">
         <table class="table table-hover table-sm align-middle mb-0 ticket-table ticket-table-staff">
           <thead class="table-light">
             <tr>
               <th class="text-center" style="width:3rem">#</th>
               <th>{{ _('Subject') }}</th>
+              {% if show_project %}<th class="col-project">{{ _('Project') }}</th>{% endif %}
+              <th class="col-submitter">{{ _('Submitter') }}</th>
               <th>{{ _('Status') }}</th>
               <th>{{ _('Assignee') }}</th>
               <th class="text-nowrap text-end pe-3">{{ _('Age') }}</th>
@@ -342,44 +346,62 @@
             {% for ticket in tickets %}
             <tr>
               <td class="col-id text-muted small text-center">{{ ticket.id }}</td>
+              {% set entries, from_customer = thread_sizes[ticket.id] %}
+              {% set cust = customer_map.get(ticket.submitter_email.lower()) %}
+              {% set emp = employee_map.get(ticket.submitter_email.lower()) %}
+              {% set sender_name = cust.name if cust else emp.username if emp else ticket.submitter_email %}
+              {% set sender_icon = 'person' if cust or emp else 'envelope' %}
               <td class="col-subject">
-                <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}"
-                   class="ticket-subject text-decoration-none fw-semibold" title="{{ ticket.subject }}">
-                  {{ ticket.subject }}
-                </a>
-                {% set entries, from_customer = thread_sizes[ticket.id] %}
-                {% set cust = customer_map.get(ticket.submitter_email.lower()) %}
-                {% set emp = employee_map.get(ticket.submitter_email.lower()) %}
+                <div class="subject-line">
+                  <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}"
+                     class="ticket-subject text-decoration-none fw-semibold" title="{{ ticket.subject }}">
+                    {{ ticket.subject }}
+                  </a>
+                  <span class="subject-flags small text-muted">
+                    {% if ticket.status in ('resolved', 'closed') and ticket.satisfaction_rating %}
+                    <span class="rating text-nowrap">
+                      {% for i in range(1, 6) %}<i class="bi {{ 'bi-star-fill text-warning' if i <= ticket.satisfaction_rating else 'bi-star text-muted' }}"></i>{% endfor %}
+                    </span>
+                    {% endif %}
+                    {% if ticket.id in awaiting_reply_ids %}
+                    <span class="reply-pending" data-bs-toggle="tooltip"
+                          data-bs-title="{{ _('The customer has replied and is waiting for a staff response.') }}">
+                      <i class="bi bi-reply-fill"></i><span class="visually-hidden">{{ _('Reply pending') }}</span>
+                    </span>
+                    {% endif %}
+                    {% if ticket.id in watched_ids %}
+                    <i class="bi bi-eye" title="{{ _('Watching') }}"></i>
+                    {% endif %}
+                    {% if ticket.id in has_attachment_ids %}
+                    <i class="bi bi-paperclip" title="{{ _('Has attachments') }}"></i>
+                    {% endif %}
+                    {% if entries > 1 %}
+                    <span class="thread-size" data-bs-toggle="tooltip"
+                          data-bs-title="{{ _('Entries in the thread: %(n)d (customer: %(c)d, team: %(t)d)', n=entries, c=from_customer, t=entries - from_customer) }}">
+                      <i class="bi bi-chat"></i> {{ entries }}
+                    </span>
+                    {% endif %}
+                  </span>
+                </div>
+                {# the second line of a narrow list; a wide one has columns for this #}
                 <div class="subject-meta small text-muted">
-                  <span class="subject-from" title="{{ ticket.submitter_email }}"><i class="bi bi-{{ 'person' if cust or emp else 'envelope' }} me-1"></i>{{ cust.name if cust else emp.username if emp else ticket.submitter_email }}</span>
+                  <span class="subject-from" title="{{ ticket.submitter_email }}"><i class="bi bi-{{ sender_icon }} me-1"></i>{{ sender_name }}</span>
                   {% if ticket.group and not group_filter %}
                   <a href="{{ url_for('dashboard', view=view, group=ticket.group.name) }}"
                      class="subject-project text-decoration-none text-muted" title="{{ _('Project') }}"><i class="bi bi-folder me-1"></i>{{ ticket.group.name }}</a>
                   {% endif %}
-                  {% if entries > 1 %}
-                  <span class="thread-size" data-bs-toggle="tooltip"
-                        data-bs-title="{{ _('Entries in the thread: %(n)d (customer: %(c)d, team: %(t)d)', n=entries, c=from_customer, t=entries - from_customer) }}">
-                    <i class="bi bi-chat"></i> {{ entries }}
-                  </span>
-                  {% endif %}
-                  {% if ticket.id in has_attachment_ids %}
-                  <i class="bi bi-paperclip" title="{{ _('Has attachments') }}"></i>
-                  {% endif %}
-                  {% if ticket.id in watched_ids %}
-                  <i class="bi bi-eye" title="{{ _('Watching') }}"></i>
-                  {% endif %}
-                  {% if ticket.status in ('resolved', 'closed') and ticket.satisfaction_rating %}
-                  <span class="rating text-nowrap">
-                    {% for i in range(1, 6) %}<i class="bi {{ 'bi-star-fill text-warning' if i <= ticket.satisfaction_rating else 'bi-star text-muted' }}"></i>{% endfor %}
-                  </span>
-                  {% endif %}
-                  {% if ticket.id in awaiting_reply_ids %}
-                  <span class="reply-pending" data-bs-toggle="tooltip"
-                        data-bs-title="{{ _('The customer has replied and is waiting for a staff response.') }}">
-                    <i class="bi bi-reply-fill"></i> {{ _('Reply pending') }}
-                  </span>
-                  {% endif %}
                 </div>
+              </td>
+              {% if show_project %}
+              <td class="col-project small">
+                {% if ticket.group %}
+                <a href="{{ url_for('dashboard', view=view, group=ticket.group.name) }}"
+                   class="text-decoration-none text-muted" title="{{ ticket.group.name }}">{{ ticket.group.name }}</a>
+                {% endif %}
+              </td>
+              {% endif %}
+              <td class="col-submitter small" title="{{ ticket.submitter_email }}">
+                <i class="bi bi-{{ sender_icon }} me-1"></i>{{ sender_name }}
               </td>
               <td class="col-status">
                 <form method="post" class="dropdown mb-0 status-change"
@@ -548,85 +570,45 @@
             {% else %}
               <i class="bi bi-dot flex-shrink-0"></i>
             {% endif %}
-            <div class="flex-grow-1 overflow-hidden">
-                {% if ev.event_type == 'status' %}
-                  {% if ev.actor %}
-                    {% set _actor_name = ev.actor.username %}
-                  {% else %}
-                    {% set _sub = customer_map.get(ev.ticket.submitter_email.lower()) %}
-                    {% set _emp = employee_map.get(ev.ticket.submitter_email.lower()) %}
-                    {% set _actor_name = _sub.name if _sub else (_emp.username if _emp else ev.ticket.submitter_email) %}
-                  {% endif %}
-                  <strong>{{ _actor_name }}</strong>
-                  {{ _('changed status') }}
-                  <span class="badge bg-secondary">{{ status_label(ev.from_value) }}</span>→<span class="badge bg-{{ {'open':'secondary','in_progress':'primary','resolved':'success','closed':'dark'}.get(ev.to_value,'secondary') }}">{{ status_label(ev.to_value) }}</span>
-                {% elif ev.event_type == 'assignment' %}
-                  <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
-                  {% if ev.to_value %}
-                    {{ _('assigned to') }} <strong>{{ ev.to_value }}</strong>
-                  {% else %}
-                    {{ _('removed assignment') }}
-                  {% endif %}
-                {% elif ev.event_type == 'group' %}
-                  <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
-                  {% if ev.to_value %}
-                    {{ _('set project to') }} <strong>{{ ev.to_value }}</strong>
-                  {% else %}
-                    {{ _('removed project') }}
-                    {% if ev.from_value %}({{ ev.from_value }}){% endif %}
-                  {% endif %}
-                {% elif ev.event_type == 'github_link' %}
-                  <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
-                  {% if ev.to_value %}{{ _('linked') }} <em class="text-truncate">{{ ev.to_value }}</em>
-                  {% else %}{{ _('removed GitHub link') }}{% endif %}
-                {% elif ev.event_type == 'github_issue_created' %}
-                  <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
-                  {{ _('created GitHub issue') }}
-                {% elif ev.event_type == 'attachment' %}
-                  <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
-                  {{ _('attached') }} <em>{{ ev.to_value }}</em>
-                {% elif ev.event_type == 'customer_reply' %}
-                  {% set _sub = customer_map.get(ev.ticket.submitter_email.lower()) %}
-                  {% set _emp = employee_map.get(ev.ticket.submitter_email.lower()) %}
-                  <strong>{{ _sub.name if _sub else (_emp.username if _emp else ev.ticket.submitter_email) }}</strong>
-                  {{ _('replied') }}
-                {% elif ev.event_type == 'ticket_created' %}
-                  {% set _sub = customer_map.get(ev.ticket.submitter_email.lower()) %}
-                  {% set _emp = employee_map.get(ev.ticket.submitter_email.lower()) %}
-                  <strong>{{ _sub.name if _sub else (_emp.username if _emp else ev.ticket.submitter_email) }}</strong>
-                  {{ _('submitted this ticket') }}
-                {% elif ev.event_type in ('message_added', 'email_received') %}
-                  {% if ev.event_type == 'email_received' %}
-                    {% set _sub = customer_map.get(ev.ticket.submitter_email.lower()) %}
-                    {% set _emp = employee_map.get(ev.ticket.submitter_email.lower()) %}
-                    <strong>{{ _sub.name if _sub else (_emp.username if _emp else ev.ticket.submitter_email) }}</strong>
-                    {{ _('added a message') }}
-                  {% else %}
-                    <strong>{{ ev.actor.username if ev.actor else _('Support Team') }}</strong>
-                    {% if ev.to_value == 'internal' %}
-                      {{ _('added an internal message') }}
-                    {% else %}
-                      {{ _('added a message') }}
-                    {% endif %}
-                  {% endif %}
-                {% elif ev.event_type == 'watcher' %}
-                  <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
-                  {% if ev.to_value %}
-                    {{ _('added') }} <strong>{{ ev.to_value }}</strong> {{ _('as watcher') }}
-                  {% else %}
-                    {{ _('removed watcher') }} <strong>{{ ev.from_value }}</strong>
-                  {% endif %}
-                {% elif ev.event_type == 'rating' %}
-                  {% set _sub = customer_map.get(ev.ticket.submitter_email.lower()) %}
-                  {% set _emp = employee_map.get(ev.ticket.submitter_email.lower()) %}
-                  <strong>{{ _sub.name if _sub else (_emp.username if _emp else ev.ticket.submitter_email) }}</strong>
-                  {{ _('rated this ticket') }}
-                  <span class="text-nowrap">
-                  {% for i in range(1, 6) %}
-                  <i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }}" style="font-size:.8rem;"></i>
-                  {% endfor %}
-                  </span>
-                {% endif %}
+            {# one line: who, then in a few words what #}
+            {% set _sub = customer_map.get(ev.ticket.submitter_email.lower()) %}
+            {% set _emp = employee_map.get(ev.ticket.submitter_email.lower()) %}
+            {% set sender = _sub.name if _sub else (_emp.username if _emp else ev.ticket.submitter_email) %}
+            {% if ev.event_type in ('customer_reply', 'ticket_created', 'email_received', 'rating') or (ev.event_type == 'status' and not ev.actor) %}
+              {% set who = sender %}
+            {% elif ev.event_type == 'message_added' %}
+              {% set who = ev.actor.username if ev.actor else _('Support Team') %}
+            {% else %}
+              {% set who = ev.actor.username if ev.actor else _('System') %}
+            {% endif %}
+            <div class="feed-text flex-grow-1">
+              {# what comes first: a narrow column cuts off the name, not the action #}
+              {% if ev.event_type == 'status' %}
+                → {{ status_label(ev.to_value) }}
+              {% elif ev.event_type == 'assignment' %}
+                {% if not ev.to_value %}{{ _('removed assignment') }}
+                {% elif ev.to_value == who %}{{ _('took over') }}
+                {% else %}{{ _('for %(name)s', name=ev.to_value) }}{% endif %}
+              {% elif ev.event_type == 'group' %}
+                {% if ev.to_value %}{{ _('Project') }} {{ ev.to_value }}{% else %}{{ _('removed project') }}{% endif %}
+              {% elif ev.event_type == 'github_link' %}
+                {% if ev.to_value %}{{ _('linked') }} {{ ev.to_value }}{% else %}{{ _('removed GitHub link') }}{% endif %}
+              {% elif ev.event_type == 'github_issue_created' %}
+                {{ _('created GitHub issue') }}
+              {% elif ev.event_type == 'attachment' %}
+                {{ ev.to_value }}
+              {% elif ev.event_type == 'customer_reply' %}
+                {{ _('Answer') }}
+              {% elif ev.event_type == 'ticket_created' %}
+                {{ _('new ticket') }}
+              {% elif ev.event_type in ('message_added', 'email_received') %}
+                {{ _('Internal note') if ev.to_value == 'internal' else _('Message') }}
+              {% elif ev.event_type == 'watcher' %}
+                {% if ev.to_value %}{{ _('Watcher') }} + {{ ev.to_value }}{% else %}{{ _('Watcher') }} − {{ ev.from_value }}{% endif %}
+              {% elif ev.event_type == 'rating' %}
+                <span class="text-nowrap">{% for i in range(1, 6) %}<i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }}"></i>{% endfor %}</span>
+              {% endif %}
+              · {{ who }}
             </div>
             <time class="flex-shrink-0">{{ ev.created_at.strftime('%H:%M') }}</time>
         </li>
@@ -638,6 +620,10 @@
       </div>
       {% endif %}
     </div>
+    <script>
+      // the whole entry for one which is cut off
+      document.querySelectorAll('.dash-feed .feed-text').forEach(e => { e.title = e.textContent.replace(/\s+/g, ' ').trim(); });
+    </script>
   </div><!-- /dash-feed -->
 
 </div><!-- /dash-grid -->
