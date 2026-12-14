@@ -156,6 +156,9 @@
                 {% else %}
                   <span class="badge bg-secondary">{{ _('Inactive') }}</span>
                 {% endif %}
+                <div class="small text-muted text-nowrap" title="{{ _('Recorded to the hour, since this was introduced.') }}">
+                  {{ _('seen %(date)s', date=emp.last_seen_at.strftime('%Y-%m-%d')) if emp.last_seen_at else _('not seen yet') }}
+                </div>
               </td>
               <td class="text-muted small text-nowrap d-none d-xxl-table-cell">{{ emp.created_at.strftime('%Y-%m-%d') }}</td>
               <td class="text-nowrap text-end pe-3">

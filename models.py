@@ -46,6 +46,8 @@ class Employee(UserMixin, db.Model):
     github_login = db.Column(db.String(100), nullable=True)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
     preferences = db.Column(LongText, nullable=True)
+    # When the account was last used (to the hour); not recorded before this existed
+    last_seen_at = db.Column(Timestamp, nullable=True)
     setup_token = db.Column(db.String(64), nullable=True)
     setup_token_expires = db.Column(Timestamp, nullable=True)
     mantis_imported = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
@@ -117,6 +119,8 @@ class Customer(db.Model):
     is_active           = db.Column(db.Boolean, default=True, nullable=False)
     created_by_id       = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)
     created_at          = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
+    # When the account was last used (to the hour); not recorded before this existed
+    last_seen_at = db.Column(Timestamp, nullable=True)
     setup_token         = db.Column(db.String(64), nullable=True)
     setup_token_expires = db.Column(Timestamp, nullable=True)
     mantis_imported     = db.Column(db.Boolean, default=False, nullable=False, server_default='0')

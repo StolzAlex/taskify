@@ -2763,3 +2763,12 @@ msgstr "Beobachter"
 
 msgid "Answer"
 msgstr "Antwort"
+
+msgid "seen %(date)s"
+msgstr "zuletzt %(date)s"
+
+msgid "not seen yet"
+msgstr "noch nicht da gewesen"
+
+msgid "Recorded to the hour, since this was introduced."
+msgstr "Wird stundengenau erfasst, erst seit Einführung dieser Funktion."

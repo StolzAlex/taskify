@@ -1439,7 +1439,7 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 .card-quiet .activity-feed :is(strong, .badge) { color: inherit !important; }
 
 /* ── Lower bars: navigation and card headers ───────────────────────────────── */
-.app-navbar { --bs-navbar-padding-y: .3rem; }
+.app-navbar { --bs-navbar-padding-y: .55rem; }
 .app-navbar .nav-link { padding-block: .34rem; }
 .card > .card-header:not(.p-0) { padding: .4rem .875rem; }
 .card > .card-header h6 { font-size: .82rem; }

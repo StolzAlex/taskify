@@ -120,6 +120,14 @@ MantisBT access levels are mapped to Taskify roles as follows:
 | Developer | Staff employee |
 | Project manager | Manager employee |
 
+### Last login
+
+The preview shows when each user last logged in to MantisBT, those in use first. Accounts blocked in MantisBT are marked; *Alle* leaves them out, and if you import them they are created deactivated and not invited. In Taskify, employees and customers show below their status when the account was last used.
+
+### Invitations
+
+The import sends **no e-mail** unless **Einladungen verschicken** (send invitations) is ticked. If it is, new employees and managers get a link to set their password at once; customers are never mailed by the import. Invite people later under *Admin → Employees* or *Customers* by resetting their password. Note that employees who were not invited are active too and get notifications, for example about new tickets without a project. Deactivate accounts which should not.
+
 ### Project handling
 
 - MantisBT projects are imported as Taskify **Projects**.

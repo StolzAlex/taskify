@@ -92,6 +92,27 @@ def set_security_headers(response):
 
 
 @app.before_request
+def record_last_seen():
+    """Note when accounts are used, remembered logins included. Written at most
+    once an hour; an admin looking through a customer's eyes does not count."""
+    if request.endpoint in (None, 'static'):
+        return
+    try:
+        if current_user.is_authenticated:
+            account = current_user._get_current_object()
+        else:
+            account = get_current_customer()
+        now = datetime.utcnow()
+        if account and (not account.last_seen_at
+                        or now - account.last_seen_at > timedelta(hours=1)):
+            account.last_seen_at = now
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Could not record the last visit')
+
+
+@app.before_request
 def reject_cross_site_writes():
     """CSRF guard: a state-changing request must come from this site.
 
@@ -8110,6 +8131,21 @@ def _run_admin_tests():
         return 'pass', 'Placeholders of linked images are removed, other brackets stay', []
     check('Inbound email: Processing', 'Images linked in signatures', image_placeholders)
 
+    def last_seen():
+        def body(emp, steps):
+            client = app.test_client()
+            with client.session_transaction() as sess:
+                sess['_user_id'] = str(emp.id)
+                sess['_fresh'] = True
+            with app.app_context():     # not the login of who runs the tests
+                client.get('/dashboard')
+            db.session.refresh(emp)
+            assert emp.last_seen_at, 'visit not recorded'
+            steps.add('Visit of an employee is recorded ✓')
+            return 'pass', 'Accounts show when they were last used', steps
+        return _with_employee('last-seen', body)
+    check('Functional: Accounts', 'Last visit of an account', last_seen)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -8794,9 +8830,10 @@ def admin_mantis_preview():
             ))]
 
             users = [dict(r._mapping) for r in con.execute(_sa_text(
-                f"SELECT id, username, realname, email, access_level "
+                f"SELECT id, username, realname, email, access_level, "
+                f"enabled, login_count, last_visit "
                 f"FROM {p}user_table "
-                f"WHERE access_level < 90 AND enabled = 1 "
+                f"WHERE access_level < 90 "
                 f"ORDER BY username"
             ))]
 
@@ -8822,6 +8859,12 @@ def admin_mantis_preview():
             user_proj.setdefault(m['user_id'], []).append(m['project_id'])
         for u in users:
             u['project_ids'] = user_proj.get(u['id'], [])
+            u['enabled'] = bool(u['enabled'])
+            # Mantis sets last_visit on creation, so it means nothing before a login
+            u['last_login'] = (datetime.utcfromtimestamp(u['last_visit']).strftime('%Y-%m-%d')
+                               if u['login_count'] and u['last_visit'] else None)
+        # Those in use first: active accounts, the latest login on top
+        users.sort(key=lambda u: (u['enabled'], u['last_login'] or ''), reverse=True)
 
         # Annotate bugs with project name
         proj_map = {row['id']: row['name'] for row in projects}
@@ -8910,6 +8953,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
             prefix   = pr['prefix']
             upload_path     = pr.get('upload_path') or None
             dry_run         = pr['dry_run']
+            send_invites    = pr.get('send_invites', False)
             sel_project_ids = pr['sel_project_ids']
             sel_user_ids    = pr['sel_user_ids']
             sel_bug_ids     = pr['sel_bug_ids']
@@ -8946,7 +8990,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                     log(f'Importiere {len(sel_user_ids)} Benutzer…')
                     id_list = ','.join(str(i) for i in sel_user_ids)
                     user_rows = mcon.execute(_sa_text(
-                        f"SELECT id, username, realname, email, access_level "
+                        f"SELECT id, username, realname, email, access_level, enabled "
                         f"FROM {p}user_table WHERE id IN ({id_list})"
                     )).fetchall()
                     memb_rows = mcon.execute(_sa_text(
@@ -8980,13 +9024,13 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                             else:
                                 emp = Employee(
                                     username=display_name, email=row.email,
-                                    is_manager=is_manager, is_active=True,
+                                    is_manager=is_manager, is_active=bool(row.enabled),
                                     mantis_imported=True,
                                 )
                                 emp.set_password(secrets.token_hex(32))
                                 db.session.add(emp)
                                 db.session.flush()
-                                if not dry_run:
+                                if send_invites and row.enabled and not dry_run:
                                     token     = _make_setup_token(emp)
                                     setup_url = external_url('setup_password', token=token)
                                     send_setup_email(emp.email, emp.username, setup_url)
@@ -9000,6 +9044,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                             else:
                                 cust = Customer(
                                     email=row.email, name=display_name,
+                                    is_active=bool(row.enabled),
                                     created_by_id=creator_id, mantis_imported=True,
                                 )
                                 cust.set_password(secrets.token_hex(32))
@@ -9244,6 +9289,8 @@ def admin_mantis_execute():
     prefix      = request.form.get('prefix', 'mantis_').strip() or 'mantis_'
     upload_path = request.form.get('upload_path', '').strip() or None
     dry_run     = request.form.get('dry_run') == '1'
+    # Mails to the imported users only when asked for
+    send_invites = request.form.get('send_invites') == '1'
 
     sel_project_ids = {int(x) for x in request.form.getlist('project_ids') if x.isdecimal()}
     sel_user_ids    = {int(x) for x in request.form.getlist('user_ids')    if x.isdecimal()}
@@ -9271,7 +9318,7 @@ def admin_mantis_execute():
         'params': {
             'host': host, 'port': port, 'dbname': dbname,
             'user': user, 'password': password, 'prefix': prefix,
-            'upload_path': upload_path, 'dry_run': dry_run,
+            'upload_path': upload_path, 'dry_run': dry_run, 'send_invites': send_invites,
             'sel_project_ids': sel_project_ids,
             'sel_user_ids': sel_user_ids,
             'sel_bug_ids': sel_bug_ids,
@@ -11102,12 +11149,16 @@ def _startup_checks():
         ('messages',       'from_mailbox',     'BOOLEAN'),
         ('messages',       'sender_email',     'VARCHAR(255)'),
         ('tickets',        'mantis_id',        'INTEGER'),
+        ('employees',      'last_seen_at',     'DATETIME'),
+        ('customers',      'last_seen_at',     'DATETIME'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
         table = prefix + table
         defn = defn.format(groups=quote(prefix + 'groups'), customers=quote(prefix + 'customers'))
         if mysql:
             defn = {'DATETIME': 'DATETIME(6)', 'TEXT': 'MEDIUMTEXT'}.get(defn, defn)
+        elif db.engine.dialect.name == 'postgresql' and defn == 'DATETIME':
+            defn = 'TIMESTAMP'
         try:
             db.session.execute(_text(f'ALTER TABLE {quote(table)} ADD COLUMN {col} {defn}'))
             db.session.commit()

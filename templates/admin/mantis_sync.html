@@ -6,6 +6,14 @@
   <h1 class="h3 mb-0">MantisBT Synchronisation</h1>
   <div class="d-flex align-items-center gap-3">
     <div class="form-check mb-0">
+      <input class="form-check-input" type="checkbox" id="chkSendInvites">
+      <label class="form-check-label small" for="chkSendInvites">
+        Einladungen verschicken
+        <i class="bi bi-info-circle text-muted ms-1" data-bs-toggle="tooltip"
+           data-bs-title="Neue Mitarbeiter erhalten sofort eine E-Mail zum Setzen ihres Passworts. Ohne Häkchen wird niemand angeschrieben; einladen können Sie später einzeln unter Admin → Mitarbeiter."></i>
+      </label>
+    </div>
+    <div class="form-check mb-0">
       <input class="form-check-input" type="checkbox" id="chkDryRun">
       <label class="form-check-label small" for="chkDryRun">
         Testlauf
@@ -204,6 +212,7 @@
                     <th>Rolle (MantisBT)</th>
                     <th>Zielrolle (Taskify)</th>
                     <th>Projekte</th>
+                    <th class="text-nowrap">Zuletzt angemeldet</th>
                   </tr>
                 </thead>
                 <tbody id="bodyUsers"></tbody>
@@ -404,7 +413,7 @@ var _projectMap = {};
 
 var TAB_CFG = {
   projects: { bodyId: 'bodyProjects', paginationId: 'paginationProjects', colCount: 3, selId: 'selProjects' },
-  users:    { bodyId: 'bodyUsers',    paginationId: 'paginationUsers',    colCount: 6, selId: 'selUsers'    },
+  users:    { bodyId: 'bodyUsers',    paginationId: 'paginationUsers',    colCount: 7, selId: 'selUsers'    },
   bugs:     { bodyId: 'bodyTickets',  paginationId: 'paginationBugs',     colCount: 7, selId: 'selTickets'  },
 };
 
@@ -474,7 +483,9 @@ function rowHtml(tab, item) {
       '<td class="small">' + esc(item.email) + '</td>' +
       '<td>' + badge(acc.cls, acc.label) + '</td>' +
       '<td><span class="badge bg-' + role.cls + '"><i class="bi ' + role.icon + ' me-1"></i>' + esc(role.label) + '</span></td>' +
-      '<td class="small">' + (projBadges || '<span class="text-muted">–</span>') + '</td></tr>';
+      '<td class="small">' + (projBadges || '<span class="text-muted">–</span>') + '</td>' +
+      '<td class="small text-nowrap">' + (item.last_login ? esc(item.last_login) : '<span class="text-muted">nie</span>') +
+      (item.enabled ? '' : ' ' + badge('secondary', 'Gesperrt')) + '</td></tr>';
   }
   // bugs
   var st = BUG_STATUS[item.status] || { label: 'Status ' + item.status, cls: 'secondary' };
@@ -533,6 +544,8 @@ window.onCheck = function (cb, tab, id) {
 
 window.selectPage = function (tab, checked) {
   getPage(tab).pageData.forEach(function (item) {
+    // "Alle" leaves blocked accounts out; they can still be ticked one by one
+    if (checked && item.enabled === false) return;
     if (checked) _checked[tab].add(item.id); else _checked[tab].delete(item.id);
   });
   renderTab(tab);
@@ -701,6 +714,7 @@ window.submitSync = function () {
   fd.append('prefix',      conn.elements['prefix'].value);
   fd.append('upload_path', conn.elements['upload_path'].value);
   fd.append('dry_run',     document.getElementById('chkDryRun').checked ? '1' : '0');
+  fd.append('send_invites', document.getElementById('chkSendInvites').checked ? '1' : '0');
 
   [
     { set: _checked.projects, field: 'project_ids' },

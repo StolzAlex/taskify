@@ -119,6 +119,14 @@ MantisBT-Zugriffsebenen werden wie folgt auf Taskify-Rollen abgebildet:
 | Entwickler | Mitarbeiter (Staff) |
 | Projektleiter | Manager |
 
+### Letzte Anmeldung
+
+Die Vorschau zeigt je Nutzer, wann er sich zuletzt in MantisBT angemeldet hat, die aktiven zuerst. In MantisBT gesperrte Konten sind als *Gesperrt* markiert; *Alle* wählt sie nicht mit aus, und wenn Sie sie importieren, werden sie deaktiviert angelegt und nicht eingeladen. In Taskify selbst steht bei Mitarbeitern und Kunden unter dem Status, wann das Konto zuletzt benutzt wurde.
+
+### Einladungen
+
+Der Import verschickt **keine E-Mails**, solange das Häkchen **Einladungen verschicken** nicht gesetzt ist. Mit Häkchen erhalten neu angelegte Mitarbeiter und Manager sofort einen Link zum Setzen ihres Passworts; Kunden werden beim Import nie angeschrieben. Später laden Sie einzelne Personen unter *Admin → Mitarbeiter* bzw. *Kunden* über das Zurücksetzen des Passworts ein. Beachten Sie: Auch nicht eingeladene Mitarbeiter sind aktiv und erhalten Benachrichtigungen, etwa über neue Tickets ohne Projekt. Deaktivieren Sie Konten, die das nicht sollen.
+
 ### Projektverwaltung
 
 - MantisBT-Projekte werden als Taskify-**Projekte** importiert.
