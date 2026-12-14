@@ -10,7 +10,11 @@
     aiRunning.set(btn, controller);
     if (aiErrors.has(btn)) aiErrors.get(btn).remove();
     btn.classList.add('ai-busy');
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>{{ _("AI is thinking…") }}</span><span class="ai-tag"><i class="bi bi-stop-fill"></i> {{ _("Stop") }}</span>';
+    // Icon buttons beside a field have no room for words
+    const iconOnly = !!btn.querySelector('.visually-hidden');
+    btn.innerHTML = iconOnly
+      ? '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <i class="bi bi-stop-fill" aria-hidden="true"></i><span class="visually-hidden">{{ _("Stop") }}</span>'
+      : '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>{{ _("AI is thinking…") }}</span><span class="ai-tag"><i class="bi bi-stop-fill"></i> {{ _("Stop") }}</span>';
     try { await task(controller.signal); }
     catch (e) { if (e.name !== 'AbortError') aiShowError(btn, e.message); }
     finally { aiRunning.delete(btn); btn.classList.remove('ai-busy'); btn.innerHTML = orig; }
@@ -28,7 +32,8 @@
     box.append(close);
     // the briefing button sits in the blue header, where there is no room for a message
     if (btn.id === 'aiSummaryBtn') document.getElementById('aiSummaryContent').replaceChildren(box);
-    else (btn.parentElement.classList.contains('d-flex') ? btn.parentElement : btn).after(box);
+    else (btn.closest('.input-group')
+          || (btn.parentElement.classList.contains('d-flex') ? btn.parentElement : btn)).after(box);
     aiErrors.set(btn, box);
   }
   // Marks a field the AI has filled in, until the user changes or saves it

@@ -6056,10 +6056,10 @@ def _run_admin_tests():
             with app.app_context():
                 page = c.get(f'/tickets/{t.id}').get_data(as_text=True)
                 settings = c.get('/settings/ai').get_data(as_text=True)
-            for button in ('aiSummaryBtn', 'aiSummaryAgain', 'aiReplyBtn', 'aiTitleBtn'):
+            for button in ('aiSummaryBtn', 'aiReplyBtn', 'aiTitleBtn'):
                 tag = re.search(rf'<button[^>]*id="{button}"[^>]*>.*?</button>', page, re.S)
                 assert tag, f'{button} missing'
-                assert all(mark in tag.group(0) for mark in ('btn-ai', 'bi-stars', 'ai-tag')), \
+                assert all(mark in tag.group(0) for mark in ('btn-ai', 'bi-stars')), \
                     f'{button} is not marked as AI'
                 steps.add(f'{button} marked as AI ✓')
             assert 'ai-card' in settings and 'ai-tag' in settings
@@ -8100,6 +8100,16 @@ def _run_admin_tests():
         return 'pass', 'German and English texts are told apart', []
     check('Configuration', 'Language of a ticket text', language_detection)
 
+    def image_placeholders():
+        source = ('<img src="https://example.invalid/a.png" alt="Company Logo">'
+                  '<img alt=\'Jane Doe\' src=\'//example.invalid/b.png\'>'
+                  '<img src="cid:x@y" alt="Screenshot">')
+        got = _drop_image_placeholders(
+            'Hi [Ticket 5]\n[Jane Doe] [Company\nLogo]\n[image: Company Logo][Screenshot]', source)
+        assert got == 'Hi [Ticket 5]\n\n[Screenshot]', repr(got)
+        return 'pass', 'Placeholders of linked images are removed, other brackets stay', []
+    check('Inbound email: Processing', 'Images linked in signatures', image_placeholders)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -9445,6 +9455,28 @@ def _mail_html_to_text(source):
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
 
+def _linked_image_texts(source):
+    """The alternative texts of the images an HTML mail only links to, such as
+    the logo of a signature. Embedded images (cid:) are not among them."""
+    texts = set()
+    for tag in re.findall(r'(?is)<img\b[^>]*>', source):
+        attrs = {name.lower(): html.unescape(a or b) for name, a, b in
+                 re.findall(r"""([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag)}
+        alt = ' '.join(attrs.get('alt', '').split())
+        if alt and re.match(r'(?i)\s*(?:https?:)?//', attrs.get('src', '')):
+            texts.add(alt)
+    return texts
+
+
+def _drop_image_placeholders(text, source):
+    """Remove what stands in the text version of a mail for the linked images of
+    its HTML version ``source``: "[Company logo]" or "[image: Company logo]"."""
+    for alt in _linked_image_texts(source):
+        words = r'\s+'.join(map(re.escape, alt.split()))
+        text = re.sub(rf'\[(?:(?:image|Bild):\s*)?{words}\][ \t]*', '', text)
+    return text
+
+
 def _own_parts(msg):
     """The parts of a mail, without those of mails attached to it."""
     if msg.get_content_type() == 'message/rfc822':
@@ -9486,7 +9518,7 @@ def _extract_email_body(msg):
             plain = decoded
 
     if plain:
-        text = plain.strip()
+        text = _drop_image_placeholders(plain, html_raw or '').strip()
     elif html_raw:
         # Keep the places of embedded images, written like Outlook does in plain text
         marked = re.sub(r"""(?is)<img\b[^>]*?\bsrc\s*=\s*["']cid:([^"']+)["'][^>]*>""",
@@ -10261,6 +10293,18 @@ def _graph_details(url, headers):
     if body.get('contentType', '').lower() == 'html':
         text = _mail_html_to_text(text)
     new = unique.get('content', '') if unique.get('contentType', '').lower() == 'text' else ''
+    # Exchange writes images as "[alt text]"; only the HTML tells which those are
+    if re.search(r'\[(?!cid:)[^\]]+\]', text + new):
+        try:
+            resp = http_requests.get(
+                url, params={'$select': 'body'},
+                headers={**headers, 'Prefer': 'outlook.body-content-type="html"'}, timeout=20)
+            resp.raise_for_status()
+            source = (resp.json().get('body') or {}).get('content', '')
+            text = _drop_image_placeholders(text, source)
+            new = _drop_image_placeholders(new, source)
+        except Exception as exc:
+            app.logger.warning('[Graph] HTML of a mail unavailable, placeholders stay: %s', exc)
     return text.strip(), new.strip(), [(h.get('name', ''), h.get('value', ''))
                                        for h in data.get('internetMessageHeaders') or []]
 

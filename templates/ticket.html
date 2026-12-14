@@ -412,7 +412,9 @@
         <form method="post" action="{{ url_for('set_ticket_group', ticket_id=ticket.id) }}" id="projectForm"
               data-auto data-confirm="{{ _('Assign ticket #%(id)s to project “%(name)s”? All customers in that project can then see it.', id=ticket.id, name='__NAME__') }}"
               data-confirm-empty="{{ _('Remove ticket #%(id)s from its project?', id=ticket.id) }}">
-          <select name="group_id" id="projectSelect" class="form-select form-select-sm mb-2" aria-label="{{ _('Project') }}" autocomplete="off">
+          {% set suggest_project = ai_available and not ticket.group and groups %}
+          <div class="input-group input-group-sm">
+          <select name="group_id" id="projectSelect" class="form-select form-select-sm" aria-label="{{ _('Project') }}" autocomplete="off">
             <option value="">— {{ _('No project') }} —</option>
             {% for grp in groups %}
             <option value="{{ grp.id }}" {{ 'selected' if ticket.group_id == grp.id }}>
@@ -420,11 +422,12 @@
             </option>
             {% endfor %}
           </select>
-          {% if ai_available and not ticket.group and groups %}
-          <div class="ai-box ai-box-body">
-            {{ ai_button('aiProjectBtn', _('Suggest project'), 'w-100') }}
-            <div id="aiProjectNote" class="ai-disclaimer d-none" role="status"></div>
+            {% if suggest_project %}
+            {{ ai_button('aiProjectBtn', _('Suggest project'), '', 'visually-hidden', title=_('Suggest project')) }}
+            {% endif %}
           </div>
+          {% if suggest_project %}
+          <div id="aiProjectNote" class="ai-result d-none" role="status"></div>
           {% endif %}
           <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Save') }}</button></noscript>
         </form>
@@ -584,12 +587,12 @@
                  class="form-control"
                  placeholder="{{ _('Optional \u2014 used as GitHub issue title') }}"
                  value="{{ ticket.internal_title or '' }}" maxlength="200">
+            <button type="submit" id="titleSave" class="btn btn-outline-secondary d-none" title="{{ _('Save') }}" aria-label="{{ _('Save') }}">
+              <i class="bi bi-check-lg"></i>
+            </button>
             {% if ai_available %}
             {{ ai_button('aiTitleBtn', _('Suggest title'), '', 'visually-hidden', title=_('Suggest title')) }}
             {% endif %}
-            <button type="submit" class="btn btn-outline-secondary" title="{{ _('Save') }}" aria-label="{{ _('Save') }}">
-              <i class="bi bi-check-lg"></i>
-            </button>
           </div>
           {% if ai_available %}
           <div id="aiTitleNote" class="ai-disclaimer d-none" role="status">{{ _('Suggested by AI – please save to apply.') }}</div>
@@ -943,12 +946,13 @@
       box.append(entry);
     });
     if (data.items.length) return;
-    box.append(el('div', 'text-muted', '{{ _("No matching issue or pull request found.") }}'));
+    const entry = el('div', 'ai-result');
+    entry.append(el('div', '', '{{ _("No matching issue or pull request found.") }}'));
+    box.append(entry);
     const proposal = data.new_issue;
     const form = document.getElementById('ghCreateForm');
     if (!proposal) return;
-    const entry = el('div', 'ai-result mt-2');
-    entry.append(el('div', 'fw-semibold', '{{ _("Suggestion: open a new issue in") }} ' + proposal.name));
+    entry.append(el('div', 'fw-semibold mt-2', '{{ _("Suggestion: open a new issue in") }} ' + proposal.name));
     if (proposal.reason) entry.append(el('div', '', proposal.reason));
     if (form) {
       const select = document.getElementById('ghRepoSelect');
@@ -963,7 +967,6 @@
         form.requestSubmit();
       }));
     }
-    box.append(entry);
   }));
 
   // Internal title suggestion
@@ -978,6 +981,8 @@
     if (text) {
       aiMarkFilled(inp);
       document.getElementById('aiTitleNote').classList.remove('d-none');
+      titleChanged();
+      inp.focus();
     }
     inp.focus(); inp.select();
   }));
@@ -1287,6 +1292,23 @@
 })();
 
 // Choosing in these drop-downs is the action; changes with consequences are confirmed first
+// Saving the internal title is only offered once it differs from the stored one
+const titleInput = document.getElementById('internalTitleInput');
+function titleChanged() {
+  const same = titleInput.value.trim() === titleInput.defaultValue.trim();
+  document.getElementById('titleSave').classList.toggle('d-none', same);
+}
+titleInput.addEventListener('input', titleChanged);
+titleInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && titleInput.value.trim() === titleInput.defaultValue.trim()) e.preventDefault();
+  if (e.key !== 'Escape') return;
+  titleInput.value = titleInput.defaultValue;
+  titleInput.classList.remove('ai-filled');
+  document.getElementById('aiTitleNote')?.classList.add('d-none');
+  titleChanged();
+});
+titleChanged();
+
 document.querySelectorAll('form[data-auto]').forEach(form => {
   const select = form.querySelector('select');
   select.addEventListener('change', async () => {
