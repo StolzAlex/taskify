@@ -16,7 +16,7 @@
 
 <div class="row g-4">
   <!-- Left: ticket detail + messages -->
-  <div class="col-lg-8">
+  <div class="col-lg-8 ticket-main">
 
     <!-- Ticket header -->
     <div class="card shadow-sm mb-4">
@@ -131,7 +131,7 @@
         <div class="card-body">
           <div class="gh-comment-head d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="small fw-semibold">
-              <i class="bi bi-person me-1"></i>{{ submitter_customer.name if submitter_customer else (submitter_employee.username if submitter_employee else ticket.submitter_email) }}
+              <i class="bi bi-person me-1"></i>{{ sender_name(msg.sender_email) if msg.sender_email and msg.sender_email != ticket.submitter_email|lower else (submitter_customer.name if submitter_customer else (submitter_employee.username if submitter_employee else ticket.submitter_email)) }}
             </span>
             <span class="text-muted small">{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
           </div>
@@ -392,12 +392,12 @@
   </div>
 
   <!-- Right: sidebar controls -->
-  <div class="col-lg-4">
+  <div class="col-lg-4 ticket-sidebar">
 
-    <!-- Workflow: status · assignee · watch -->
+    <!-- Workflow: status · project · assignee -->
     <div class="card shadow-sm mb-3">
       <div class="card-header"><h6 class="mb-0"><i class="bi bi-sliders me-1"></i>{{ _('Workflow') }}</h6></div>
-      <div class="card-body">
+      <div class="card-body field-grid">
 
         <!-- Status -->
         <form method="post" action="{{ url_for('change_status', ticket_id=ticket.id) }}" class="mb-3"
@@ -417,19 +417,46 @@
           <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Update Status') }}</button></noscript>
         </form>
 
-        <hr class="my-0 mb-3">
-
-        {% if not ticket.assignee %}
-        <form method="post" action="{{ url_for('take_ticket', ticket_id=ticket.id) }}" class="mb-3">
-          <button type="submit" class="btn btn-primary btn-sm w-100">
-            <i class="bi bi-person-check me-1"></i>{{ _('Take over') }}
-          </button>
+        <label class="form-label small fw-semibold text-muted mb-1" for="projectSelect">
+          {{ _('Project') }}
+          <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
+             data-bs-title="{{ _('Assign this ticket to a project. All customers in that project can see the ticket in their Project Tickets tab.') }}"></i>
+        </label>
+        <form method="post" action="{{ url_for('set_ticket_group', ticket_id=ticket.id) }}" id="projectForm"
+              data-auto data-confirm="{{ _('Assign ticket #%(id)s to project “%(name)s”? All customers in that project can then see it.', id=ticket.id, name='__NAME__') }}"
+              data-confirm-empty="{{ _('Remove ticket #%(id)s from its project?', id=ticket.id) }}">
+          <select name="group_id" id="projectSelect" class="form-select form-select-sm mb-2" aria-label="{{ _('Project') }}" autocomplete="off">
+            <option value="">— {{ _('No project') }} —</option>
+            {% for grp in groups %}
+            <option value="{{ grp.id }}" {{ 'selected' if ticket.group_id == grp.id }}>
+              {{ grp.name }}
+            </option>
+            {% endfor %}
+          </select>
+          {% if ai_available and not ticket.group and groups %}
+          <div class="ai-box ai-box-body">
+            {{ ai_button('aiProjectBtn', _('Suggest project'), 'w-100') }}
+            <div id="aiProjectNote" class="ai-disclaimer d-none" role="status"></div>
+          </div>
+          {% endif %}
+          <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Save') }}</button></noscript>
         </form>
+        {% if ticket.group %}
+        <p class="text-muted small mt-2 mb-0">
+          <i class="bi bi-people me-1"></i>
+          {{ _('Visible to all customers in') }} <strong>{{ ticket.group.name }}</strong>
+        </p>
         {% endif %}
+        {% if responsible %}
+        <div class="small mt-1">
+          <span class="text-muted">{{ _('Responsible') }}:</span> {{ responsible|join(', ') }}
+        </div>
+        {% endif %}
+
 
         <!-- Assignee -->
         <form method="post" action="{{ url_for('assign_ticket', ticket_id=ticket.id) }}"
-              class="{{ 'mb-3' if not (ticket.assignee and ticket.assignee.id == current_user.id) else 'mb-0' }}"
+              class="mb-0"
               data-auto data-confirm="{{ _('Assign ticket #%(id)s to “%(name)s”? The assignee will be notified by e-mail.', id=ticket.id, name='__NAME__') }}"
               data-confirm-empty="{{ _('Remove the assignment of ticket #%(id)s?', id=ticket.id) }}">
           <label class="form-label small fw-semibold text-muted mb-1">
@@ -448,23 +475,34 @@
           </select>
           <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Assign') }}</button></noscript>
         </form>
-        {% if responsible %}
-        <div class="small mt-2">
-          <span class="text-muted">{{ _('Responsible') }}:</span> {{ responsible|join(', ') }}
-        </div>
+        {% if not ticket.assignee %}
+        <form class="d-block" method="post" action="{{ url_for('take_ticket', ticket_id=ticket.id) }}">
+          <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+            <i class="bi bi-person-check me-1"></i>{{ _('Take over') }}
+          </button>
+        </form>
         {% endif %}
+      </div>
+    </div>
 
+    <!-- Watchers -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header">
+        <h6 class="mb-0"><i class="bi bi-eye me-1"></i>{{ _('Watchers') }}
+          {% if watchers %}<span class="badge rounded-pill bg-secondary ms-1">{{ watchers|length }}</span>{% endif %}
+        </h6>
+      </div>
+      <div class="card-body">
         {# Watch — hidden when current user is the assignee (they already receive all notifications) #}
         {% if not (ticket.assignee and ticket.assignee.id == current_user.id) %}
-        <hr class="my-0 mb-3">
-        <form method="post" action="{{ url_for('toggle_watch', ticket_id=ticket.id) }}">
+        <form class="mb-2" method="post" action="{{ url_for('toggle_watch', ticket_id=ticket.id) }}">
           {% if is_watching %}
-          <button type="submit" class="btn btn-outline-secondary btn-sm w-100"
+          <button type="submit" class="btn btn-outline-secondary btn-sm"
                   data-bs-toggle="tooltip" data-bs-title="{{ _('Stop receiving email updates for this ticket.') }}">
             <i class="bi bi-eye-slash me-1"></i>{{ _('Unwatch') }}
           </button>
           {% else %}
-          <button type="submit" class="btn btn-outline-secondary btn-sm w-100"
+          <button type="submit" class="btn btn-outline-secondary btn-sm"
                   data-bs-toggle="tooltip" data-bs-title="{{ _('Receive email updates for this ticket without being its assignee.') }}">
             <i class="bi bi-eye me-1"></i>{{ _('Watch') }}
           </button>
@@ -473,27 +511,11 @@
         {% endif %}
 
         {# Watcher list + add watcher #}
-        <hr class="my-0 mb-3 mt-3">
         {% set emp_watchers  = watchers | selectattr('employee') | list %}
         {% set cust_watchers = watchers | selectattr('customer') | list %}
-        {% set watcher_count = watchers | length %}
         <div class="mb-1">
-          <div class="d-flex align-items-center justify-content-between mb-1">
-            <label class="form-label small fw-semibold text-muted mb-0">
-              <i class="bi bi-eye me-1"></i>{{ _('Watchers') }}
-              {% if watcher_count %}<span class="badge rounded-pill bg-secondary ms-1">{{ watcher_count }}</span>{% endif %}
-            </label>
-            {% if watcher_count %}
-            <button class="btn btn-link btn-sm p-0 text-muted" type="button"
-                    data-bs-toggle="collapse" data-bs-target="#watcherList"
-                    id="watcherToggle">
-              <i class="bi bi-chevron-up small" id="watcherChevron"></i>
-            </button>
-            {% endif %}
-          </div>
-
           {% if watchers %}
-          <div class="collapse {{ 'show' if watcher_count <= 3 else '' }}" id="watcherList">
+          <div id="watcherList">
             {% if emp_watchers %}
             <p class="text-muted mb-1" style="font-size:0.7rem;letter-spacing:.04em;">{{ _('STAFF') }}</p>
             <ul class="list-unstyled mb-2">
@@ -557,94 +579,6 @@
           <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Add Watcher') }}</button></noscript>
         </form>
         {% endif %}
-
-      </div>
-    </div>
-
-    <!-- Project / Group -->
-    <div class="card shadow-sm mb-3">
-      <div class="card-header">
-        <h6 class="mb-0">
-          <i class="bi bi-folder me-1"></i>{{ _('Project') }}
-          <i class="bi bi-info-circle text-muted ms-1 fw-normal" data-bs-toggle="tooltip"
-             data-bs-title="{{ _('Assign this ticket to a project. All customers in that project can see the ticket in their Project Tickets tab.') }}"></i>
-        </h6>
-      </div>
-      <div class="card-body">
-        <form method="post" action="{{ url_for('set_ticket_group', ticket_id=ticket.id) }}" id="projectForm"
-              data-auto data-confirm="{{ _('Assign ticket #%(id)s to project “%(name)s”? All customers in that project can then see it.', id=ticket.id, name='__NAME__') }}"
-              data-confirm-empty="{{ _('Remove ticket #%(id)s from its project?', id=ticket.id) }}">
-          <select name="group_id" id="projectSelect" class="form-select form-select-sm mb-2" aria-label="{{ _('Project') }}" autocomplete="off">
-            <option value="">— {{ _('No project') }} —</option>
-            {% for grp in groups %}
-            <option value="{{ grp.id }}" {{ 'selected' if ticket.group_id == grp.id }}>
-              {{ grp.name }}
-            </option>
-            {% endfor %}
-          </select>
-          {% if ai_available and not ticket.group and groups %}
-          <div class="ai-box ai-box-body">
-            {{ ai_button('aiProjectBtn', _('Suggest project'), 'w-100') }}
-            <div id="aiProjectNote" class="ai-disclaimer d-none" role="status"></div>
-          </div>
-          {% endif %}
-          <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Save') }}</button></noscript>
-        </form>
-        {% if ticket.group %}
-        <p class="text-muted small mt-2 mb-0">
-          <i class="bi bi-people me-1"></i>
-          {{ _('Visible to all customers in') }} <strong>{{ ticket.group.name }}</strong>
-        </p>
-        {% endif %}
-      </div>
-    </div>
-
-    <!-- Language of e-mails to the submitter -->
-    <div class="card shadow-sm mb-3">
-      <div class="card-header">
-        <h6 class="mb-0">
-          <i class="bi bi-translate me-1"></i>{{ _('Language') }}
-          <i class="bi bi-info-circle text-muted ms-1 fw-normal" data-bs-toggle="tooltip"
-             data-bs-title="{{ _('Language of the e-mails to the submitter about this ticket.') }}"></i>
-        </h6>
-      </div>
-      <div class="card-body">
-        <form method="post" action="{{ url_for('set_ticket_language', ticket_id=ticket.id) }}">
-          <select name="locale" class="form-select form-select-sm" aria-label="{{ _('Language') }}"
-                  autocomplete="off" onchange="this.form.submit()">
-            <option value="de" {{ 'selected' if ticket.locale == 'de' }}>Deutsch</option>
-            <option value="en" {{ 'selected' if ticket.locale == 'en' }}>English</option>
-          </select>
-          <noscript><button type="submit" class="btn btn-primary btn-sm w-100 mt-2">{{ _('Save') }}</button></noscript>
-        </form>
-      </div>
-    </div>
-
-    <!-- Internal title -->
-    <div class="card shadow-sm mb-3">
-      <div class="card-header"><h6 class="mb-0"><i class="bi bi-tag me-1"></i>{{ _('Internal Title') }}
-        <i class="bi bi-info-circle text-muted ms-1 fw-normal" data-bs-toggle="tooltip"
-           data-bs-title="{{ _('Staff-only label shown in the ticket list instead of the customer\'s subject. Also used as the GitHub issue title.') }}"></i>
-      </h6></div>
-      <div class="card-body">
-        <form method="post" action="{{ url_for('set_internal_title', ticket_id=ticket.id) }}">
-          <input type="text" name="internal_title" id="internalTitleInput"
-                 class="form-control form-control-sm mb-2"
-                 placeholder="{{ _('Optional \u2014 used as GitHub issue title') }}"
-                 value="{{ ticket.internal_title or '' }}" maxlength="200">
-          {% if ai_available %}
-          <div class="ai-box ai-box-body mb-2">
-            <textarea id="aiTitleHint" class="form-control form-control-sm mb-2" rows="1" maxlength="500"
-                      aria-label="{{ _('Context for the AI') }}"
-                      placeholder="{{ _('Direction for the AI (optional)') }}"></textarea>
-            {{ ai_button('aiTitleBtn', _('Suggest title'), 'w-100') }}
-            <div id="aiTitleNote" class="ai-disclaimer d-none" role="status">{{ _('Suggested by AI – please save to apply.') }}</div>
-          </div>
-          {% endif %}
-          <button type="submit" class="btn btn-primary btn-sm w-100">
-            <i class="bi bi-check-lg me-1"></i>{{ _('Save') }}
-          </button>
-        </form>
       </div>
     </div>
 
@@ -739,10 +673,56 @@
       </div>
     </div>
 
-    <!-- Info (+ delete for admins) -->
+    <!-- Details (+ delete for admins) -->
     <div class="card shadow-sm">
-      <div class="card-header"><h6 class="mb-0"><i class="bi bi-info-circle me-1"></i>{{ _('Info') }}</h6></div>
-      <div class="card-body small text-muted">
+      <div class="card-header"><h6 class="mb-0"><i class="bi bi-card-list me-1"></i>{{ _('Details') }}</h6></div>
+      <div class="card-body">
+        <label class="form-label small fw-semibold text-muted mb-1" for="internalTitleInput">
+          {{ _('Internal Title') }}
+          <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
+             data-bs-title="{{ _('Staff-only label shown in the ticket list instead of the customer\'s subject. Also used as the GitHub issue title.') }}"></i>
+        </label>
+        <form method="post" action="{{ url_for('set_internal_title', ticket_id=ticket.id) }}">
+          <div class="input-group input-group-sm">
+          <input type="text" name="internal_title" id="internalTitleInput"
+                 class="form-control"
+                 placeholder="{{ _('Optional \u2014 used as GitHub issue title') }}"
+                 value="{{ ticket.internal_title or '' }}" maxlength="200">
+            <button type="submit" class="btn btn-outline-secondary" title="{{ _('Save') }}" aria-label="{{ _('Save') }}">
+              <i class="bi bi-check-lg"></i>
+            </button>
+          </div>
+          {% if ai_available %}
+          <div class="ai-box ai-box-body mt-2">
+            <textarea id="aiTitleHint" class="form-control form-control-sm mb-2" rows="1" maxlength="500"
+                      aria-label="{{ _('Context for the AI') }}"
+                      placeholder="{{ _('Direction for the AI (optional)') }}"></textarea>
+            {{ ai_button('aiTitleBtn', _('Suggest title'), 'w-100') }}
+            <div id="aiTitleNote" class="ai-disclaimer d-none" role="status">{{ _('Suggested by AI – please save to apply.') }}</div>
+          </div>
+          {% endif %}
+        </form>
+        <hr class="my-3">
+
+        <div class="field-grid">
+        <label class="form-label small fw-semibold text-muted mb-1" for="localeSelect">
+          {{ _('Language') }}
+          <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
+             data-bs-title="{{ _('Language of the e-mails to the submitter about this ticket.') }}"></i>
+        </label>
+        <form method="post" action="{{ url_for('set_ticket_language', ticket_id=ticket.id) }}">
+          <select name="locale" id="localeSelect" class="form-select form-select-sm" aria-label="{{ _('Language') }}"
+                  autocomplete="off" onchange="this.form.submit()">
+            <option value="de" {{ 'selected' if ticket.locale == 'de' }}>Deutsch</option>
+            <option value="en" {{ 'selected' if ticket.locale == 'en' }}>English</option>
+          </select>
+          <noscript><button type="submit" class="btn btn-primary btn-sm w-100 mt-2">{{ _('Save') }}</button></noscript>
+        </form>
+        </div>
+
+        <hr class="my-3">
+
+        <div class="small text-muted ticket-facts">
         <p class="mb-1"><strong>{{ _('ID') }}:</strong> #{{ ticket.id }}</p>
         <p class="mb-1"><strong>{{ _('Created') }}:</strong> {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
         <p class="mb-1"><strong>{{ _('Updated') }}:</strong> {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}</p>
@@ -762,11 +742,9 @@
           <strong>{{ _('Public link') }}
             <i class="bi bi-info-circle text-muted ms-1 fw-normal" data-bs-toggle="tooltip"
                data-bs-title="{{ _('Share with the customer to let them view and reply to this ticket without logging in.') }}"></i>:
-          </strong><br>
-          <a href="{{ url_for('ticket_status', token=ticket.token) }}" target="_blank" class="text-break">
-            /status/{{ ticket.token }}
-          </a>
-          <button type="button" id="copyLinkBtn" class="btn btn-outline-secondary btn-sm d-block mt-1"
+          </strong>
+          <a href="{{ url_for('ticket_status', token=ticket.token) }}" target="_blank" class="mx-1">{{ _('Open link') }}</a>
+          <button type="button" id="copyLinkBtn" class="btn btn-link btn-sm p-0 align-baseline"
                   data-url="{{ url_for('ticket_status', token=ticket.token, _external=True) }}"
                   data-done="{{ _('Copied') }}">
             <i class="bi bi-clipboard me-1"></i><span>{{ _('Copy link') }}</span>
@@ -775,11 +753,12 @@
         {% if current_user.is_admin %}
         <form method="post" action="{{ url_for('delete_ticket', ticket_id=ticket.id) }}"
               onsubmit="return confirm({{ (_('Permanently delete ticket #%(id)s and all its messages and attachments? This cannot be undone.', id=ticket.id))|js_attr }})">
-          <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+          <button type="submit" class="btn btn-link btn-sm text-danger p-0">
             <i class="bi bi-trash me-1"></i>{{ _('Delete Ticket') }}
           </button>
         </form>
         {% endif %}
+        </div>
       </div>
     </div>
 
@@ -1306,17 +1285,5 @@ document.querySelectorAll('form[data-auto]').forEach(form => {
   });
 });
 
-// Watcher collapse chevron
-(function () {
-  var wl = document.getElementById('watcherList');
-  var ch = document.getElementById('watcherChevron');
-  if (!wl || !ch) return;
-  function setChevron(expanded) {
-    ch.style.transform = expanded ? 'rotate(0deg)' : 'rotate(180deg)';
-  }
-  setChevron(wl.classList.contains('show'));
-  wl.addEventListener('show.bs.collapse', function () { setChevron(true); });
-  wl.addEventListener('hide.bs.collapse', function () { setChevron(false); });
-})();
 </script>
 {% endblock %}

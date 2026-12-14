@@ -193,6 +193,7 @@ class Message(db.Model):
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
     edited_at = db.Column(Timestamp, nullable=True)
     from_mailbox = db.Column(db.Boolean, nullable=True)   # sent from the support mailbox
+    sender_email = db.Column(db.String(255), nullable=True)   # of a customer reply, if known
 
     attachments = db.relationship('Attachment', backref='message', lazy='dynamic')
 

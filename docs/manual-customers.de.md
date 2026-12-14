@@ -44,6 +44,8 @@ Scrollen Sie zum Ende des Tickets, geben Sie Ihre Nachricht ein und klicken Sie 
 
 Wenn Sie Mitglied eines oder mehrerer Projekte sind, erscheint auf Ihrem Dashboard der Tab **Projekttickets**. Dort sehen Sie alle Tickets, die Ihren Projekten zugewiesen sind – auch Tickets anderer Mitglieder dieser Projekte.
 
+**Beobachten:** Öffnen Sie das Ticket eines Kollegen und klicken Sie auf **Beobachten**. Sie erhalten dann jede neue Nachricht dieses Tickets per E-Mail. Antworten können Sie auf der Ticketseite oder, wenn die E-Mail dazu einlädt, per E-Mail; der Einsender erhält Ihre Antwort. Mit **Nicht mehr beobachten** beenden Sie das. Verlassen Sie das Projekt, endet das Beobachten automatisch.
+
 ---
 
 ## Probleme mit Ihrem Konto?

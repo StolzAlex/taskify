@@ -142,6 +142,8 @@ In der Seitenleiste des Tickets legen Sie unter *Sprache* fest, ob die E-Mails a
 
 Antwortet der Einsender auf eine E-Mail von Taskify, landet die Antwort als Kundenantwort **im bestehenden Ticket**, ohne das zitierte Verlaufsmaterial. Voraussetzung: Der Betreff enthält noch die Kennung mit Ticketnummer (z. B. `[Taskify] Ticket #12`) und die Mail kommt von der Adresse des Einsenders. Ein gelöstes Ticket wird dadurch wieder geöffnet. Bei geschlossenen Tickets und in allen anderen Fällen entsteht wie bisher ein neues Ticket. Automatische Antworten (z. B. Abwesenheitsnotizen) auf ein Ticket werden ignoriert. Anhänge werden nicht übernommen.
 
+Antwortet ein Mitarbeiter auf eine Benachrichtigung an das Support-Postfach, wird die Antwort ohne das Zitat als interne Notiz am Ticket gespeichert, auch bei geschlossenen Tickets. Steht der Einsender mit im Empfängerkreis und ist der Absender gesichert, ist sie eine für den Kunden sichtbare Antwort.
+
 ### Projekte zuordnen
 
 Gehört ein Kunde **genau einem** Projekt an, erhalten seine Tickets dieses Projekt automatisch, wenn er angemeldet ist oder von seiner Adresse eine E-Mail schickt. Alle anderen Projekte ordnen **nur Mitarbeiter, Manager oder Admins** zu: auf der Ticketseite im Bereich *Projekt* mit **Speichern** oder beim Anlegen eines Tickets. Das betrifft Kunden mit mehreren Projekten, Gäste und unbekannte Absender; ihre Tickets stehen in der Projektliste unter *Kein Projekt*. Sobald ein Ticket ein Projekt hat, sehen dessen Kunden es und die Verantwortlichen werden benachrichtigt. **Projekt vorschlagen** (mit KI) wählt nur vor; übernommen wird erst mit **Speichern**. Absenderadressen von E-Mails sind fälschbar.
@@ -168,6 +170,8 @@ Die Tonfälle *Förmlich*, *Freundlich* und *Schritte* unter dem Antwort-Editor 
 
 Klicken Sie in der Seitenleiste auf **Beobachten**, um E-Mail-Updates für Tickets zu erhalten, die Ihnen nicht zugewiesen sind. Klicken Sie auf **Nicht mehr beobachten**, um diese zu stoppen. Die Schaltfläche wird ausgeblendet, wenn Sie bereits der Bearbeiter sind, da Sie automatisch alle Benachrichtigungen erhalten.
 
+Kunden können Tickets ihrer Projekte im Portal auch selbst beobachten. Beobachtende Kunden erhalten jede sichtbare Nachricht per E-Mail, interne Notizen nie.
+
 ---
 
 ## 8. Suche
@@ -183,9 +187,12 @@ Sie können nach beliebigen Kombinationen filtern: Stichwort, Status, Bearbeiter
 | Ereignis | Wer erhält eine E-Mail |
 |----------|------------------------|
 | Ticket Ihnen zugewiesen | Sie |
+| Neues Ticket | Die Verantwortlichen des Projekts; ohne Projekt oder ohne Verantwortliche alle aktiven Mitarbeiter |
 | Kunde antwortet | Bearbeiter; ohne Bearbeiter die Verantwortlichen des Projekts; gibt es keine, alle aktiven Mitarbeiter |
 | Beobachtetes Ticket aktualisiert | Sie |
 | Status geändert / Nachricht an Kunden gesendet | Einreicher |
+
+E-Mails an Mitarbeiter über Kundenantworten, neue Nachrichten, Erwähnungen und neue Tickets enthalten den Text (beim neuen Ticket die Beschreibung). Interne Notizen sind darin als **intern** gekennzeichnet; leiten Sie solche E-Mails nicht an Kunden weiter. Anhänge und Bilder werden nicht mitgeschickt, Sie sehen sie im Ticket.
 
 ---
 

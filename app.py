@@ -1041,13 +1041,16 @@ _MAIL_STATUS_COLOURS = {'open': '#b57803', 'in_progress': '#1873a8',
                         'resolved': '#237a50', 'closed': '#667085'}
 
 
-def _mail_message_html(body):
-    """The HTML of a message as it can be shown in a mail: images are attached
-    and only named, lists and paragraphs carry their own styles."""
+def _mail_message_html(body, image_text=None):
+    """The HTML of a message as it can be shown in a mail: images are only named
+    (by the name of the attached file, or ``image_text`` if none is attached),
+    lists and paragraphs carry their own styles."""
     number = 0
 
     def image(match):
         nonlocal number
+        if image_text:
+            return f'<em>[{escape(image_text)}]</em>'
         inline = _INLINE_URL_RE.search(match.group(0))
         if not inline:
             return ''
@@ -1068,12 +1071,15 @@ def _mail_message_html(body):
 
 
 def _compose_mail(ticket, intro, url, button, status=False, message=None,
-                  message_html=None, note=None, details=(), greeting=None):
+                  message_html=None, note=None, details=(), greeting=None,
+                  message_label=None, internal=False, image_text=None):
     """(text, HTML) of a mail; call within the recipient's locale. ``ticket`` may
     be None, ``details`` are further (label, value) lines. ``message`` is the plain
-    text of an answer, ``message_html`` its formatted form."""
+    text of an answer, ``message_html`` its formatted form. ``internal`` marks a
+    message the customer must not see."""
     status_text = status_label(ticket.status) if ticket and status else None
-    message_label, ticket_label = _('Message from support:'), _('Ticket ID')
+    message_label = message_label or _('Message from support:')
+    ticket_label = _('Ticket ID')
     lines = []
     if ticket:
         subject_label, status_name = _('Subject'), _('Status')
@@ -1086,14 +1092,15 @@ def _compose_mail(ticket, intro, url, button, status=False, message=None,
               note, f'{button}:\n{url}' if url else None]
     shown = None
     if message:
-        shown = (_mail_message_html(message_html) if message_html
+        shown = (_mail_message_html(message_html, image_text) if message_html
                  else Markup('<br>').join(message.split('\n')))
     html_body = app.jinja_env.get_template('mail/layout.html').render(
         app_name=app.config['APP_NAME'], lang=str(get_locale() or 'en'), greeting=greeting,
         intro=intro, subject=ticket.subject if ticket else None, ticket_label=ticket_label,
         ticket_id=ticket.id if ticket else None, status=status_text,
         status_colour=_MAIL_STATUS_COLOURS.get(ticket.status if ticket else None, '#667085'),
-        details=details, message=shown, message_label=message_label, note=note, url=url,
+        details=details, message=shown, message_label=message_label, internal=internal,
+        note=note, url=url,
         button=button)
     return '\n\n'.join(block for block in blocks if block), html_body
 
@@ -1103,19 +1110,42 @@ def _staff_locale():
     return force_locale(app.config.get('BABEL_DEFAULT_LOCALE') or 'en')
 
 
-def _ticket_mail(ticket, title, intro, status=False, details=()):
+def _ticket_mail(ticket, title, intro, status=False, details=(), content=None):
     """Subject and bodies of a mail about a ticket to employees; ``title`` and
-    ``intro`` and the labels of ``details`` are translated by the caller."""
+    ``intro`` and the labels of ``details`` are translated by the caller.
+    ``content`` is the ticket (for its description) or a message whose text goes
+    into the mail. Files are not attached."""
+    extra = {}
+    if content is not None:
+        image_text = _('Image')
+        body = re.sub(r'<img\b[^>]*>', f'[{image_text}]', content.body or '')
+        internal = False
+        if isinstance(content, Ticket):
+            label = _('Description:')
+            files = Attachment.query.filter_by(ticket_id=content.id, message_id=None).count()
+        else:
+            files = content.attachments.count()
+            if content.is_customer_reply:
+                label = _('Message from the customer:')
+            elif content.is_customer_visible:
+                label = _('Message to the customer:')
+            else:
+                label, internal = _('Internal note \u2013 not for the customer:'), True
+        note = (_('Attachments and images are not sent by e-mail. You can see them in the ticket.')
+                if files or '<img' in (content.body or '') else None)
+        extra = {'message': _html_to_text(body).replace('\xa0', ' '),
+                 'message_html': content.body, 'message_label': label,
+                 'internal': internal, 'image_text': image_text, 'note': note}
     text, html_body = _compose_mail(
         ticket, intro, external_url('ticket_detail', ticket_id=ticket.id), _('View ticket'),
-        status=status, details=details)
+        status=status, details=details, **extra)
     return {'subject': f"[{app.config['APP_NAME']}] {title}", 'body_text': text,
             'body_html': html_body}
 
 
-def _watcher_mail(ticket, event):
+def _watcher_mail(ticket, event, message=None):
     """The arguments of ``notify_watchers`` for employees; ``event`` is
-    'reply', 'message' or 'status'."""
+    'reply', 'message' or 'status', ``message`` the new one."""
     with _staff_locale():
         values = {'id': ticket.id, 'subject': ticket.subject}
         if event == 'reply':
@@ -1127,7 +1157,7 @@ def _watcher_mail(ticket, event):
         else:
             title = _('Status changed \u2013 Ticket #%(id)s: %(subject)s', **values)
             intro = _('The status of a ticket you are watching has changed.')
-        mail_ = _ticket_mail(ticket, title, intro, status=event == 'status')
+        mail_ = _ticket_mail(ticket, title, intro, status=event == 'status', content=message)
     return {'subject': mail_['subject'], 'body': mail_['body_text'],
             'body_html': mail_['body_html']}
 
@@ -1230,7 +1260,40 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
         )
 
 
-def notify_assignee_customer_reply(ticket):
+@app.template_global()
+def sender_name(address):
+    """The name of the customer with this address, else the address."""
+    customer = Customer.query.filter(db.func.lower(Customer.email) == address).first()
+    return customer.name if customer else address
+
+
+def notify_submitter_of_reply(ticket, message, skip=()):
+    """Send the submitter a reply which somebody else wrote on their ticket,
+    unless they are in ``skip``: they got it by mail already."""
+    submitter = ticket.submitter_email.strip().lower()
+    author = message.sender_email
+    if not author or author == submitter or submitter in {a.lower() for a in skip}:
+        return
+    files = _message_mail_files(message)
+    with force_locale(ticket.locale or 'en'):
+        online = _can_view_online(submitter)
+        notes = [None if online else _reply_hint()]
+        if files.skipped:
+            notes.append(_('Some attachments were too large to send by email.'))
+        text, html_body = _compose_mail(
+            ticket, _('Your support ticket has been updated.'),
+            external_url('ticket_status', token=ticket.token) if online else None,
+            _('View your ticket'), message=_html_to_text(message.body).replace('\xa0', ' '),
+            message_html=message.body, note=' '.join(filter(None, notes)) or None,
+            message_label=_('Message from %(name)s:', name=sender_name(author)))
+        send_email(
+            subject=f"[{app.config['APP_NAME']}] " + _('Ticket #%(id)s updated \u2013 %(subject)s',
+                                                     id=ticket.id, subject=ticket.subject),
+            recipients=[ticket.submitter_email], body_text=text, body_html=html_body,
+            files=files, silent=True)
+
+
+def notify_assignee_customer_reply(ticket, message=None):
     if ticket.assignee:
         recipients = [ticket.assignee.email]
     else:
@@ -1243,35 +1306,62 @@ def notify_assignee_customer_reply(ticket):
                 ticket, _('Customer replied \u2013 Ticket #%(id)s: %(subject)s',
                           id=ticket.id, subject=ticket.subject),
                 _('The customer has replied to a ticket.'),
-                details=[(_('From'), ticket.submitter_email)])
+                details=[(_('From'), ticket.submitter_email)], content=message)
         # customer is the actor here — don't flash employee emails to them
         send_email(recipients=recipients, silent=True, **content)
+    return recipients
 
 
-def notify_responsible_new_ticket(ticket, exclude_employee_id=None):
-    """Tell the project's responsible employees about a ticket nobody works on yet."""
-    if not ticket.group or ticket.assignee or ticket.status not in ('open', 'in_progress'):
-        return
+def notify_responsible_new_ticket(ticket, exclude_employee_id=None, everybody=True):
+    """Tell the project's responsible employees about a ticket nobody works on yet.
+
+    Without a project, or without anybody responsible for it, all active
+    employees are told, unless ``everybody=False``. Returns the addresses.
+    """
+    if ticket.assignee or ticket.status not in ('open', 'in_progress'):
+        return []
+    group = ticket.group
+    found = [e for e in group.responsible_employees if e.is_active] if group else []
+    fallback = not found
+    if fallback:
+        # The limit keeps a flood of tickets from reaching every mailbox
+        if not everybody or (not _mail_employee(ticket.submitter_email.strip().lower())
+                             and _over_sender_limit(ticket)):
+            return []
+        found = Employee.query.filter_by(is_active=True).all()
     submitter = ticket.submitter_email.lower()
-    recipients = [e for e in ticket.group.responsible_employees
-                  if e.is_active and e.id != exclude_employee_id
-                  and e.email.lower() != submitter]
+    recipients = [e.email for e in found
+                  if e.id != exclude_employee_id and e.email.lower() != submitter]
     if not recipients:
-        return
+        return []
     with _staff_locale():
+        values = {'id': ticket.id, 'subject': ticket.subject}
+        if group:
+            title = _('New ticket in %(project)s \u2013 #%(id)s: %(subject)s',
+                      project=group.name, **values)
+        else:
+            title = _('New ticket #%(id)s: %(subject)s', **values)
+        if not fallback:
+            intro = _('There is a new unassigned ticket in a project you are responsible for.')
+        elif group:
+            intro = _('There is a new ticket in a project nobody is responsible for.')
+        else:
+            intro = _('There is a new ticket without a project.')
         content = _ticket_mail(
-            ticket, _('New ticket in %(project)s \u2013 #%(id)s: %(subject)s',
-                      project=ticket.group.name, id=ticket.id, subject=ticket.subject),
-            _('There is a new unassigned ticket in a project you are responsible for.'),
-            details=[(_('Project'), ticket.group.name),
-                     (_('Submitted by'), ticket.submitter_email)])
-    for emp in recipients:
-        send_email(recipients=[emp.email], silent=True, **content)
+            ticket, title, intro,
+            details=[(_('Project'), group.name if group else '-'),
+                     (_('Submitted by'), ticket.submitter_email)],
+            content=ticket)
+    for address in recipients:
+        send_email(recipients=[address], silent=True, **content)
+    return recipients
 
 
-def notify_new_ticket_addresses(ticket):
-    """Tell the NEW_TICKET_NOTIFY addresses about a ticket from the web form."""
-    recipients = new_ticket_addresses()
+def notify_new_ticket_addresses(ticket, skip=()):
+    """Tell the NEW_TICKET_NOTIFY addresses about a ticket from the web form,
+    except those in ``skip``, who got a mail about it already."""
+    told = {address.lower() for address in skip}
+    recipients = [a for a in new_ticket_addresses() if a not in told]
     if not recipients:
         return
     with _staff_locale():
@@ -1279,7 +1369,8 @@ def notify_new_ticket_addresses(ticket):
             ticket, _('New ticket #%(id)s: %(subject)s', id=ticket.id, subject=ticket.subject),
             _('A new ticket has been created.'),
             details=[(_('Project'), ticket.group.name if ticket.group else '-'),
-                     (_('Submitted by'), ticket.submitter_email)])
+                     (_('Submitted by'), ticket.submitter_email)],
+            content=ticket)
     for address in recipients:
         send_email(recipients=[address], silent=True, allow_own=True,
                    headers={_NOTICE_HEADER: 'new-ticket'}, **content)
@@ -1297,15 +1388,19 @@ def notify_assignee_assigned(ticket, employee):
 
 def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=False,
                     customer_extra_message=None, notify_customers=True, files=None,
-                    author=None, customer_extra_html=None, body_html=None):
+                    author=None, customer_extra_html=None, body_html=None, skip=(),
+                    from_customer=False, notify_employees=True):
     """Notify all watchers of a ticket update.
 
     Employee watchers receive the internal ``subject``/``body`` email.
     Customer watchers receive a customer-friendly localized email (like
     notify_submitter_update) unless ``notify_customers=False`` (used for
-    internal-only messages that customers should not see).
+    internal-only messages that customers should not see). A visible message
+    reaches them in any case, a mere status change only with automatic mails on;
+    ``from_customer`` says that a customer wrote the message.
     The ticket submitter is skipped for customer watcher emails because they
     already receive their own notification via notify_submitter_update.
+    ``skip`` are addresses which got a mail about this already, or wrote it.
     """
     assignee_id = ticket.assignment.employee_id if ticket.assignment else None
     # Exclude the submitter employee if the ticket was submitted by a staff member
@@ -1319,26 +1414,33 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
 
     watches = TicketWatch.query.filter_by(ticket_id=ticket.id).all()
     notified = []
+    skipped = {address.strip().lower() for address in skip}
     for w in watches:
         if w.employee_id is not None:
-            if w.employee_id not in excluded_emp and w.employee.is_active:
+            if notify_employees and w.employee_id not in excluded_emp and w.employee.is_active \
+                    and w.employee.email.lower() not in skipped:
                 send_email(subject=subject, recipients=[w.employee.email], body_text=body,
                            body_html=body_html, silent=True)
                 notified.append(w.employee.username)
-        elif notify_customers and (author or _customer_auto_mails()) \
+        elif notify_customers and (author or customer_extra_message or _customer_auto_mails()) \
                 and w.customer_id is not None \
-                and w.customer_id not in excluded_cust and w.customer.is_active:
-            portal_url = external_url('customer_dashboard')
+                and w.customer_id not in excluded_cust and w.customer.is_active \
+                and w.customer.email.lower() not in skipped:
+            ticket_url = external_url('ticket_status', token=ticket.token)
             locale = getattr(ticket, 'locale', None) or 'en'
             with force_locale(locale):
                 cust_subj = _('Ticket #%(id)s updated \u2013 %(subject)s',
                               id=ticket.id, subject=ticket.subject)
-                note = (_('Some attachments were too large to send by email. You can view them online.')
-                        if files and files.skipped else None)
+                notes = [_('Some attachments were too large to send by email. You can view them online.')
+                         if files and files.skipped else None,
+                         _('You receive this e-mail because you watch this ticket. You can stop '
+                           'watching on the ticket page.'),
+                         _reply_hint()]
                 cust_body, cust_html = _compose_mail(
-                    ticket, _('A ticket you are watching has been updated.'), portal_url,
-                    _('View your tickets'), status=True, message=customer_extra_message,
-                    message_html=customer_extra_html, note=note)
+                    ticket, _('A ticket you are watching has been updated.'), ticket_url,
+                    _('View ticket'), status=True, message=customer_extra_message,
+                    message_html=customer_extra_html, note=' '.join(filter(None, notes)),
+                    message_label=_('Message from the customer:') if from_customer else None)
             send_email(
                 subject=f"[{app.config['APP_NAME']}] {cust_subj}",
                 recipients=[w.customer.email],
@@ -1354,7 +1456,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                 names=', '.join(notified)), 'info')
 
 
-def notify_mentions(ticket, mentioned_usernames, sender_id):
+def notify_mentions(ticket, mentioned_usernames, sender_id, message=None):
     """Add each @mentioned active employee as a watcher and email them.
 
     Unlike the general watcher notification, the mention email is sent even if
@@ -1367,7 +1469,7 @@ def notify_mentions(ticket, mentioned_usernames, sender_id):
         content = _ticket_mail(
             ticket, _('You were mentioned \u2013 Ticket #%(id)s: %(subject)s',
                       id=ticket.id, subject=ticket.subject),
-            _('You were mentioned in a message.'))
+            _('You were mentioned in a message.'), content=message)
     for username in set(mentioned_usernames):
         emp = Employee.query.filter_by(username=username, is_active=True).first()
         if emp is None or emp.id == sender_id:
@@ -1590,9 +1692,9 @@ def submit():
         log_event(ticket, 'ticket_created', to_value=submitter_display)
         db.session.commit()
         notify_submitter_confirmation(ticket)
-        notify_responsible_new_ticket(
+        told = notify_responsible_new_ticket(
             ticket, current_user.id if current_user.is_authenticated else None)
-        notify_new_ticket_addresses(ticket)
+        notify_new_ticket_addresses(ticket, skip=told)
         flash(
             Markup(_('Your ticket has been submitted! Track it at'
                      ' <a href="%(url)s">/status/%(token)s\u2026</a>',
@@ -1663,7 +1765,11 @@ def ticket_status(token):
         (customer and customer.email.lower() == ticket.submitter_email.lower()) or
         (not customer and not current_user.is_authenticated)
     )
+    watching = bool(customer and TicketWatch.query.filter_by(
+        ticket_id=ticket.id, customer_id=customer.id).first())
     return render_template('ticket_status.html', ticket=ticket, messages=thread,
+                           watching=watching,
+                           can_watch=watching or _may_watch(customer, ticket),
                            current_customer=customer,
                            submitter_customer=submitter_customer,
                            submitter_employee=submitter_employee,
@@ -1671,6 +1777,48 @@ def ticket_status(token):
                            support_reply=_is_support_reply(ticket),
                            own_ticket=_is_own_ticket(ticket),
                            ai_assistant=_ai_available() and _is_support_reply(ticket))
+
+
+def _may_watch(customer, ticket):
+    """Customers may watch the tickets of others in their projects."""
+    return bool(customer
+                and customer.email.strip().lower() != ticket.submitter_email.strip().lower()
+                and any(g.id == ticket.group_id for g in customer.groups))
+
+
+def _drop_customer_watches(**which):
+    """Forget watches of customers who are no longer in the ticket's project:
+    a watch alone gives access. ``which`` is customer_id or ticket_id."""
+    for watch in TicketWatch.query.filter_by(**which).filter(
+            TicketWatch.customer_id.isnot(None)).all():
+        ticket = db.session.get(Ticket, watch.ticket_id)
+        if not any(g.id == ticket.group_id for g in watch.customer.groups):
+            db.session.delete(watch)
+
+
+@app.route('/status/<token>/watch', methods=['POST'])
+def customer_watch(token):
+    customer = get_current_customer()
+    if not customer:
+        return redirect(url_for('login'))
+    ticket = Ticket.query.filter_by(token=token).first_or_404()
+    watch = TicketWatch.query.filter_by(ticket_id=ticket.id, customer_id=customer.id).first()
+    # What the button showed, so that a repeated click does not undo itself
+    if request.form.get('watch') != '1':
+        if watch:
+            db.session.delete(watch)
+            db.session.commit()
+        flash(_('You are no longer watching this ticket.'), 'info')
+        if not _customer_may_access(customer, ticket):
+            return redirect(url_for('customer_dashboard'))
+    else:
+        if not _may_watch(customer, ticket):
+            abort(403)
+        if not watch:
+            db.session.add(TicketWatch(ticket_id=ticket.id, customer_id=customer.id))
+            db.session.commit()
+        flash(_('You are now watching this ticket.'), 'success')
+    return redirect(url_for('ticket_status', token=token))
 
 
 @app.route('/status/<token>/reply', methods=['POST'])
@@ -1695,7 +1843,8 @@ def customer_reply(token):
         role = {'as': 'support'} if _is_own_ticket(ticket) else {}
         return redirect(url_for('ticket_status', token=token, **role))
     msg = Message(ticket_id=ticket.id, employee_id=None, body=body,
-                  is_customer_visible=False, is_customer_reply=True)
+                  is_customer_visible=False, is_customer_reply=True,
+                  sender_email=customer.email.strip().lower() if customer else None)
     db.session.add(msg)
     ticket.updated_at = datetime.utcnow()
     log_event(ticket, 'customer_reply')
@@ -1724,12 +1873,15 @@ def customer_reply(token):
 
     db.session.commit()
     _draft_accepted(f'reply:{token}')
-    notify_assignee_customer_reply(ticket)
+    told = notify_assignee_customer_reply(ticket, msg)
     notify_watchers(
         ticket,
-        **_watcher_mail(ticket, 'reply'),
+        **_watcher_mail(ticket, 'reply', msg),
         silent=True,
+        skip=[*(told or []), *([customer.email] if customer else [])],
+        **_customer_copy(msg),
     )
+    notify_submitter_of_reply(ticket, msg)
     flash(_('Your reply has been sent.'), 'success')
     return redirect(url_for('ticket_status', token=token))
 
@@ -2053,9 +2205,15 @@ def customer_dashboard():
 def serve_attachment_customer(ticket_id, filename):
     customer = get_current_customer()
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
-    if ticket.submitter_email.lower() != customer.email.lower():
+    own = ticket.submitter_email.lower() == customer.email.lower()
+    if not own and not TicketWatch.query.filter_by(
+            ticket_id=ticket_id, customer_id=customer.id).first():
         abort(403)
     att = Attachment.query.filter_by(ticket_id=ticket_id, filename=filename).first_or_404()
+    # Watchers see what the conversation shows, not the files of internal notes
+    if not own and att.message and not (att.message.is_customer_visible
+                                        or att.message.is_customer_reply):
+        abort(403)
     return _send_attachment(ticket_id, filename, att.original_filename)
 
 
@@ -2846,7 +3004,7 @@ def _post_employee_message(ticket, body, is_visible, draft_form):
                                 extra_html=body)
     notify_watchers(
         ticket,
-        **_watcher_mail(ticket, 'message'),
+        **_watcher_mail(ticket, 'message', msg),
         exclude_employee_id=current_user.id,
         notify_customers=is_visible,
         customer_extra_message=plain if is_visible else None,
@@ -2854,7 +3012,7 @@ def _post_employee_message(ticket, body, is_visible, draft_form):
         files=mail_files,
         author=author,
     )
-    notify_mentions(ticket, mentioned, sender_id=current_user.id)
+    notify_mentions(ticket, mentioned, sender_id=current_user.id, message=msg)
     return True
 
 
@@ -2919,7 +3077,8 @@ def edit_message(ticket_id, message_id):
     msg.edited_at = datetime.utcnow()
     db.session.commit()
     new_mentions = set(re.findall(r'data-mention="([^"]+)"', body))
-    notify_mentions(ticket, new_mentions - old_mentions, sender_id=current_user.id)
+    notify_mentions(ticket, new_mentions - old_mentions, sender_id=current_user.id,
+                    message=msg)
     flash(_('Message updated.'), 'success')
     return redirect(url_for('ticket_detail', ticket_id=ticket_id))
 
@@ -3029,12 +3188,14 @@ def set_ticket_group(ticket_id):
     else:
         ticket.group_id = None
         new_group = None
+    if new_group != old_group:
+        _drop_customer_watches(ticket_id=ticket.id)
     ticket.updated_at = datetime.utcnow()
     log_event(ticket, 'group', from_value=old_group, to_value=new_group,
               actor_id=current_user.id)
     db.session.commit()
     if new_group and new_group != old_group:
-        notify_responsible_new_ticket(ticket, current_user.id)
+        notify_responsible_new_ticket(ticket, current_user.id, everybody=False)
     flash(_('Project updated.'), 'success')
     return redirect(url_for('ticket_detail', ticket_id=ticket_id))
 
@@ -4783,6 +4944,8 @@ def edit_customer(cust_id):
         request.form.getlist('group_ids', type=int),
         request.form.get('new_group', '').strip(),
     )
+    db.session.flush()
+    _drop_customer_watches(customer_id=customer.id)
     db.session.commit()
     flash(_('Customer "%(name)s" updated.', name=customer.name), 'success')
     return redirect(url_for('manager_customers'))
@@ -7543,6 +7706,207 @@ def _run_admin_tests():
         return _with_ticket('Customer mail switch self-test', body)
     check('Email: Ticket events', 'Automatic mails to customers', customer_auto_mails)
 
+    def staff_mail_content():
+        def body(t, steps):
+            t.body = '<p>Sentinel description</p>'
+            msg = Message(ticket_id=t.id, employee_id=current_user.id,
+                          body='<p>Sentinel note</p>', is_customer_visible=False)
+            db.session.add(msg)
+            db.session.commit()
+            try:
+                with app.test_request_context(), _staff_locale():
+                    mail_ = _watcher_mail(t, 'message', msg)
+                    internal = _('Internal note \u2013 not for the customer:')
+                    assert internal in mail_['body'] and 'Sentinel note' in mail_['body']
+                    assert 'Sentinel note' in mail_['body_html']
+                    steps.add('Internal note: text in the mail, marked as internal ✓')
+                    msg.is_customer_visible = True
+                    mail_ = _watcher_mail(t, 'message', msg)
+                    assert internal not in mail_['body'] and 'Sentinel note' in mail_['body']
+                    steps.add('Answer to the customer: not marked as internal ✓')
+                    mail_ = _ticket_mail(t, 'x', 'x', content=t)
+                    assert 'Sentinel description' in mail_['body_text']
+                    steps.add('New ticket: description in the mail ✓')
+                return 'pass', 'Mails to employees contain the text', steps
+            finally:
+                db.session.delete(msg)
+                db.session.commit()
+                steps.cleanup('Message deleted')
+        return _with_ticket('Staff mail content self-test', body)
+    check('Email: Ticket events', 'Mails to employees contain the text', staff_mail_content)
+
+    def staff_reply_to_notification():
+        from unittest.mock import patch
+        key = _inbound_key('selftest', uuid.uuid4().hex)
+
+        def body_employee(emp, steps):
+            def body(t, _steps):
+                t.status = 'closed'
+                db.session.commit()
+                try:
+                    with patch('app.send_email') as mock_send:
+                        _store_inbound_mail(
+                            key, emp.email.lower(),
+                            f"Re: [{app.config['APP_NAME']}] New message - Ticket #{t.id}: x",
+                            '<p>x</p>', [], reply_text='Sentinel answer', customers_only=False)
+                    note = t.messages.one()
+                    assert note.employee_id == emp.id and not note.is_customer_visible
+                    assert t.status == 'closed' and not mock_send.called
+                    steps.add('Answer of an employee becomes an internal note ✓')
+                    return 'pass', 'Answers to notifications stay on their ticket', steps
+                finally:
+                    InboundMail.query.filter_by(key=key).delete()
+                    db.session.commit()
+            return _with_ticket('Staff reply self-test', body)
+        return _with_employee('sentinel-staff-reply', body_employee)
+    check('Inbound email: Processing', 'Answers of employees to notifications',
+          staff_reply_to_notification)
+
+    def one_mail_per_customer_reply():
+        from unittest.mock import patch
+
+        def body_employee(emp, steps):
+            def body(t, _steps):
+                watch = TicketWatch(ticket_id=t.id, employee_id=emp.id)
+                db.session.add(watch)
+                db.session.commit()
+                try:
+                    with app.test_request_context(), patch('app.send_email') as mock_send:
+                        notify_watchers(t, 'x', 'x', silent=True, skip=[emp.email])
+                        assert not mock_send.called, 'second mail'
+                    steps.add('Watcher who was told already gets no second mail ✓')
+                    return 'pass', 'One mail per person for a customer reply', steps
+                finally:
+                    db.session.delete(watch)
+                    db.session.commit()
+            return _with_ticket('One mail self-test', body)
+        return _with_employee('sentinel-one-mail', body_employee)
+    check('Email: Watcher notifications', 'One mail per person', one_mail_per_customer_reply)
+
+    def new_ticket_without_project():
+        from unittest.mock import patch
+
+        def body_employee(emp, steps):
+            def body(t, _steps):
+                with app.test_request_context(), patch('app.send_email') as mock_send:
+                    told = notify_responsible_new_ticket(t)
+                    assert emp.email in told and mock_send.call_count == len(told)
+                    steps.add('No project: all active employees are told ✓')
+                    assert notify_responsible_new_ticket(t, everybody=False) == []
+                    steps.add('Project set later: no second round to everybody ✓')
+                return 'pass', 'A new ticket without project reaches all employees', steps
+            return _with_ticket('New ticket without project', body)
+        return _with_employee('sentinel-no-project', body_employee)
+    check('Email: Ticket events', 'New ticket without project', new_ticket_without_project)
+
+    def customer_watching():
+        from unittest.mock import patch
+
+        def body(cust, steps):
+            def ticket_body(t, _steps):
+                run = uuid.uuid4().hex[:8]
+                group = Group(name=f'Sentinel watch {run}')
+                db.session.add(group)
+                cust.groups = [group]
+                db.session.commit()
+                t.group_id = group.id
+                db.session.commit()
+                msg = Message(ticket_id=t.id, body='<p>Sentinel reply</p>',
+                              is_customer_reply=True)
+                db.session.add(msg)
+                db.session.commit()
+                try:
+                    assert _may_watch(cust, t)
+                    db.session.add(TicketWatch(ticket_id=t.id, customer_id=cust.id))
+                    db.session.commit()
+                    token = _customer_auto_mails_override.set(False)
+                    try:
+                        with app.test_request_context(), patch('app.send_email') as mock_send:
+                            notify_watchers(t, 'x', 'x', silent=True, **_customer_copy(msg))
+                            sent = mock_send.call_args.kwargs
+                            assert sent['recipients'] == [cust.email]
+                            assert 'Sentinel reply' in sent['body_text'] and t.token in sent['body_text']
+                            steps.add('Watching customer gets the text and the link ✓')
+                            mock_send.reset_mock()
+                            notify_watchers(t, 'x', 'x', silent=True, skip=[cust.email],
+                                            **_customer_copy(msg))
+                            assert not mock_send.called
+                            steps.add('The author gets no copy ✓')
+                    finally:
+                        _customer_auto_mails_override.reset(token)
+                    cust.groups = []
+                    db.session.flush()
+                    _drop_customer_watches(customer_id=cust.id)
+                    db.session.commit()
+                    assert not _customer_may_access(cust, t)
+                    steps.add('Leaving the project ends watching and access ✓')
+                    return 'pass', 'Customers can watch tickets of their projects', steps
+                finally:
+                    TicketWatch.query.filter_by(ticket_id=t.id).delete()
+                    db.session.delete(msg)
+                    t.group_id = None
+                    cust.groups = []
+                    db.session.delete(group)
+                    db.session.commit()
+            return _with_ticket('Customer watch self-test', ticket_body)
+        return _with_customer('watching', body)
+    check('Email: Watcher notifications', 'Customers watching tickets', customer_watching)
+
+    def watcher_answers():
+        from unittest.mock import patch
+        key = _inbound_key('selftest', uuid.uuid4().hex)
+
+        def body(cust, steps):
+            def ticket_body(t, _steps):
+                db.session.add(TicketWatch(ticket_id=t.id, customer_id=cust.id))
+                db.session.commit()
+                try:
+                    with patch('app.send_email') as mock_send:
+                        _store_inbound_mail(
+                            key, cust.email.lower(),
+                            f"Re: [{app.config['APP_NAME']}] Ticket #{t.id}", '<p>x</p>', [],
+                            reply_text='Sentinel watcher answer', customers_only=False)
+                    reply = t.messages.one()
+                    assert reply.sender_email == cust.email.lower()
+                    steps.add('Mailed answer of a watcher lands on the ticket ✓')
+                    assert any(c.kwargs.get('recipients') == [t.submitter_email]
+                               and 'Sentinel watcher answer' in c.kwargs['body_text']
+                               for c in mock_send.call_args_list)
+                    steps.add('The submitter gets the text ✓')
+                    return 'pass', 'Answers of watchers reach ticket and submitter', steps
+                finally:
+                    InboundMail.query.filter_by(key=key).delete()
+                    TicketWatch.query.filter_by(ticket_id=t.id).delete()
+                    db.session.commit()
+            return _with_ticket('Watcher answer self-test', ticket_body)
+        return _with_customer('watcher-answer', body)
+    check('Inbound email: Processing', 'Answers of watching customers', watcher_answers)
+
+    def german_texts():
+        from babel.messages.extract import extract_from_file
+        from babel.messages.pofile import read_po
+        root = app.root_path
+        with open(os.path.join(root, 'translations/de/LC_MESSAGES/messages.po'), 'rb') as fh:
+            catalog = read_po(fh, locale='de')
+        sources = [('python', os.path.join(root, 'app.py'))]
+        for folder, _dirs, names in os.walk(os.path.join(root, 'templates')):
+            sources += [('jinja2', os.path.join(folder, n)) for n in names if n.endswith('.html')]
+        missing = set()
+        for method, path in sources:
+            for found in extract_from_file(method, path, keywords={'_': None}):
+                text_id = found[1]
+                entry = catalog.get(text_id) if text_id else None
+                if text_id and (not entry or not entry.string or entry.fuzzy):
+                    missing.add(str(text_id))
+        steps = Steps()
+        if missing:
+            for text_id in sorted(missing):
+                steps.add(f'No German text: {text_id}')
+            return 'fail', f'{len(missing)} texts are shown in English', steps
+        steps.add('Every text has a confirmed German translation ✓')
+        return 'pass', 'German translation is complete', steps
+    check('Configuration', 'German translation', german_texts)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -9033,17 +9397,38 @@ def _html_body_to_text(body_html):
     return html.unescape(re.sub(r'<[^>]+>', '', text)).strip()
 
 
+def _tagged_ticket(subject):
+    """The ticket whose number stands behind our tag in a subject, or None."""
+    tag = re.escape(f"[{app.config['APP_NAME']}]")
+    match = re.search(tag + r'[^#]{0,80}#(\d{1,9})\b', subject or '', re.IGNORECASE)
+    return db.session.get(Ticket, int(match.group(1))) if match else None
+
+
+def _staff_replied_ticket(from_addr, subject):
+    """The ticket whose notification an employee answers. Closed tickets count
+    too: the mail of an employee does not reopen them."""
+    return _tagged_ticket(subject) if _mail_employee(from_addr) else None
+
+
+def _watcher_replied_ticket(from_addr, subject):
+    """The open ticket whose notification a watching customer answers."""
+    ticket = _tagged_ticket(subject)
+    if not ticket or ticket.status == 'closed':
+        return None
+    watching = db.session.query(TicketWatch.id).join(
+        Customer, Customer.id == TicketWatch.customer_id).filter(
+        TicketWatch.ticket_id == ticket.id, Customer.is_active.is_(True),
+        db.func.lower(Customer.email) == from_addr).first()
+    return ticket if watching else None
+
+
 def _replied_ticket(from_addr, subject):
     """The ticket a mail answers, or None if it has to become a new ticket.
 
     The subject must carry our own tag and ticket number, and the sender must be
     the person who submitted that ticket: a number alone proves nothing.
     """
-    tag = re.escape(f"[{app.config['APP_NAME']}]")
-    match = re.search(tag + r'[^#]{0,80}#(\d{1,9})\b', subject or '', re.IGNORECASE)
-    if not match:
-        return None
-    ticket = db.session.get(Ticket, int(match.group(1)))
+    ticket = _tagged_ticket(subject)
     if not ticket or ticket.submitter_email.strip().lower() != from_addr:
         return None
     # A closed ticket stays closed; the mail starts a new one
@@ -9074,10 +9459,10 @@ def _ignore_reason(from_addr, headers):
     return None
 
 
-def _add_inbound_reply(ticket, body_html, received=None):
+def _add_inbound_reply(ticket, body_html, received=None, sender=None):
     """Attach a mailed-in reply to its ticket (the caller commits)."""
     message = Message(ticket_id=ticket.id, employee_id=None, body=body_html,
-                      is_customer_visible=False, is_customer_reply=True,
+                      is_customer_visible=False, is_customer_reply=True, sender_email=sender,
                       created_at=received or datetime.utcnow())
     db.session.add(message)
     if ticket.status == 'resolved':
@@ -9088,17 +9473,37 @@ def _add_inbound_reply(ticket, body_html, received=None):
     return message
 
 
-def _notify_inbound_reply(ticket):
-    """Notify staff of a mailed-in reply, like a portal reply."""
+def _customer_copy(message):
+    """The arguments of ``notify_watchers`` which send watching customers the
+    text and files of a message they may see."""
+    return {'customer_extra_message': _html_to_text(message.body).replace('\xa0', ' '),
+            'customer_extra_html': message.body, 'files': _message_mail_files(message),
+            'from_customer': bool(message.is_customer_reply)}
+
+
+def _notify_mail_answer(ticket, message, addressed=()):
+    """Pass an answer to the customer, written in a mail program, on to the
+    watching customers. ``addressed`` got the mail itself. Employees are not told."""
     base_url = app.config.get('APP_BASE_URL') or 'http://localhost:5000'
     with app.test_request_context(base_url=base_url):
-        notify_assignee_customer_reply(ticket)
+        notify_watchers(ticket, '', '', silent=True, notify_employees=False,
+                        skip=addressed, **_customer_copy(message))
+
+
+def _notify_inbound_reply(ticket, message, addressed=()):
+    """Notify staff and watching customers of a mailed-in reply, like a portal
+    reply. ``addressed`` wrote or got the mail already."""
+    base_url = app.config.get('APP_BASE_URL') or 'http://localhost:5000'
+    with app.test_request_context(base_url=base_url):
+        told = notify_assignee_customer_reply(ticket, message)
         notify_watchers(
             ticket,
-            **_watcher_mail(ticket, 'reply'),
+            **_watcher_mail(ticket, 'reply', message),
             silent=True,
-            notify_customers=False,
+            skip=[*(told or []), *addressed],
+            **_customer_copy(message),
         )
+        notify_submitter_of_reply(ticket, message, skip=addressed)
 
 
 def _inbound_key(*parts):
@@ -9187,7 +9592,7 @@ def _add_thread_mail(ticket, from_addr, body_html, received=None, recipients=())
             db.session.add(note)
             ticket.updated_at = max(filter(None, (ticket.updated_at, when)))
             return note
-    return _add_inbound_reply(ticket, body_html, received)
+    return _add_inbound_reply(ticket, body_html, received, from_addr)
 
 
 _MAIL_IMAGE_TYPES = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
@@ -9284,7 +9689,7 @@ def _add_outreach_ticket(employee, customer, subject, body_html, received=None):
 
 def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text='',
                         conversation=None, received=None, notify=True, customers_only=None,
-                        load_files=None, full_text='', recipients=()):
+                        load_files=None, full_text='', recipients=(), addressed=()):
     """Turn one incoming mail into a ticket or a reply, exactly once.
 
     The result and the note that the mail is done are committed together, so a
@@ -9295,6 +9700,7 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     ``load_files`` returns the files of the mail, see ``_attach_mail_files``.
     ``recipients`` are only passed for mails whose sender is proven. With them,
     a new mail of an employee to an outsider opens the outsider's ticket.
+    ``addressed`` are all recipients, proven or not: they need no copy.
     Raises if nothing could be stored.
     """
     if _inbound_done(key):
@@ -9307,7 +9713,9 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
         customers_only = app.config['INBOUND_CUSTOMERS_ONLY']
     allowed = _sender_allowlist() if customers_only else None
     replied = (_replied_ticket(from_addr, subject)
-               or _conversation_ticket(from_addr, conversation, allowed))
+               or _conversation_ticket(from_addr, conversation, allowed)
+               or _staff_replied_ticket(from_addr, subject)
+               or _watcher_replied_ticket(from_addr, subject))
     employee = None if replied or not recipients else _mail_employee(from_addr)
     outsiders = _external_recipients(from_addr, recipients) if employee else []
     # While only customers may have tickets, that applies to the one approached
@@ -9356,13 +9764,17 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
             if notify:      # no confirmation: neither of the two asked for a ticket
                 with app.test_request_context(
                         base_url=app.config.get('APP_BASE_URL') or 'http://localhost:5000'):
-                    notify_responsible_new_ticket(ticket, exclude_employee_id=employee.id)
+                    notify_responsible_new_ticket(ticket, exclude_employee_id=employee.id,
+                                                  everybody=False)
         elif not notify:
             if not replied:
                 _apply_sender_project(ticket)
         elif replied:
+            had_it = [from_addr, *addressed, *recipients]
             if from_customer:
-                _notify_inbound_reply(ticket)
+                _notify_inbound_reply(ticket, target, had_it)
+            elif target.is_customer_visible:
+                _notify_mail_answer(ticket, target, had_it)
         else:
             _confirm_inbound_ticket(ticket)
     except Exception:
@@ -9487,6 +9899,8 @@ def _process_imap_inbox():
                     body_html = _extract_email_body(msg)
                     return _store_inbound_mail(
                         key, from_addr, subject, body_html, msg.items(),
+                        addressed=[a.lower() for _name, a in _email_lib.utils.getaddresses(
+                            msg.get_all('To', []) + msg.get_all('Cc', []))],
                         load_files=lambda: _imap_files(msg),
                         full_text=_html_body_to_text(body_html))
 
@@ -9728,7 +10142,8 @@ def _sent_mail_ticket(msg):
 
 def _add_sent_mail(key, ticket, recipients, text, files, full_text, received, conversation):
     """Add an answer written in the mail program to its ticket, exactly once. It
-    is visible to the customer if the submitter received it. Nobody is mailed."""
+    is visible to the customer if the submitter received it. Returns the
+    message; nobody is mailed here."""
     when = received or datetime.utcnow()
     note = f"<p><em>Aus dem Support-Postfach an {escape(', '.join(recipients))}</em></p>"
     message = Message(
@@ -9753,6 +10168,7 @@ def _add_sent_mail(key, ticket, recipients, text, files, full_text, received, co
         db.session.rollback()
         _remove_files(written)
         raise
+    return message
 
 
 def _sent_mail_outsider(msg, allowed=None):
@@ -9793,17 +10209,23 @@ def _store_sent_message(key, msg, url, headers, ticket, customer=None, notify=Fa
         db.session.flush()
         db.session.add(TicketEvent(ticket_id=ticket.id, event_type='message_added',
                                    created_at=when))
-    _add_sent_mail(key, ticket, _graph_recipients(msg), new, files, text, received,
-                   _inbound_key('graph', conversation) if conversation else None)
+    message = _add_sent_mail(key, ticket, _graph_recipients(msg), new, files, text, received,
+                             _inbound_key('graph', conversation) if conversation else None)
     app.logger.info(f"[Mail] Sent mail {'opened' if opened else 'added to'} ticket #{ticket.id}")
     if not opened:
+        if notify and message.is_customer_visible:
+            try:
+                _notify_mail_answer(ticket, message, _graph_recipients(msg))
+            except Exception:
+                db.session.rollback()
+                app.logger.exception(f'[Mail] Notifications for ticket #{ticket.id} failed')
         return
     try:
         _apply_sender_project(ticket)
         if notify:
             with app.test_request_context(
                     base_url=app.config.get('APP_BASE_URL') or 'http://localhost:5000'):
-                notify_responsible_new_ticket(ticket)
+                notify_responsible_new_ticket(ticket, everybody=False)
     except Exception:
         db.session.rollback()
         app.logger.exception(f'[Mail] Notifications for ticket #{ticket.id} failed')
@@ -9821,7 +10243,7 @@ def _store_graph_message(key, msg, url, headers, **options):
         full_text=text, load_files=lambda: _graph_files(msg, url, headers, text),
         conversation=_inbound_key('graph', conversation) if conversation else None,
         recipients=_graph_recipients(msg) if _is_authentic_answer(msg, mail_headers) else (),
-        **options)
+        addressed=_graph_recipients(msg), **options)
 
 
 def _graph_connect():
@@ -10397,6 +10819,7 @@ def _startup_checks():
         ('inbound_mails',  'conversation',     'VARCHAR(64)'),
         ('inbound_mails',  'files_fetched',    'BOOLEAN'),
         ('messages',       'from_mailbox',     'BOOLEAN'),
+        ('messages',       'sender_email',     'VARCHAR(255)'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
         table = prefix + table

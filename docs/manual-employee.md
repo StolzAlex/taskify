@@ -142,6 +142,8 @@ Under *Language* in the sidebar of a ticket you choose whether e-mails to the su
 
 When the submitter answers an e-mail from Taskify, the answer is added **to the existing ticket** as a customer reply, without the quoted history. The subject must still carry the tag with the ticket number (e.g. `[Taskify] Ticket #12`) and the mail must come from the submitter's address. A resolved ticket is reopened. Replies about closed tickets, and all other mail, create a new ticket as before. Automatic replies (such as out-of-office notices) about a ticket are ignored. Attachments are not imported.
 
+When an employee replies to a notification to the support mailbox, the reply is stored without the quote as an internal note on the ticket, also on closed tickets. If the submitter is among the recipients and the sender is proven, it is an answer visible to the customer.
+
 ### Assigning projects
 
 If a customer belongs to **exactly one** project, their tickets get it automatically when they are logged in or send an e-mail from their address. All other projects are assigned **only by employees, managers or admins**: on the ticket page in the *Project* panel with **Save**, or when creating a ticket. This applies to customers with several projects, guests and unknown senders; find their tickets under *No project* in the project list. Once a ticket has a project, that project's customers see it and the responsible employees are notified. **Suggest project** (using AI) only preselects; it applies when you **Save**. E-mail sender addresses can be forged.
@@ -168,6 +170,8 @@ The tones *Formal*, *Friendly* and *Steps* below the reply editor each have a te
 
 Click **Watch** in the sidebar to receive email updates for tickets not assigned to you. Click **Unwatch** to stop receiving them. The button is hidden when you are already the assignee, since you receive all notifications automatically.
 
+Customers can also watch tickets of their projects in the portal. Watching customers receive every visible message by e-mail, never internal notes.
+
 ---
 
 ## 8. Searching
@@ -183,9 +187,12 @@ You can filter by any combination of: keyword, status, assignee, date range, and
 | Event | Who receives an email |
 |-------|-----------------------|
 | Ticket assigned to you | You |
+| New ticket | The employees responsible for the project; without a project or without any, all active employees |
 | Customer replies | Assignee; if unassigned, the employees responsible for the project; if there are none, all active employees |
 | Watched ticket updated | You |
 | Status changed / message sent to customer | Submitter |
+
+E-mails to employees about customer replies, new messages, mentions and new tickets contain the text (for a new ticket its description). Internal notes are marked as **internal** there; do not forward such e-mails to customers. Attachments and images are not sent along, you see them in the ticket.
 
 ---
 

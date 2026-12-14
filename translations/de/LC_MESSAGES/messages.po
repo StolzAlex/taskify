@@ -374,14 +374,13 @@ msgid "Customer \"%(name)s\" deleted."
 msgstr "Kunde \"%(name)s\" gelöscht."
 
 #: app.py:1151
-#, fuzzy
 msgid "No customers selected."
-msgstr "Noch keine Kunden."
+msgstr "Keine Kunden ausgewählt."
 
 #: app.py:1158
-#, fuzzy, python-format
+#, python-format
 msgid "%(n)d customer(s) deleted."
-msgstr "%(n)d Kunde(n) importiert"
+msgstr "%(n)d Kunde(n) gelöscht."
 
 #: app.py:1168
 msgid "Project name is required."
@@ -405,24 +404,20 @@ msgstr "%(n)d ungenutzte(s) Projekt(e) gelöscht."
 #: app.py:1199
 #, python-format
 msgid "Cannot delete project \"%(name)s\" because it has tickets assigned to it."
-msgstr ""
+msgstr "Das Projekt „%(name)s“ kann nicht gelöscht werden, weil ihm Tickets zugeordnet sind."
 
 #: app.py:1204
-#, fuzzy, python-format
+#, python-format
 msgid "Project \"%(name)s\" deleted."
-msgstr "Kunde \"%(name)s\" gelöscht."
+msgstr "Projekt „%(name)s“ gelöscht."
 
 #: app.py:1611
 msgid "GitHub PR was merged — ticket status updated to Resolved."
 msgstr "GitHub-PR wurde gemergt — Ticket-Status auf Gelöst aktualisiert."
 
 #: app.py:1614
-#, fuzzy
 msgid "GitHub issue was closed — ticket status updated to Resolved."
-msgstr ""
-"GitHub-Issue wurde geschlossen – Ticket-Status auf „Gelöst“ aktualisiert"
-".GitHub-Issue wurde geschlossen — Ticket-Status auf Geschlossen "
-"aktualisiert."
+msgstr "Das GitHub-Issue wurde geschlossen – der Ticketstatus wurde auf „Gelöst“ gesetzt."
 
 #: app.py:1617
 msgid "GitHub issue was reopened — ticket status updated to Open."
@@ -437,9 +432,8 @@ msgid "Message added."
 msgstr "Nachricht hinzugefügt."
 
 #: app.py:1758
-#, fuzzy
 msgid "Message deleted."
-msgstr "Nachricht aktualisiert."
+msgstr "Nachricht gelöscht."
 
 #: app.py:1779
 msgid "Message updated."
@@ -475,19 +469,17 @@ msgid "Project updated."
 msgstr "Projekt aktualisiert."
 
 #: app.py:1881
-#, fuzzy
 msgid "You are no longer watching this ticket."
-msgstr "Sie beobachten noch keine Tickets."
+msgstr "Sie beobachten dieses Ticket nicht mehr."
 
 #: app.py:1885
-#, fuzzy
 msgid "You are now watching this ticket."
-msgstr "Sie beobachten noch keine Tickets."
+msgstr "Sie beobachten dieses Ticket jetzt."
 
 #: app.py:1900 app.py:1911
-#, fuzzy, python-format
+#, python-format
 msgid "%(name)s is already watching this ticket."
-msgstr "Sie beobachten noch keine Tickets."
+msgstr "%(name)s beobachtet dieses Ticket bereits."
 
 #: app.py:1905 app.py:1916
 #, python-format
@@ -495,14 +487,12 @@ msgid "%(name)s added as watcher."
 msgstr "%(name)s als Beobachter hinzugefügt."
 
 #: app.py:1909
-#, fuzzy
 msgid "Invalid customer."
-msgstr "Alle Kunden"
+msgstr "Ungültiger Kunde."
 
 #: app.py:1931
-#, fuzzy
 msgid "Watcher removed."
-msgstr "Beobachtet"
+msgstr "Beobachter entfernt."
 
 #: app.py:1941
 msgid "Invalid GitHub PR URL."
@@ -534,9 +524,9 @@ msgid "File \"%(name)s\" uploaded."
 msgstr "Datei \"%(name)s\" hochgeladen."
 
 #: app.py:2197
-#, fuzzy, python-format
+#, python-format
 msgid "Ticket #%(id)s \"%(subject)s\" deleted."
-msgstr "Ticket #%(id)s aktualisiert – %(subject)s"
+msgstr "Ticket #%(id)s „%(subject)s“ gelöscht."
 
 #: app.py:2211
 msgid "No tickets to renumber."
@@ -611,9 +601,9 @@ msgid "Customer \"%(name)s\" updated."
 msgstr "Kunde \"%(name)s\" aktualisiert."
 
 #: app.py:2445 app.py:2457
-#, fuzzy, python-format
+#, python-format
 msgid "A password reset link has been sent to %(email)s."
-msgstr "Ein Einrichtungslink wurde an %(email)s gesendet."
+msgstr "Ein Link zum Zurücksetzen des Passworts wurde an %(email)s gesendet."
 
 #: app.py:2467
 msgid "You cannot delete your own account."
@@ -629,14 +619,13 @@ msgid "Employee \"%(name)s\" deleted."
 msgstr "Mitarbeiter \"%(name)s\" gelöscht."
 
 #: app.py:2492
-#, fuzzy
 msgid "No employees selected."
-msgstr "Noch keine Mitarbeiter."
+msgstr "Keine Mitarbeiter ausgewählt."
 
 #: app.py:2502
-#, fuzzy, python-format
+#, python-format
 msgid "%(n)d employee(s) deleted."
-msgstr "%(n)d Mitarbeiter importiert"
+msgstr "%(n)d Mitarbeiter gelöscht."
 
 #: app.py:2519 templates/admin/employees.html:88 templates/base.html:85
 #: templates/base.html:221
@@ -644,24 +633,22 @@ msgid "Manager"
 msgstr "Manager"
 
 #: app.py:2519 templates/base.html:94 templates/base.html:221
-#, fuzzy
 msgid "Employee"
 msgstr "Mitarbeiter"
 
 #: app.py:2520
 #, python-format
 msgid "Now viewing as: %(role)s. Use \"Return to Admin\" to switch back."
-msgstr ""
+msgstr "Ansicht jetzt als %(role)s. Mit „Zurück zur Administration“ wechseln Sie zurück."
 
 #: app.py:2526
-#, fuzzy
 msgid "Please select a valid customer."
-msgstr "Bitte wählen Sie ein Repository aus."
+msgstr "Bitte wählen Sie einen gültigen Kunden."
 
 #: app.py:2530
 #, python-format
 msgid "Now viewing as customer: %(name)s. Use \"Return to Admin\" to switch back."
-msgstr ""
+msgstr "Ansicht jetzt als Kunde %(name)s. Mit „Zurück zur Administration“ wechseln Sie zurück."
 
 #: app.py:2536
 msgid "Returned to admin view."
@@ -706,33 +693,33 @@ msgid "Customer Manual"
 msgstr "Kundenhandbuch"
 
 #: app.py:4627
-#, fuzzy, python-format
+#, python-format
 msgid "%(n)d ticket(s) deleted"
-msgstr "%(n)d Ticket(s) importiert"
+msgstr "%(n)d Ticket(s) gelöscht"
 
 #: app.py:4628
-#, fuzzy, python-format
+#, python-format
 msgid "%(n)d customer(s) deleted"
-msgstr "%(n)d Kunde(n) importiert"
+msgstr "%(n)d Kunde(n) gelöscht"
 
 #: app.py:4629
-#, fuzzy, python-format
+#, python-format
 msgid "%(n)d employee(s) deleted"
-msgstr "%(n)d Mitarbeiter importiert"
+msgstr "%(n)d Mitarbeiter gelöscht"
 
 #: app.py:4630
-#, fuzzy, python-format
+#, python-format
 msgid "Revert complete: %(details)s."
-msgstr "Synchronisation abgeschlossen: %(details)s."
+msgstr "Rückgängig gemacht: %(details)s."
 
 #: app.py:4630
 msgid "nothing to do"
 msgstr "nichts zu tun"
 
 #: app.py:4635
-#, fuzzy, python-format
+#, python-format
 msgid "Revert failed: %(error)s"
-msgstr "Synchronisation fehlgeschlagen: %(error)s"
+msgstr "Rückgängigmachen fehlgeschlagen: %(error)s"
 
 #: app.py:4657 templates/base.html:46 templates/base.html:147
 msgid "Help"
@@ -762,24 +749,21 @@ msgid "MantisBT Sync"
 msgstr "MantisBT-Sync"
 
 #: templates/admin/mail_test.html:2 templates/base.html:70
-#, fuzzy
 msgid "Mail Test"
-msgstr "E-Mail Funktionstest"
+msgstr "E-Mail-Test"
 
 #: templates/admin/tests.html:2 templates/admin/tests.html:6
 #: templates/base.html:75
-#, fuzzy
 msgid "System Tests"
-msgstr "System"
+msgstr "Systemtests"
 
 #: templates/base.html:79
 msgid "View as…"
 msgstr "Ansicht als…"
 
 #: templates/base.html:101
-#, fuzzy
 msgid "Customer…"
-msgstr "Kunde"
+msgstr "Kunde …"
 
 #: templates/base.html:111 templates/base.html:228
 msgid "Return to Admin"
@@ -811,19 +795,16 @@ msgid "Customer"
 msgstr "Kunde"
 
 #: templates/base.html:341
-#, fuzzy
 msgid "View as Customer"
-msgstr "Kunden erstellen"
+msgstr "Als Kunde ansehen"
 
 #: templates/base.html:348
-#, fuzzy
 msgid "Select customer"
-msgstr "Kunden bearbeiten"
+msgstr "Kunden auswählen"
 
 #: templates/base.html:350
-#, fuzzy
 msgid "choose…"
-msgstr "Geschlossen"
+msgstr "auswählen …"
 
 #: templates/admin/employees.html:244 templates/admin/employees.html:297
 #: templates/base.html:357 templates/manager/customers.html:253
@@ -832,9 +813,8 @@ msgid "Cancel"
 msgstr "Abbrechen"
 
 #: templates/base.html:359
-#, fuzzy
 msgid "View as"
-msgstr "war"
+msgstr "Ansehen als"
 
 #: templates/dashboard.html:6 templates/manager/customers.html:197
 msgid "Tickets"
@@ -992,9 +972,8 @@ msgid "Age"
 msgstr "Alter"
 
 #: templates/customer/dashboard.html:186 templates/dashboard.html:297
-#, fuzzy
 msgid "Has attachments"
-msgstr "angehängt"
+msgstr "Hat Anhänge"
 
 #: templates/dashboard.html:301
 msgid "The customer has replied and is waiting for a staff response."
@@ -1355,9 +1334,8 @@ msgid "Edit"
 msgstr "Bearbeiten"
 
 #: templates/ticket.html:158
-#, fuzzy
 msgid "Delete this message?"
-msgstr "Ticket löschen"
+msgstr "Diese Nachricht löschen?"
 
 #: templates/admin/employees.html:175 templates/admin/employees.html:248
 #: templates/manager/customers.html:257 templates/ticket.html:160
@@ -1451,34 +1429,28 @@ msgid "Watch"
 msgstr "Beobachten"
 
 #: templates/ticket.html:456
-#, fuzzy
 msgid "Watchers"
-msgstr "Beobachtet"
+msgstr "Beobachter"
 
 #: templates/ticket.html:471
-#, fuzzy
 msgid "STAFF"
-msgstr "Mitarbeiter"
+msgstr "MITARBEITER"
 
 #: templates/ticket.html:478 templates/ticket.html:495
-#, fuzzy
 msgid "Remove watcher"
-msgstr "Datumsfilter entfernen"
+msgstr "Beobachter entfernen"
 
 #: templates/ticket.html:479 templates/ticket.html:496
-#, fuzzy
 msgid "Remove this watcher?"
-msgstr "Diese Woche gelöst"
+msgstr "Diesen Beobachter entfernen?"
 
 #: templates/ticket.html:488
-#, fuzzy
 msgid "CUSTOMERS"
-msgstr "Kunden"
+msgstr "KUNDEN"
 
 #: templates/ticket.html:506
-#, fuzzy
 msgid "No watchers yet."
-msgstr "Noch keine Kunden."
+msgstr "Noch keine Beobachter."
 
 #: templates/ticket.html:513
 msgid "Add watcher…"
@@ -1586,13 +1558,9 @@ msgstr ""
 "und beantworten kann."
 
 #: templates/ticket.html:699
-#, fuzzy, python-format
-msgid ""
-"Permanently delete ticket #%(id)s and all its messages and attachments? "
-"This cannot be undone."
-msgstr ""
-"Diesen Mitarbeiter dauerhaft löschen? Dies kann nicht rückgängig gemacht "
-"werden."
+#, python-format
+msgid "Permanently delete ticket #%(id)s and all its messages and attachments? This cannot be undone."
+msgstr "Ticket #%(id)s mit allen Nachrichten und Anhängen dauerhaft löschen? Dies kann nicht rückgängig gemacht werden."
 
 #: templates/ticket.html:701
 msgid "Delete Ticket"
@@ -1680,9 +1648,8 @@ msgid "Mark this ticket as resolved?"
 msgstr "Dieses Ticket als gelöst markieren?"
 
 #: templates/ticket_status.html:145
-#, fuzzy
 msgid "Mark as Resolved"
-msgstr "Gelöst"
+msgstr "Als gelöst markieren"
 
 #: templates/ticket_status.html:152
 #, python-format
@@ -1859,9 +1826,8 @@ msgid "No employees yet."
 msgstr "Noch keine Mitarbeiter."
 
 #: templates/admin/employees.html:200 templates/manager/customers.html:157
-#, fuzzy
 msgid "Delete selected"
-msgstr "Keine Datei ausgewählt."
+msgstr "Ausgewählte löschen"
 
 #: templates/admin/employees.html:212
 msgid "Maintenance"
@@ -1884,9 +1850,8 @@ msgid ""
 msgstr "Alle Tickets lückenlos umnummerieren? Bestehende Ticket-IDs ändern sich. Dies kann nicht rückgängig gemacht werden."
 
 #: templates/admin/employees.html:235
-#, fuzzy
 msgid "Delete selected employees?"
-msgstr "Alle Mitarbeiter"
+msgstr "Ausgewählte Mitarbeiter löschen?"
 
 #: templates/admin/employees.html:240
 msgid "The following employees will be permanently deleted:"
@@ -1901,9 +1866,8 @@ msgid "Send a password reset link to this employee?"
 msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Mitarbeiter senden?"
 
 #: templates/admin/employees.html:300 templates/manager/customers.html:303
-#, fuzzy
 msgid "Send Reset Link"
-msgstr "Benutzername oder E-Mail"
+msgstr "Link zum Zurücksetzen senden"
 
 #: templates/admin/mail_test.html:5
 msgid "Mail Configuration Test"
@@ -1922,44 +1886,36 @@ msgid "(not set)"
 msgstr "(nicht gesetzt)"
 
 #: templates/admin/mail_test.html:42
-#, fuzzy
 msgid "Result:"
-msgstr "Keine Ergebnisse"
+msgstr "Ergebnis:"
 
 #: templates/admin/mail_test.html:48 templates/admin/mail_test.html:58
-#, fuzzy
 msgid "Send Test Email"
-msgstr "Benutzername oder E-Mail"
+msgstr "Test-E-Mail senden"
 
 #: templates/admin/mail_test.html:52
-#, fuzzy
 msgid "Recipient"
-msgstr "Antworten"
+msgstr "Empfänger"
 
 #: templates/admin/mail_test.html:55
-msgid ""
-"Uses a direct SMTP connection — bypasses Flask-Mail so you see exact "
-"errors."
-msgstr ""
+msgid "Uses a direct SMTP connection — bypasses Flask-Mail so you see exact errors."
+msgstr "Nutzt eine direkte SMTP-Verbindung ohne Flask-Mail, damit Sie die genauen Fehler sehen."
 
 #: templates/admin/tests.html:9
 msgid "Re-run"
 msgstr "Erneut ausführen"
 
 #: templates/admin/tests.html:28
-#, fuzzy
 msgid "Passed"
-msgstr "Passwort"
+msgstr "Bestanden"
 
 #: templates/admin/tests.html:36
-#, fuzzy
 msgid "Failed"
-msgstr "Filtern"
+msgstr "Fehlgeschlagen"
 
 #: templates/admin/tests.html:44
-#, fuzzy
 msgid "Warnings"
-msgstr "Wird beobachtet"
+msgstr "Warnungen"
 
 #: templates/admin/tests.html:61
 msgid "Review the details below."
@@ -2135,24 +2091,21 @@ msgid "Remove All Unused"
 msgstr "Alle Ungenutzten entfernen"
 
 #: templates/manager/customers.html:212
-#, fuzzy, python-format
+#, python-format
 msgid "Delete project \"%(name)s\"? This cannot be undone."
-msgstr "%(name)s dauerhaft löschen? Dies kann nicht rückgängig gemacht werden."
+msgstr "Projekt „%(name)s“ löschen? Dies kann nicht rückgängig gemacht werden."
 
 #: templates/manager/customers.html:218
-#, fuzzy
 msgid "Has tickets"
-msgstr "Tickets"
+msgstr "Hat Tickets"
 
 #: templates/manager/customers.html:231
-#, fuzzy
 msgid "No projects yet."
-msgstr "Kein Projekt"
+msgstr "Noch keine Projekte."
 
 #: templates/manager/customers.html:244
-#, fuzzy
 msgid "Delete selected customers?"
-msgstr "Alle Kunden"
+msgstr "Ausgewählte Kunden löschen?"
 
 #: templates/manager/customers.html:249
 msgid "The following customers will be permanently deleted:"
@@ -2720,3 +2673,48 @@ msgstr "Als Einreicher"
 
 msgid "As support"
 msgstr "Als Support"
+
+msgid "Description:"
+msgstr "Beschreibung:"
+
+msgid "Message from the customer:"
+msgstr "Nachricht des Kunden:"
+
+msgid "Message to the customer:"
+msgstr "Nachricht an den Kunden:"
+
+msgid "Internal note – not for the customer:"
+msgstr "Interne Notiz – nicht für den Kunden:"
+
+msgid "Attachments and images are not sent by e-mail. You can see them in the ticket."
+msgstr "Anhänge und Bilder werden nicht per E-Mail verschickt. Sie sehen sie im Ticket."
+
+msgid "There is a new ticket in a project nobody is responsible for."
+msgstr "Es gibt ein neues Ticket in einem Projekt, für das niemand verantwortlich ist."
+
+msgid "There is a new ticket without a project."
+msgstr "Es gibt ein neues Ticket ohne Projekt."
+
+msgid "Get an e-mail for every new message"
+msgstr "Bei jeder neuen Nachricht eine E-Mail erhalten"
+
+msgid "Details"
+msgstr "Details"
+
+msgid "You receive this e-mail because you watch this ticket. You can stop watching on the ticket page."
+msgstr "Sie erhalten diese E-Mail, weil Sie dieses Ticket beobachten. Auf der Ticketseite können Sie das Beobachten beenden."
+
+msgid "Message from %(name)s:"
+msgstr "Nachricht von %(name)s:"
+
+msgid "Only an admin may change another employee's name or e-mail."
+msgstr "Nur ein Admin darf Name oder E-Mail-Adresse anderer Mitarbeiter ändern."
+
+msgid "The tests write test data to the database and clean it up afterwards."
+msgstr "Die Tests schreiben Testdaten in die Datenbank und räumen sie danach wieder auf."
+
+msgid "Run tests"
+msgstr "Tests ausführen"
+
+msgid "Open link"
+msgstr "Öffnen"

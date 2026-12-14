@@ -177,9 +177,12 @@ Results are paginated. All filter values are preserved in the URL and can be boo
 |-------|-----------|
 | Ticket submitted | Submitter (confirmation) |
 | Ticket assigned | Assigned employee |
+| New ticket | The employees responsible for the project; without a project or without any, all active employees |
 | Customer replies | Assignee; if unassigned, the employees responsible for the project; if there are none, all active employees |
 | Status updated / message sent to customer | Submitter |
 | Watched ticket updated | Watchers (except the assignee) |
+
+E-mails to employees about customer replies, new messages, mentions and new tickets contain the text; internal notes are marked as such. Attachments and images are not sent along.
 
 Confirmation e-mails to the submitter are sent **in the submitter's interface language** (the language they had selected when submitting the ticket).
 

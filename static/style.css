@@ -1126,7 +1126,7 @@ body {
 :root,
 [data-bs-theme="light"] { --tf-header: var(--tf-brand); }
 [data-bs-theme="dark"]  { --tf-header: var(--tf-brand); }
-.app-navbar { background: var(--tf-header); }
+.app-navbar { background: #2b2b2b; }   /* the black of weitkamper.de */
 .card > .card-header:not(.p-0) { box-shadow: none; }
 
 /* ── Key figures ───────────────────────────────────────────────────────────── */
@@ -1410,3 +1410,118 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 #employeeTable .emp-cell { min-width: 11rem; }
 #employeeTable .emp-github { max-width: 9.5rem; }
 #employeeTable input.emp-github { width: 9rem; }
+
+/* ── Ticket sidebar: quiet and compact, the ticket comes first ─────────────── */
+.ticket-sidebar { font-size: .84rem; }
+.ticket-sidebar .card { margin-bottom: .625rem !important; }
+.ticket-sidebar .card > .card-header:not(.p-0) {
+  background: transparent;
+  color: var(--bs-secondary-color);
+  padding: .6rem .875rem 0;
+  border-bottom: 0;
+}
+.ticket-sidebar .card > .card-header:not(.p-0) :is(h6, a, small, .text-muted) { color: var(--bs-secondary-color) !important; }
+.ticket-sidebar .card > .card-header h6 { font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
+.ticket-sidebar .card > .card-header:not(.p-0) .badge { font-size: .7rem; background: var(--bs-tertiary-bg) !important; color: var(--bs-secondary-color) !important; }
+.ticket-sidebar .card-header .badge.bg-secondary::before { content: none; }
+.ticket-sidebar .card-body { padding: .6rem .875rem .75rem; }
+.ticket-sidebar .form-label { font-weight: 500 !important; margin-bottom: .2rem; }
+.ticket-sidebar :is(.form-select, .form-control, .input-group-text, .btn) { font-size: .82rem; }
+.ticket-sidebar hr { margin: .6rem 0 !important; opacity: .12; }
+
+/* Label beside its field */
+.ticket-sidebar .field-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem .75rem; align-items: center; }
+.ticket-sidebar .field-grid > form { display: contents; }
+.ticket-sidebar .field-grid > *, .ticket-sidebar .field-grid > form > * { grid-column: 2; margin: 0 !important; }
+.ticket-sidebar .field-grid > label, .ticket-sidebar .field-grid > form > label { grid-column: 1; }
+.ticket-sidebar .field-grid > form > noscript:empty { display: none; }
+
+/* ── Quiet cards: secondary information such as the activity feed ──────────── */
+.card.card-quiet > .card-header:not(.p-0) { background: transparent; color: var(--bs-secondary-color); padding: .6rem .875rem .3rem; border-bottom: 0; }
+.card.card-quiet > .card-header:not(.p-0) h6 { color: var(--bs-secondary-color) !important; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
+.card-quiet .activity-feed { font-size: .76rem; color: var(--bs-secondary-color); }
+.card-quiet .activity-feed .list-group-item { color: inherit; padding-block: .35rem !important; border-color: color-mix(in srgb, var(--bs-border-color) 55%, transparent); }
+.card-quiet .activity-feed :is(strong, .badge) { color: inherit !important; }
+
+/* ── Lower bars: navigation and card headers ───────────────────────────────── */
+.app-navbar { --bs-navbar-padding-y: .15rem; }
+.app-navbar .nav-link { padding-block: .25rem; }
+.card > .card-header:not(.p-0) { padding: .4rem .875rem; }
+.card > .card-header h6 { font-size: .82rem; }
+.card > .card-header:not(.p-0) .btn:not(.btn-link) { --bs-btn-padding-y: .1rem; padding-block: .1rem; }
+.card > .card-header.view-tabs, .view-tabs { padding-block: .3rem !important; }
+.view-tabs .nav-link { padding: .18rem .75rem; font-size: .84rem; }
+.ticket-sidebar .card > .card-header:not(.p-0) { padding: .5rem .875rem 0; }
+.card.card-quiet > .card-header:not(.p-0) { padding: .5rem .875rem .2rem; }
+.md-toc-card { top: 3.75rem; max-height: calc(100vh - 5rem); }
+.md-content :is(h1, h2, h3, h4) { scroll-margin-top: 3.75rem; }
+
+/* Quiet, but still a header: a light tint instead of the full brand colour */
+.card.card-quiet > .card-header:not(.p-0),
+.ticket-sidebar .card > .card-header:not(.p-0) {
+  background: color-mix(in srgb, var(--tf-brand) 11%, var(--tf-surface));
+  padding: .4rem .875rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--tf-brand) 18%, var(--tf-surface));
+}
+.card.card-quiet > .card-header:not(.p-0) h6,
+.ticket-sidebar .card > .card-header:not(.p-0) :is(h6, a, small, .text-muted) { color: var(--bs-body-color) !important; }
+.card.card-quiet > .card-header:not(.p-0) h6,
+.ticket-sidebar .card > .card-header h6 { font-size: .82rem; letter-spacing: .01em; text-transform: none; }
+.ticket-sidebar .card > .card-header:not(.p-0) .badge { background: var(--tf-surface) !important; color: var(--bs-body-color) !important; }
+
+/* ── Ticket page: the left column has the same light headers as the sidebar ── */
+.ticket-main .card > .card-header:not(.p-0) {
+  background: color-mix(in srgb, var(--tf-brand) 11%, var(--tf-surface));
+  color: var(--bs-body-color);
+  padding: .5rem .875rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--tf-brand) 18%, var(--tf-surface));
+  box-shadow: none;
+}
+.ticket-main .card > .card-header:not(.p-0) :is(h5, h6, a, small) { color: var(--bs-body-color) !important; }
+.ticket-main .card > .card-header:not(.p-0) .text-muted { color: var(--bs-secondary-color) !important; }
+.ticket-main .card > .card-header h5 { font-size: 1.05rem; }
+.ticket-main .card > .card-header:not(.p-0) .btn:not(.btn-link, .btn-ai) {
+  --bs-btn-color:               var(--bs-body-color);
+  --bs-btn-bg:                  var(--tf-surface);
+  --bs-btn-border-color:        var(--bs-border-color);
+  --bs-btn-hover-color:         var(--bs-body-color);
+  --bs-btn-hover-bg:            var(--bs-tertiary-bg);
+  --bs-btn-hover-border-color:  var(--bs-secondary-color);
+  --bs-btn-active-color:        var(--bs-body-color);
+  --bs-btn-active-bg:           var(--bs-tertiary-bg);
+  --bs-btn-active-border-color: var(--bs-secondary-color);
+}
+/* Buttons and status of the same height */
+.ticket-main .card > .card-header:not(.p-0) :is(.btn:not(.btn-link), .badge.fs-6) {
+  display: inline-flex; align-items: center; height: 1.85rem; padding-block: 0; font-size: .82rem !important;
+}
+.ticket-main .card > .card-header:not(.p-0) .badge.fs-6 { background: var(--tf-surface) !important; color: var(--bs-body-color) !important; border: 1px solid var(--bs-border-color); }
+
+/* ── Ticket sidebar, dense ─────────────────────────────────────────────────── */
+.ticket-sidebar { font-size: .8rem; }
+.ticket-sidebar .card { margin-bottom: .4rem !important; }
+.ticket-sidebar .card > .card-header:not(.p-0) { padding: .2rem .7rem; }
+.ticket-sidebar .card > .card-header h6 { font-size: .76rem; }
+.ticket-sidebar .card-body { padding: .45rem .7rem .5rem; }
+.ticket-sidebar :is(.form-select, .form-control, .input-group-text) { font-size: .78rem; padding-top: .1rem; padding-bottom: .1rem; min-height: 0; line-height: 1.5; }
+.ticket-sidebar .btn:not(.btn-link) { font-size: .76rem; padding-top: .08rem; padding-bottom: .08rem; min-height: 0; }
+.ticket-sidebar .field-grid { gap: .25rem .6rem; }
+.ticket-sidebar p { margin-bottom: .15rem !important; }
+.ticket-sidebar hr { margin: .35rem 0 !important; }
+.ticket-sidebar .form-label { margin-bottom: .1rem; }
+.ticket-sidebar .mb-3 { margin-bottom: .35rem !important; }
+.ticket-sidebar .mt-2 { margin-top: .25rem !important; }
+.ticket-sidebar .form-check { min-height: 0; margin-bottom: 0; }
+
+/* AI helpers without their frame: the button and its badge say enough */
+.ticket-sidebar .ai-box { border: 0; background: transparent; padding: 0; margin-top: .25rem; }
+.ticket-sidebar textarea.form-control { height: 1.6rem; margin-bottom: .25rem !important; }
+
+/* Watchers side by side */
+.ticket-sidebar #watcherList { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .35rem; }
+.ticket-sidebar #watcherList ul { display: contents; }
+.ticket-sidebar #watcherList p { display: none; }
+.ticket-sidebar #watcherList li { border: 1px solid var(--bs-border-color) !important; border-radius: 50rem; padding: 0 .5rem !important; }
+
+/* Facts in running text */
+.ticket-sidebar .ticket-facts > p:nth-of-type(-n+3) { display: inline-block; margin-right: .7rem !important; }
