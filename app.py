@@ -4029,6 +4029,19 @@ _ENGLISH_WORDS = frozenset(
     'thanks thank regards dear unfortunately does doesn work since which will'.split())
 
 
+def _language_of(texts, needed=2):
+    """'de' or 'en', whichever the frequent words of ``texts`` (plain or HTML)
+    speak for; None without ``needed`` hits or on a tie."""
+    text = ' '.join(t for t in texts if t)
+    text = html.unescape(re.sub(r'<[^>]+>', ' ', text)).lower()
+    words = re.findall(r'[a-zäöüß]+', text)
+    german = sum(w in _GERMAN_WORDS or any(c in 'äöüß' for c in w) for w in words)
+    english = sum(w in _ENGLISH_WORDS for w in words)
+    if max(german, english) >= needed and german != english:
+        return 'de' if german > english else 'en'
+    return None
+
+
 def _ai_ticket_language(ticket):
     """The language to answer in: the one the ticket is written in.
 
@@ -4039,13 +4052,9 @@ def _ai_ticket_language(ticket):
     messages = ticket.messages.order_by(Message.created_at).all()
     for bodies in ([m.body for m in messages if m.is_customer_reply],
                    [m.body for m in messages]):
-        text = ' '.join([ticket.subject, ticket.body or ''] + bodies)
-        text = html.unescape(re.sub(r'<[^>]+>', ' ', text)).lower()
-        words = re.findall(r'[a-zäöüß]+', text)
-        german = sum(w in _GERMAN_WORDS for w in words)
-        english = sum(w in _ENGLISH_WORDS for w in words)
-        if max(german, english) >= 2 and german != english:
-            return 'German' if german > english else 'English'
+        language = _language_of([ticket.subject, ticket.body] + bodies)
+        if language:
+            return 'German' if language == 'de' else 'English'
     return 'German' if (ticket.locale or '').startswith('de') else 'English'
 
 
@@ -4055,6 +4064,16 @@ def _ai_language_rule(lang):
     if lang == 'German':
         rule += " Antworte ausschließlich auf Deutsch."
     return rule
+
+
+# The last line of a briefing; the ticket page turns it into a button
+AI_BRIEFING_ACTION_RULE = (
+    "Finally add one more line, exactly `ACTION: code`, naming what the next step amounts to. "
+    "The code is one of these English words, never translated: "
+    "reply (write to the customer), in_progress (start working on it), "
+    "resolve (the problem is solved, mark it so), close (nothing is left to do, close the ticket), "
+    "take (somebody has to take the ticket over), none (nothing of these)."
+)
 
 
 def _ai_briefing_language_rule(lang):
@@ -4606,7 +4625,7 @@ def ai_summarize_ticket(ticket_id):
         f"**{labels[2]}:** one concrete action item\n\n"
         f"{AI_BRIEFING_HISTORY_RULE} "
         f"Only use information explicitly present in the ticket. Do not invent or assume anything. "
-        f"Output only these three lines — no extra text. "
+        f"Output only these lines — no extra text. "
         f"If a direction is given, let it decide what to emphasise, within this format.\n\n"
         f"{_ai_briefing_language_rule(lang)}"
     )
@@ -4616,6 +4635,7 @@ def ai_summarize_ticket(ticket_id):
             f"Summarize the following ticket thread. Output only the summary. "
             f"{AI_BRIEFING_HISTORY_RULE} "
             f"{_ai_briefing_language_rule(lang)}"))
+    system_prompt += f"\n\n{AI_BRIEFING_ACTION_RULE}"
     thread, images = _ai_thread(ticket)
     return _sse(_ai_stream(system_prompt, _ai_sections(
         ticket=thread, direction=_ai_request_text('instruction', 2000)), images))
@@ -8069,6 +8089,17 @@ def _run_admin_tests():
         return _with_ticket('Mantis link self-test', body)
     check('HTTP Endpoints', 'Old Mantis ticket links', old_mantis_links)
 
+    def language_detection():
+        for texts, expected in (
+                (('Anmeldung bei KWGdigital Extranet erfolglos.', '<p>x</p>'), 'de'),
+                (('Drucker', '<p>Die Ausgabe ist leer, bitte prüfen.</p>'), 'de'),
+                (('Login fails', '<p>I can not log in since this morning.</p>'), 'en'),
+                (('VPN 0x80', ''), None)):
+            found = _language_of(texts, needed=1)
+            assert found == expected, (texts[0], found)
+        return 'pass', 'German and English texts are told apart', []
+    check('Configuration', 'Language of a ticket text', language_detection)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -9029,6 +9060,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                             status=_MANTIS_STATUS_MAP.get(row.status, 'open'),
                             internal_title=f'[mantis:{row.id}] {row.summary}',
                             mantis_id=row.id,
+                            locale=_ticket_locale(row.summary, row.description),
                             group_id=group_map[row.project_id].id if row.project_id in group_map else None,
                         )
                         if row.date_submitted:
@@ -9826,6 +9858,14 @@ def _default_ticket_locale():
     return value if value in app.config['BABEL_SUPPORTED_LOCALES'] else 'en'
 
 
+def _ticket_locale(*texts):
+    """The language a ticket is written in, else the default one."""
+    language = _language_of(texts, needed=1)
+    if language in app.config['BABEL_SUPPORTED_LOCALES']:
+        return language
+    return _default_ticket_locale()
+
+
 def _external_recipients(from_addr, recipients):
     """The recipients of a mail who belong neither to us nor to the sender's
     organisation, in the order To, Cc."""
@@ -9843,7 +9883,8 @@ def _add_outreach_ticket(employee, customer, subject, body_html, received=None):
     when = received or datetime.utcnow()
     note = f'<p><em>Per E-Mail von {escape(employee.email)} begonnen</em></p>'
     ticket = Ticket(submitter_email=customer, subject=subject, body=note, status='open',
-                    locale=_default_ticket_locale(), created_at=when, updated_at=when)
+                    locale=_ticket_locale(subject, body_html),
+                    created_at=when, updated_at=when)
     db.session.add(ticket)
     db.session.flush()
     message = _add_thread_mail(ticket, employee.email.strip().lower(), body_html, when,
@@ -9901,7 +9942,8 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
                                               received)
     else:
         ticket = Ticket(submitter_email=from_addr, subject=subject, body=body_html,
-                        status='open', locale=_default_ticket_locale(), created_at=received or datetime.utcnow(),
+                        status='open', locale=_ticket_locale(subject, body_html),
+                        created_at=received or datetime.utcnow(),
                         updated_at=received or datetime.utcnow())
         db.session.add(ticket)
         db.session.flush()
@@ -10367,7 +10409,7 @@ def _store_sent_message(key, msg, url, headers, ticket, customer=None, notify=Fa
         when = received or datetime.utcnow()
         subject = (msg.get('subject') or '(No Subject)').strip()[:200]
         ticket = Ticket(submitter_email=customer, subject=subject, status='open',
-                        locale=_default_ticket_locale(),
+                        locale=_ticket_locale(subject, (msg.get('body') or {}).get('content')),
                         body='<p><em>Per E-Mail aus dem Support-Postfach begonnen</em></p>',
                         created_at=when, updated_at=when)
         db.session.add(ticket)
@@ -10900,15 +10942,31 @@ def _mailed_in_tickets():
         Ticket.body.like('<p><em>Per E-Mail %'))).order_by(Ticket.id)
 
 
-@app.cli.command('set-mail-ticket-language')
+def _detected_locales():
+    """(ticket, locale) for mailed-in and Mantis tickets whose language differs
+    from the one their text is written in."""
+    tickets = _mailed_in_tickets().all()
+    seen = {t.id for t in tickets}
+    tickets += [t for t in Ticket.query.filter(Ticket.mantis_id.isnot(None))
+                .order_by(Ticket.id) if t.id not in seen]
+    for ticket in tickets:
+        messages = ticket.messages.order_by(Message.created_at).all()
+        # What the customer wrote counts, then the whole thread
+        written = [m.body for m in messages if m.is_customer_reply]
+        locale = (_language_of([ticket.subject, ticket.body] + written, needed=1)
+                  or _ticket_locale(ticket.subject, ticket.body, *[m.body for m in messages]))
+        if locale != ticket.locale:
+            yield ticket, locale
+
+
+@app.cli.command('set-ticket-language')
 @click.option('--apply', is_flag=True, help='Really change; without it only a preview')
-def cli_set_mail_ticket_language(apply):
-    """Give tickets opened by mail the language of BABEL_DEFAULT_LOCALE."""
+def cli_set_ticket_language(apply):
+    """Give mailed-in and Mantis tickets the language they are written in."""
     with app.app_context(), _file_lock('mail-poll') as _locked:
-        locale = _default_ticket_locale()
-        changed = [t for t in _mailed_in_tickets() if t.locale != locale]
-        for ticket in changed:
-            click.echo(f'  #{ticket.id}  {ticket.locale} -> {locale}')
+        changed = list(_detected_locales())
+        for ticket, locale in changed:
+            click.echo(f'  #{ticket.id}  {ticket.locale} -> {locale}  {ticket.subject[:60]}')
             if apply:
                 _set_locale_silently(ticket, locale)
         if apply:

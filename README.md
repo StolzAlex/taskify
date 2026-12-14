@@ -268,7 +268,7 @@ Runs of empty lines are reduced to one, and Outlook's `<tel:…>` / `<mailto:…
 
 Texts are shown as typed in the editor: no gap between lines, empty lines as written. Entries imported from mail or MantisBT before this was introduced need their empty lines stored once: `flask --app app add-empty-lines` (preview; `--apply` to change). Back up the database first.
 
-Tickets opened by mail get the language of `BABEL_DEFAULT_LOCALE`; the web form stores the language the page was shown in. Employees can change it on the ticket page. For older mail tickets: `flask --app app set-mail-ticket-language` (preview; `--apply` to change).
+Tickets opened by mail or imported from Mantis get the language their text is written in (German or English), else `BABEL_DEFAULT_LOCALE`; the web form stores the language the page was shown in. Employees can change it on the ticket page. For tickets which exist already: `flask --app app set-ticket-language` (preview; `--apply` to change).
 
 All mails are sent as HTML with a plain-text version: to customers in the language of the ticket, to employees and for password setup in `BABEL_DEFAULT_LOCALE`. The layout is in `templates/mail/layout.html`; images of an answer are attached and named in the text.
 
