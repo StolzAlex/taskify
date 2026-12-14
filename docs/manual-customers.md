@@ -42,7 +42,7 @@ Scroll to the bottom of the ticket, type your message, and click **Send Reply**.
 
 ## Project Tickets
 
-If you are a member of one or more projects, your dashboard has a **Project Tickets** tab. It shows all tickets assigned to your projects — including tickets submitted by other members of those projects.
+Normally you see your own tickets only. If one of your projects shares its tickets, your dashboard has a **Project Tickets** tab, which also shows the tickets of other members of that project.
 
 **Watching:** open a colleague's ticket and click **Watch**. You then receive every new message of that ticket by e-mail. You can answer on the ticket page or, if the e-mail invites you to, by e-mail; the submitter receives your answer. **Unwatch** ends it. If you leave the project, watching ends automatically.
 

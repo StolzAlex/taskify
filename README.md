@@ -292,7 +292,7 @@ All users — employees and customers — log in at **`/login`** using their **e
 
 When `PUBLIC_TICKETS=true` (default), anyone can submit a ticket at `/` and track it at `/status/<token>` without logging in.
 
-A logged-in customer can open and answer a ticket only if they submitted it, belong to its project or watch it.
+A logged-in customer can open and answer a ticket only if they submitted it, watch it, or belong to its project and the project shares its tickets (*See all tickets*, off by default).
 
 When `PUBLIC_TICKETS=false`:
 
@@ -335,7 +335,7 @@ Managers create customer accounts at `/manager/customers`. The customer receives
    - **Assign** the ticket to an active employee.
    - **Watch / Unwatch** — subscribe to email notifications for this ticket (status changes, customer replies, new internal messages). The sidebar button toggles your watch. Watched tickets appear in the **Watched** tab on the dashboard and are marked with an eye icon in the ticket table.
    - **Set an internal title** — optional free-text title visible only to employees. When set, it is used as the GitHub issue title instead of the customer-facing subject.
-   - **Assign to a project** — select a project from the *Project* sidebar card. All customers in that project can see the ticket in their **Project Tickets** tab.
+   - **Assign to a project** — select a project from the *Project* sidebar card. Its customers see the ticket in their **Project Tickets** tab only if the project shares its tickets (*See all tickets*, off by default).
    - **Link a GitHub PR or Issue** — search via the sidebar card; supports `reponame: query` prefix.
    - **Create a GitHub Issue** — select a repo and click Create; the issue is linked automatically. Uses the internal title if set, otherwise falls back to the ticket subject.
    - If the linked GitHub issue is closed, the ticket status is synced to *Closed* on next page load.

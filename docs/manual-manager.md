@@ -36,7 +36,7 @@ Click **Deactivate** to prevent a customer from logging in without deleting thei
 
 Projects let you organise customers by company or team. They also serve as a filter on the ticket dashboard, so agents can quickly focus on one project's tickets.
 
-A ticket can be assigned to a project from the ticket detail page — all customers in that project can then see it in their **Project Tickets** tab.
+A ticket can be assigned to a project from the ticket detail page. By default every customer sees their own tickets only. Tick **See all tickets** for a project (under *Customers*) if its customers may see each other's tickets, in their **Project Tickets** tab; switching it off again also ends their watching of tickets in that project.
 
 ### Creating a project
 

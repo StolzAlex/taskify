@@ -2808,3 +2808,21 @@ msgstr "hat das Ticket intern gemacht"
 
 msgid "released the ticket to customers"
 msgstr "hat das Ticket für Kunden freigegeben"
+
+msgid "Customers of \"%(name)s\" now see all its tickets."
+msgstr "Die Kunden von „%(name)s“ sehen jetzt alle Tickets des Projekts."
+
+msgid "Customers of \"%(name)s\" now see only their own tickets."
+msgstr "Die Kunden von „%(name)s“ sehen jetzt nur noch ihre eigenen Tickets."
+
+msgid "Whether customers of the project see each other's tickets"
+msgstr "Ob die Kunden des Projekts die Tickets der anderen sehen"
+
+msgid "See all tickets"
+msgstr "Sehen alle Tickets"
+
+msgid "Customers of \"%(name)s\" then see only their own tickets; watching ends."
+msgstr "Die Kunden von „%(name)s“ sehen dann nur noch ihre eigenen Tickets; das Beobachten endet."
+
+msgid "All customers of \"%(name)s\" then see each other's tickets. Continue?"
+msgstr "Alle Kunden von „%(name)s“ sehen dann die Tickets der anderen. Fortfahren?"

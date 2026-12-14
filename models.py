@@ -98,6 +98,8 @@ class Group(db.Model):
     id         = db.Column(db.Integer, primary_key=True)
     name       = db.Column(db.String(120), unique=True, nullable=False)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
+    # Whether its customers see each other's tickets; off, everybody sees their own
+    shared_tickets = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
 
 
 class CustomerEmail(db.Model):
@@ -134,6 +136,11 @@ class Customer(db.Model):
     @property
     def all_emails(self):
         return [self.email.strip().lower()] + [row.email for row in self.other_emails]
+
+    @property
+    def shared_groups(self):
+        """The projects whose tickets this customer may see, also those of others."""
+        return [g for g in self.groups if g.shared_tickets]
 
     def owns(self, address):
         return (address or '').strip().lower() in self.all_emails

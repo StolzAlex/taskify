@@ -218,6 +218,7 @@
               <th class="ps-3">{{ _('Name') }}</th>
               <th class="text-center">{{ _('Tickets') }}</th>
               <th class="text-center">{{ _('Customers') }}</th>
+              <th class="text-center" title="{{ _('Whether customers of the project see each other\'s tickets') }}">{{ _('See all tickets') }}</th>
               <th></th>
             </tr>
           </thead>
@@ -228,6 +229,14 @@
               <td class="ps-3 fw-semibold">{{ grp.name }}</td>
               <td class="text-center text-muted small">{{ ticket_count }}</td>
               <td class="text-center text-muted small">{{ grp.customers | length }}</td>
+              <td class="text-center">
+                <form method="post" action="{{ url_for('share_group_tickets', group_id=grp.id) }}">
+                  <input type="hidden" name="shared" value="{{ '0' if grp.shared_tickets else '1' }}">
+                  <input type="checkbox" class="form-check-input" {{ 'checked' if grp.shared_tickets }}
+                         aria-label="{{ _('See all tickets') }} – {{ grp.name }}"
+                         onclick="if (confirm({{ (_('Customers of \"%(name)s\" then see only their own tickets; watching ends.', name=grp.name) if grp.shared_tickets else _('All customers of \"%(name)s\" then see each other\'s tickets. Continue?', name=grp.name))|js_attr }})) { this.form.submit(); } else { return false; }">
+                </form>
+              </td>
               <td class="text-end pe-3">
                 {% if ticket_count == 0 %}
                 <form method="post" action="{{ url_for('delete_group', group_id=grp.id) }}" class="d-inline"

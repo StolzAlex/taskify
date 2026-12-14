@@ -1824,11 +1824,11 @@ def submit():
 
 
 def _customer_may_access(customer, ticket):
-    """A customer sees tickets they submitted, tickets of their projects and
-    tickets they watch."""
+    """A customer sees tickets they submitted, tickets they watch and, where a
+    project shares them, the tickets of that project."""
     return not ticket.is_internal and bool(
         customer.owns(ticket.submitter_email)
-        or any(g.id == ticket.group_id for g in customer.groups)
+        or any(g.id == ticket.group_id for g in customer.shared_groups)
         or TicketWatch.query.filter_by(ticket_id=ticket.id, customer_id=customer.id).first())
 
 
@@ -1868,7 +1868,7 @@ def ticket_status(token):
     if ticket.status in ('resolved', 'closed'):
         is_submitter = customer and customer.owns(ticket.submitter_email)
         is_project_member = (customer and ticket.group and
-                             any(g.id == ticket.group_id for g in customer.groups))
+                             any(g.id == ticket.group_id for g in customer.shared_groups))
         if not (is_submitter or is_project_member or current_user.is_authenticated):
             return render_template('ticket_closed.html', ticket=ticket), 410
     thread = ticket.messages.filter(
@@ -1896,11 +1896,11 @@ def ticket_status(token):
 
 
 def _may_watch(customer, ticket):
-    """Customers may watch the tickets of others in their projects."""
+    """Customers may watch the tickets of others in projects which share them."""
     return bool(customer
                 and not ticket.is_internal
                 and not customer.owns(ticket.submitter_email)
-                and any(g.id == ticket.group_id for g in customer.groups))
+                and any(g.id == ticket.group_id for g in customer.shared_groups))
 
 
 def _drop_customer_watches(**which):
@@ -2183,7 +2183,7 @@ def customer_dashboard():
     q             = request.args.get('q', '').strip()
     project_id    = request.args.get('project_id', type=int)
 
-    customer_group_ids = [g.id for g in customer.groups]
+    customer_group_ids = [g.id for g in customer.shared_groups]
 
     # Always base own-ticket queries on the customer's email (for stats + awaiting)
     own = db.and_(db.func.lower(Ticket.submitter_email).in_(customer.all_emails),
@@ -2309,7 +2309,7 @@ def customer_dashboard():
                            show_closed=show_closed,
                            awaiting_reply_ids=awaiting_reply_ids,
                            customer_group_ids=customer_group_ids,
-                           customer_groups=customer.groups,
+                           customer_groups=customer.shared_groups,
                            project_id=project_id,
                            submitter_map=submitter_map)
 
@@ -2521,6 +2521,24 @@ def create_group():
         db.session.add(Group(name=name))
         db.session.commit()
         flash(_('Project "%(name)s" created.', name=name), 'success')
+    return redirect(url_for('manager_customers'))
+
+
+@app.route('/manager/groups/<int:group_id>/sharing', methods=['POST'])
+@login_required
+@manager_required
+def share_group_tickets(group_id):
+    grp = db.session.get(Group, group_id) or abort(404)
+    grp.shared_tickets = request.form.get('shared') == '1'
+    if not grp.shared_tickets:
+        # A watch alone gives access, so those of customers end with the sharing
+        for watch in TicketWatch.query.join(Ticket).filter(
+                Ticket.group_id == grp.id, TicketWatch.customer_id.isnot(None)).all():
+            db.session.delete(watch)
+    db.session.commit()
+    flash(_('Customers of "%(name)s" now see all its tickets.', name=grp.name)
+          if grp.shared_tickets else
+          _('Customers of "%(name)s" now see only their own tickets.', name=grp.name), 'success')
     return redirect(url_for('manager_customers'))
 
 
@@ -8014,7 +8032,7 @@ def _run_admin_tests():
         def body(cust, steps):
             def ticket_body(t, _steps):
                 run = uuid.uuid4().hex[:8]
-                group = Group(name=f'Sentinel watch {run}')
+                group = Group(name=f'Sentinel watch {run}', shared_tickets=True)
                 db.session.add(group)
                 cust.groups = [group]
                 db.session.commit()
@@ -8025,6 +8043,13 @@ def _run_admin_tests():
                 db.session.add(msg)
                 db.session.commit()
                 try:
+                    group.shared_tickets, address = False, t.submitter_email
+                    t.submitter_email = 'somebody-else@taskify.internal'
+                    assert not _customer_may_access(cust, t) and not _may_watch(cust, t)
+                    steps.add('Without sharing, tickets of others stay hidden ✓')
+                    group.shared_tickets = True
+                    assert _customer_may_access(cust, t)
+                    t.submitter_email = address
                     assert _may_watch(cust, t)
                     db.session.add(TicketWatch(ticket_id=t.id, customer_id=cust.id))
                     db.session.commit()
@@ -11350,6 +11375,7 @@ def _startup_checks():
         ('customers',      'last_seen_at',     'DATETIME'),
         ('tickets',        'is_internal',      'BOOLEAN NOT NULL DEFAULT FALSE'),
         ('messages',       'author_name',      'VARCHAR(120)'),
+        ('groups',         'shared_tickets',   'BOOLEAN NOT NULL DEFAULT FALSE'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
         table = prefix + table
