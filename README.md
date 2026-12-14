@@ -515,7 +515,7 @@ Attachment   — ticket_id FK, message_id FK (nullable), filename (UUID on disk)
 
 ## Backups
 
-`backup.sh` in the project root creates a timestamped, compacted database backup, a compressed uploads archive and an archive of what is needed to run the application (Python files, `requirements.txt`, `.env`, templates, static files, help pages, translations and the backup scripts; restore it with `tar -xzf taskify-app-<time>.tar.gz -C /opt`, then recreate `.venv`), then prunes older files: either by age (`-k DAYS`) or, to save space, staggered with `-r 7,4,6`, which keeps the newest backup of each of the last 7 days, 4 weeks and 6 months. Nothing is rotated away after a run with errors.
+`backup.sh` in the project root creates a timestamped, compacted database backup, a snapshot of the uploads and an archive of what is needed to run the application (Python files, `requirements.txt`, `.env`, templates, static files, help pages, translations and the backup scripts; restore it with `tar -xzf taskify-app-<time>.tar.gz -C /opt`, then recreate `.venv`), then prunes older files: either by age (`-k DAYS`) or, to save space, staggered with `-r 7,4,6`, which keeps the newest backup of each of the last 7 days, 4 weeks and 6 months. Nothing is rotated away after a run with errors. The uploads snapshot (`taskify-uploads-<time>/`) consists of hard links: as uploads are never changed, a file takes space once, however many backups hold it. It protects against deleted files, not against a failing disk; for that, copy the backup folder elsewhere (e.g. `rsync -aH`, which keeps the links).
 
 ```bash
 # Test manually first

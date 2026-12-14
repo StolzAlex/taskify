@@ -2,8 +2,8 @@
 # =============================================================================
 # backup.sh — Taskify database, uploads and application backup
 #
-# Creates a timestamped, compacted SQLite backup (also of a database server), a compressed archive of
-# uploaded attachments and one of what is needed to run the application (including .env), then prunes old files from the
+# Creates a timestamped, compacted SQLite backup (also of a database server), a snapshot of the
+# uploaded attachments (hard links: only new files take space) and an archive of what is needed to run the application (including .env), then prunes old files from the
 # destination. The backup contains passwords and tokens: only its owner may read it.
 #
 # Usage:
@@ -134,16 +134,33 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 2. Uploads backup (compressed tar archive)
+# 2. Uploads backup (snapshot of hard links)
 # ---------------------------------------------------------------------------
-UPLOADS_BACKUP="${DEST_DIR}/taskify-uploads-${TS}.tar.gz"
+# A copy of a folder of uploads which takes next to no space: uploads are written
+# once and never changed, so hard links are enough. Across file systems they are
+# copied, and what an earlier copy ($3) already has is linked to that one.
+snapshot() {
+  local from="$1" to="$2" previous="${3:-}"
+  rm -rf "$to" && mkdir -p "$to" || return 1
+  if ! cp -al "$from/." "$to/" 2>/dev/null; then
+    rm -rf "$to" && mkdir -p "$to" || return 1
+    if command -v rsync &>/dev/null; then
+      rsync -a ${previous:+--link-dest="$(cd "$previous" && pwd)"} "$from/" "$to/" || return 1
+    else
+      cp -a "$from/." "$to/" || return 1
+    fi
+  fi
+  chmod 700 "$to" && touch "$to"   # private; its age is that of the backup
+}
+UPLOADS_BACKUP="${DEST_DIR}/taskify-uploads-${TS}"
 if [[ -d "$UPLOADS_PATH" ]]; then
-  info "Archiving uploads $UPLOADS_PATH → $UPLOADS_BACKUP"
-  if tar -czf "$UPLOADS_BACKUP" -C "$(dirname "$UPLOADS_PATH")" "$(basename "$UPLOADS_PATH")" 2>/dev/null; then
-    UP_SIZE="$(du -sh "$UPLOADS_BACKUP" 2>/dev/null | cut -f1)"
-    ok "Uploads archive complete (${UP_SIZE}): $(basename "$UPLOADS_BACKUP")"
+  info "Snapshot of uploads $UPLOADS_PATH → $UPLOADS_BACKUP"
+  PREVIOUS="$(find "$DEST_DIR" -maxdepth 1 -type d -name 'taskify-uploads-*' ! -name "taskify-uploads-${TS}" | sort | tail -1)"
+  if snapshot "$UPLOADS_PATH" "$UPLOADS_BACKUP" "$PREVIOUS"; then
+    ok "Uploads snapshot complete ($(find "$UPLOADS_BACKUP" -type f | wc -l) files): $(basename "$UPLOADS_BACKUP")"
   else
-    fail "tar failed for uploads"
+    rm -rf "$UPLOADS_BACKUP"
+    fail "snapshot of uploads failed"
   fi
 else
   info "Uploads directory not found ($UPLOADS_PATH) — skipping uploads backup."
@@ -173,9 +190,9 @@ fi
 # ---------------------------------------------------------------------------
 PRUNED=0
 remove() {
-  [[ -f "$1" ]] || return 0
+  [[ -e "$1" ]] || return 0
   info "  Removing $(basename "$1")"
-  rm -f "$1"
+  rm -rf "$1"
   PRUNED=$((PRUNED + 1))
 }
 if [[ -n "$ROTATE" && $ERRORS -gt 0 ]]; then
@@ -200,7 +217,8 @@ elif [[ -n "$ROTATE" ]]; then
     fi
     if [[ $keep -eq 0 ]]; then
       remove "$f"
-      remove "${DEST_DIR}/taskify-uploads-${ts}.tar.gz"
+      remove "${DEST_DIR}/taskify-uploads-${ts}"
+      remove "${DEST_DIR}/taskify-uploads-${ts}.tar.gz"     # of earlier versions
       remove "${DEST_DIR}/taskify-app-${ts}.tar.gz"
     fi
   done < <(find "$DEST_DIR" -maxdepth 1 \
@@ -209,8 +227,8 @@ else
   info "Pruning backups older than ${KEEP_DAYS} days from $DEST_DIR"
   while IFS= read -r -d '' f; do
     remove "$f"
-  done < <(find "$DEST_DIR" \
-             \( -name 'taskify-db-*.sqlite3' -o -name 'taskify-uploads-*.tar.gz' -o -name 'taskify-app-*.tar.gz' \) \
+  done < <(find "$DEST_DIR" -maxdepth 1 \
+             \( -name 'taskify-db-*.sqlite3' -o -name 'taskify-uploads-*' -o -name 'taskify-app-*.tar.gz' \) \
              -mtime "+${KEEP_DAYS}" -print0)
 fi
 [[ $PRUNED -gt 0 ]] && ok "Pruned $PRUNED old backup file(s)." || info "Nothing to prune."

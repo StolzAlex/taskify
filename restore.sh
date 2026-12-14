@@ -71,6 +71,23 @@ run()  {
   fi
 }
 
+# A copy of a folder of uploads which takes next to no space: uploads are written
+# once and never changed, so hard links are enough. Across file systems they are
+# copied, and what an earlier copy ($3) already has is linked to that one.
+snapshot() {
+  local from="$1" to="$2" previous="${3:-}"
+  rm -rf "$to" && mkdir -p "$to" || return 1
+  if ! cp -al "$from/." "$to/" 2>/dev/null; then
+    rm -rf "$to" && mkdir -p "$to" || return 1
+    if command -v rsync &>/dev/null; then
+      rsync -a ${previous:+--link-dest="$(cd "$previous" && pwd)"} "$from/" "$to/" || return 1
+    else
+      cp -a "$from/." "$to/" || return 1
+    fi
+  fi
+  chmod 700 "$to" && touch "$to"   # private; its age is that of the backup
+}
+
 # ---------------------------------------------------------------------------
 # Locate target paths (same logic as backup.sh)
 # ---------------------------------------------------------------------------
@@ -118,10 +135,11 @@ if [[ -z "$TIMESTAMP" ]]; then
   for i in "${!TIMESTAMPS[@]}"; do
     ts="${TIMESTAMPS[$i]}"
     db_file="${BACKUP_DIR}/taskify-db-${ts}.sqlite3"
-    up_file="${BACKUP_DIR}/taskify-uploads-${ts}.tar.gz"
+    up_file="${BACKUP_DIR}/taskify-uploads-${ts}"
+    [[ -d "$up_file" ]] || up_file+=".tar.gz"      # backups of earlier versions
     db_size="$(du -sh "$db_file" 2>/dev/null | cut -f1)"
     up_info="no uploads archive"
-    [[ -f "$up_file" ]] && up_info="uploads $(du -sh "$up_file" 2>/dev/null | cut -f1)"
+    [[ -e "$up_file" ]] && up_info="uploads $(du -sh "$up_file" 2>/dev/null | cut -f1)"
     printf "  %2d)  %s   db %s, %s\n" "$((i+1))" "$ts" "$db_size" "$up_info"
   done
   echo
@@ -148,12 +166,13 @@ fi
 # Locate the selected backup files
 # ---------------------------------------------------------------------------
 DB_BACKUP="${BACKUP_DIR}/taskify-db-${TIMESTAMP}.sqlite3"
-UPLOADS_BACKUP="${BACKUP_DIR}/taskify-uploads-${TIMESTAMP}.tar.gz"
+UPLOADS_BACKUP="${BACKUP_DIR}/taskify-uploads-${TIMESTAMP}"
+[[ -d "$UPLOADS_BACKUP" ]] || UPLOADS_BACKUP+=".tar.gz"
 
 [[ -f "$DB_BACKUP" ]] || die "Database backup not found: $DB_BACKUP"
 
 RESTORE_UPLOADS=0
-if [[ -f "$UPLOADS_BACKUP" ]]; then
+if [[ -e "$UPLOADS_BACKUP" ]]; then
   RESTORE_UPLOADS=1
 else
   log "No uploads archive found for $TIMESTAMP — uploads will not be restored."
@@ -217,9 +236,9 @@ if [[ $DRY_RUN -eq 0 ]]; then
 
   if [[ -d "$UPLOADS_PATH" ]]; then
     info "Saving current uploads to $SNAP_DIR"
-    tar -czf "${SNAP_DIR}/taskify-uploads-${SNAP_TS}.tar.gz" \
-        -C "$(dirname "$UPLOADS_PATH")" "$(basename "$UPLOADS_PATH")" 2>/dev/null \
-      && ok "Safety snapshot: $(basename "$SNAP_DIR")/taskify-uploads-${SNAP_TS}.tar.gz"
+    snapshot "$UPLOADS_PATH" "${SNAP_DIR}/taskify-uploads-${SNAP_TS}" \
+      || die "Safety snapshot of the uploads failed — nothing was restored."
+    ok "Safety snapshot: $(basename "$SNAP_DIR")/taskify-uploads-${SNAP_TS}"
   fi
 fi
 
@@ -242,7 +261,12 @@ if [[ $RESTORE_UPLOADS -eq 1 ]]; then
   log "Restoring uploads…"
   run "rm -rf '$UPLOADS_PATH'"
   run "mkdir -p '$(dirname "$UPLOADS_PATH")'"
-  run "tar -xzf '$UPLOADS_BACKUP' -C '$(dirname "$UPLOADS_PATH")'"
+  if [[ -d "$UPLOADS_BACKUP" ]]; then
+    run "snapshot '$UPLOADS_BACKUP' '$UPLOADS_PATH'"
+    run "chmod 755 '$UPLOADS_PATH'"
+  else
+    run "tar -xzf '$UPLOADS_BACKUP' -C '$(dirname "$UPLOADS_PATH")'"
+  fi
   ok "Uploads restored from $(basename "$UPLOADS_BACKUP")"
 fi
 
