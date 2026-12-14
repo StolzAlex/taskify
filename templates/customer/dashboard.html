@@ -167,18 +167,18 @@
         <table class="table table-hover table-sm align-middle mb-0 ticket-table">
           <thead class="table-light">
             <tr>
-              <th class="ps-3" style="width:3rem">#</th>
+              <th class="text-center" style="width:3rem">#</th>
               <th>{{ _('Subject') }}</th>
               <th>{{ _('Status') }}</th>
               <th class="text-center">{{ _('Replies') }}</th>
-              <th class="text-nowrap">{{ _('Age') }}</th>
+              <th class="text-nowrap text-end pe-3">{{ _('Age') }}</th>
             </tr>
           </thead>
           <tbody>
             {% for ticket in tickets %}
             {% set meta = ticket_meta[ticket.id] %}
             <tr>
-              <td class="text-muted small ps-3">{{ ticket.id }}</td>
+              <td class="text-muted small text-center">{{ ticket.id }}</td>
               <td>
                 <div class="d-flex align-items-center flex-wrap gap-1">
                   <a href="{{ url_for('ticket_status', token=ticket.token) }}"
@@ -215,7 +215,7 @@
                 <span class="badge bg-{{ ticket.status_badge }}">{{ status_label(ticket.status) }}</span>
               </td>
               <td class="text-center text-muted small">{{ meta.reply_count }}</td>
-              <td class="text-nowrap small"
+              <td class="text-nowrap small text-end pe-3"
                   title="{{ _('Updated') }}: {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}&#10;{{ _('Created') }}: {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}">
                 <span class="age">{% if ticket.status not in ('resolved', 'closed') %}<span class="{{ ticket.updated_at | age_class }}">●</span> {% endif %}{{ ticket.updated_at | age_label }}</span>
               </td>

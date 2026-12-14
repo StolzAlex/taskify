@@ -153,6 +153,8 @@ class Ticket(db.Model):
     locale = db.Column(db.String(10), nullable=False, default='en', server_default='en')
     github_sync = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
     internal_title = db.Column(db.String(200), nullable=True)
+    # Number in the former MantisBT; old links lead here by it
+    mantis_id = db.Column(db.Integer, nullable=True, index=True)
     github_pr_url = db.Column(db.String(500), nullable=True)
     github_pr_title = db.Column(db.String(500), nullable=True)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)

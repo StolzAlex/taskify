@@ -59,3 +59,7 @@ Go to **Admin → Employees** and click the pencil icon on a staff row to change
 ## Further e-mail addresses of a customer
 
 Under *Customers*, managers and admins can enter further addresses for a customer, such as a private one. Mails from them count like mails from the main address: they get the customer's project, replies join the ticket, and the customer sees these tickets in the portal. Answers go to the address the ticket came from. The customer logs in with the main address only. Enter only addresses which surely belong to this person: their account sees all tickets of that address.
+
+## Old Mantis links
+
+`/mantis-tickets/<number>` leads to the ticket imported from the Mantis issue with that number. Visitors who are not logged in log in first. Customers only see tickets they may see anyway. To keep old links working, redirect `view.php?id=<number>` on the former Mantis server there.

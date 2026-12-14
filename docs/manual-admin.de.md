@@ -410,3 +410,17 @@ Der Import verweigert eine Datenbank, die schon Taskify-Daten enthält; `--repla
 ### Sicherung und Wiederherstellung
 
 `backup.sh` und `restore.sh` lesen dieselbe Konfiguration. Bei einem Datenbankserver schreiben und lesen sie SQLite-Dateien, die **nur die Taskify-Tabellen** enthalten; eine Wiederherstellung lässt Tabellen anderer Anwendungen unberührt. Die Sicherung der gesamten gemeinsamen Datenbank bleibt Aufgabe der Serveradministration.
+
+## Alte Mantis-Links umleiten (Apache)
+
+Damit Links wie `https://mantis.pubengine.de/view.php?id=00075` beim importierten Ticket ankommen, gehört auf dem Mantis-Server Folgendes in den VirtualHost von `mantis.pubengine.de` oder in die `.htaccess` im Mantis-Verzeichnis, dort **vor** vorhandene Regeln:
+
+```apache
+RewriteEngine On
+RewriteCond %{QUERY_STRING} (?:^|&)id=0*(\d+)
+RewriteRule ^/?view\.php$ https://taskify.pubengine.de/mantis-tickets/%1? [R=302,L]
+```
+
+Voraussetzungen: `mod_rewrite` ist aktiv (`sudo a2enmod rewrite`); für die `.htaccess` muss `AllowOverride` sie zulassen. Danach Apache neu laden (`sudo systemctl reload apache2`). Taskify muss vorher mit dem Pfad `/mantis-tickets/` ausgeliefert sein.
+
+Prüfen: `curl -sI "https://mantis.pubengine.de/view.php?id=00075"` zeigt `302` und als `Location` die Adresse `https://taskify.pubengine.de/mantis-tickets/75`.

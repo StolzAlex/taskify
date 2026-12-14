@@ -1293,6 +1293,23 @@ def _customer_map(addresses):
     return found
 
 
+def _customer_events(ticket_ids):
+    """The latest activity on these tickets which their customer may know of:
+    nothing about internal notes."""
+    if not ticket_ids:
+        return []
+    return (TicketEvent.query
+            .filter(
+                TicketEvent.ticket_id.in_(ticket_ids),
+                TicketEvent.event_type.in_(['status', 'customer_reply', 'attachment', 'assignment',
+                                            'group', 'ticket_created', 'message_added',
+                                            'email_received', 'rating']),
+                db.or_(TicketEvent.event_type != 'message_added',
+                       db.func.coalesce(TicketEvent.to_value, '') != 'internal'))
+            .order_by(TicketEvent.created_at.desc())
+            .limit(15).all())
+
+
 @app.template_global()
 def feed_day(when):
     """The heading of a day in the activity feed (stored times are UTC)."""
@@ -2213,13 +2230,7 @@ def customer_dashboard():
         submitter_map = {}
 
     all_own_ids = [t.id for t in all_own_tickets]
-    recent_events = (TicketEvent.query
-                     .filter(
-                         TicketEvent.ticket_id.in_(all_own_ids),
-                         TicketEvent.event_type.in_(['status', 'customer_reply', 'attachment', 'assignment', 'group', 'ticket_created', 'message_added', 'email_received', 'rating'])
-                     )
-                     .order_by(TicketEvent.created_at.desc())
-                     .limit(15).all()) if all_own_ids else []
+    recent_events = _customer_events(all_own_ids)
 
     return render_template('customer/dashboard.html',
                            customer=customer,
@@ -2969,6 +2980,21 @@ def _ticket_timeline(messages, events):
         items.append((ev.created_at, 1, 'event', ev))
     items.sort(key=lambda item: item[:2])
     return [(kind, obj) for _time, _order, kind, obj in items]
+
+
+@app.route('/mantis-tickets/<int:mantis_id>')
+def mantis_ticket(mantis_id):
+    """Old MantisBT links: lead to the ticket with that number. Visitors log in
+    first, so that counting through the numbers reveals nothing."""
+    customer = None if current_user.is_authenticated else get_current_customer()
+    if not current_user.is_authenticated and not customer:
+        return redirect(url_for('login', next=request.path))
+    ticket = Ticket.query.filter_by(mantis_id=mantis_id).order_by(Ticket.id).first_or_404()
+    if current_user.is_authenticated:
+        return redirect(url_for('ticket_detail', ticket_id=ticket.id))
+    if not _customer_may_access(customer, ticket):
+        abort(404)
+    return redirect(url_for('ticket_status', token=ticket.token))
 
 
 @app.route('/tickets/<int:ticket_id>')
@@ -8013,6 +8039,36 @@ def _run_admin_tests():
         return _with_customer('further-address', body)
     check('Inbound email: Processing', 'Further addresses of customers', further_addresses)
 
+    def no_internal_activity_for_customers():
+        def body(t, steps):
+            for value in ('internal', 'visible'):
+                log_event(t, 'message_added', to_value=value)
+            db.session.commit()
+            shown = [e.to_value for e in _customer_events([t.id]) if e.event_type == 'message_added']
+            assert shown == ['visible'], shown
+            steps.add('Activity of customers leaves out internal notes ✓')
+            return 'pass', 'Customers learn nothing about internal notes', steps
+        return _with_ticket('Customer activity self-test', body)
+    check('Security', 'No internal notes in customer activity', no_internal_activity_for_customers)
+
+    def old_mantis_links():
+        def body(t, steps):
+            number = 900000000 + t.id
+            t.internal_title = f'[mantis:{number}] Sentinel'
+            db.session.commit()
+            _fill_mantis_ids()
+            db.session.refresh(t)
+            assert t.mantis_id == number, t.mantis_id
+            steps.add('Number taken from the internal title ✓')
+            with app.app_context():     # not the login of who runs the tests
+                visitor = app.test_client().get(f'/mantis-tickets/{number:010d}')
+            assert visitor.status_code == 302 and '/login' in visitor.location, visitor.location
+            assert t.token not in visitor.location
+            steps.add('Visitors are asked to log in first ✓')
+            return 'pass', 'Old Mantis links lead to their ticket', steps
+        return _with_ticket('Mantis link self-test', body)
+    check('HTTP Endpoints', 'Old Mantis ticket links', old_mantis_links)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -8757,6 +8813,9 @@ def admin_mantis_preview():
             m = _re.match(r'\[mantis:(\d+)\]', title or '')
             if m:
                 existing_mantis_ids.add(int(m.group(1)))
+        existing_mantis_ids.update(
+            number for (number,) in db.session.query(Ticket.mantis_id)
+            .filter(Ticket.mantis_id.isnot(None)))
         for b in bugs:
             b['exists_in_taskify'] = b['id'] in existing_mantis_ids
 
@@ -8955,9 +9014,10 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
 
                     for idx, row in enumerate(bug_rows):
                         task['bugs_done'] = idx + 1
-                        if Ticket.query.filter(
-                            Ticket.internal_title.like(f'%[mantis:{row.id}]%')
-                        ).first():
+                        if Ticket.query.filter(db.or_(
+                            Ticket.mantis_id == row.id,
+                            Ticket.internal_title.like(f'%[mantis:{row.id}]%'),
+                        )).first():
                             stats['tickets_skipped'] += 1
                             continue
 
@@ -8968,6 +9028,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                             body=_plain_to_html(row.description),
                             status=_MANTIS_STATUS_MAP.get(row.status, 'open'),
                             internal_title=f'[mantis:{row.id}] {row.summary}',
+                            mantis_id=row.id,
                             group_id=group_map[row.project_id].id if row.project_id in group_map else None,
                         )
                         if row.date_submitted:
@@ -10883,6 +10944,20 @@ def cli_add_empty_lines(apply):
         click.echo('Preview only, nothing was changed. Add --apply to change.')
 
 
+def _fill_mantis_ids():
+    """Take the Mantis number from the ``[mantis:N]`` mark of the internal title."""
+    tickets = Ticket.query.filter(Ticket.mantis_id.is_(None),
+                                  Ticket.internal_title.like('[mantis:%')).all()
+    for ticket in tickets:
+        match = re.match(r'\[mantis:(\d+)\]', ticket.internal_title)
+        if match:
+            # Not a change of the ticket: its date stays
+            Ticket.query.filter_by(id=ticket.id).update(
+                {'mantis_id': int(match.group(1)), 'updated_at': ticket.updated_at},
+                synchronize_session=False)
+    db.session.commit()
+
+
 def _startup_checks():
     """Run critical pre-flight checks and log warnings to the app logger.
 
@@ -10924,6 +10999,7 @@ def _startup_checks():
         ('inbound_mails',  'files_fetched',    'BOOLEAN'),
         ('messages',       'from_mailbox',     'BOOLEAN'),
         ('messages',       'sender_email',     'VARCHAR(255)'),
+        ('tickets',        'mantis_id',        'INTEGER'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
         table = prefix + table
@@ -10936,6 +11012,13 @@ def _startup_checks():
             log.info('[startup] Added column %s.%s', table, col)
         except Exception:
             db.session.rollback()
+
+    # Tickets imported before the column existed carry the number in their title
+    try:
+        _fill_mantis_ids()
+    except Exception as exc:
+        db.session.rollback()
+        log.error('[startup] Failed to fill in the Mantis numbers: %s', exc)
 
     # 3. At least one active admin account
     try:

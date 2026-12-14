@@ -23,22 +23,6 @@
       <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
         <div>
           <h5 class="mb-0">{{ ticket.subject }}</h5>
-          {% if ticket.internal_title %}
-          <div class="small text-muted mt-1">
-            {% if '[mantis:' in ticket.internal_title %}
-            <span class="badge bg-secondary me-1" style="font-size:.75em;">
-              <i class="bi bi-bug me-1"></i>MantisBT
-            </span>
-            {% else %}
-            <i class="bi bi-tag me-1"></i>{{ ticket.internal_title }}
-            {% endif %}
-          </div>
-          {% endif %}
-          {% if ticket.group %}
-          <div class="small text-muted mt-1">
-            <i class="bi bi-folder me-1"></i>{{ ticket.group.name }}
-          </div>
-          {% endif %}
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
           {% if ai_available %}
@@ -83,6 +67,14 @@
           &nbsp;&middot;&nbsp;
           <i class="bi bi-clock me-1"></i>{{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}
           &nbsp;&middot;&nbsp;
+          {% if ticket.group and not (submitter_customer and ticket.group in submitter_customer.groups) %}
+          <i class="bi bi-folder me-1"></i>{{ ticket.group.name }}
+          &nbsp;&middot;&nbsp;
+          {% endif %}
+          {% if ticket.mantis_id %}
+          <i class="bi bi-bug me-1"></i>Mantis #{{ ticket.mantis_id }}
+          &nbsp;&middot;&nbsp;
+          {% endif %}
           <i class="bi bi-hash me-1"></i>{{ _('Token') }}: <code>{{ ticket.token }}</code>
         </p>
         <hr>

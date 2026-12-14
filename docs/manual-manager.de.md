@@ -59,3 +59,7 @@ Gehen Sie zu **Admin → Mitarbeiter** und klicken Sie auf das Stift-Symbol in e
 ## Weitere E-Mail-Adressen eines Kunden
 
 Unter *Kunden* können Manager und Admins je Kunde weitere Adressen eintragen, etwa eine private. Mails von dort zählen wie Mails von der Hauptadresse: Sie bekommen das Projekt des Kunden, Antworten landen im Ticket, und der Kunde sieht diese Tickets im Portal. Antworten gehen an die Adresse, von der das Ticket kam. Anmelden kann sich der Kunde nur mit der Hauptadresse. Tragen Sie nur Adressen ein, die sicher dieser Person gehören: Ihr Konto sieht alle Tickets dieser Adresse.
+
+## Alte Mantis-Links
+
+`/mantis-tickets/<Nummer>` leitet auf das Ticket weiter, das aus dem Mantis-Fall mit dieser Nummer importiert wurde. Wer nicht angemeldet ist, meldet sich zuerst an. Kunden sehen nur Tickets, die sie auch sonst sehen dürfen. Damit alte Links weiter funktionieren, leiten Sie auf dem früheren Mantis-Server `view.php?id=<Nummer>` hierher um.

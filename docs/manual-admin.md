@@ -411,3 +411,17 @@ The import refuses a database that already holds Taskify data; `--replace` overw
 ### Backup and restore
 
 `backup.sh` and `restore.sh` read the same configuration. For a database server they write and read SQLite files containing **only Taskify's tables**; a restore leaves the tables of other applications untouched. A backup of the whole shared database remains the job of the server administration.
+
+## Redirecting old Mantis links (Apache)
+
+To lead links such as `https://mantis.pubengine.de/view.php?id=00075` to the imported ticket, add this on the Mantis server to the virtual host of `mantis.pubengine.de`, or to the `.htaccess` in the Mantis directory, there **before** existing rules:
+
+```apache
+RewriteEngine On
+RewriteCond %{QUERY_STRING} (?:^|&)id=0*(\d+)
+RewriteRule ^/?view\.php$ https://taskify.pubengine.de/mantis-tickets/%1? [R=302,L]
+```
+
+Requirements: `mod_rewrite` is enabled (`sudo a2enmod rewrite`); for `.htaccess`, `AllowOverride` must permit it. Then reload Apache (`sudo systemctl reload apache2`). Taskify has to be deployed with the `/mantis-tickets/` path first.
+
+Check: `curl -sI "https://mantis.pubengine.de/view.php?id=00075"` shows `302` and `https://taskify.pubengine.de/mantis-tickets/75` as `Location`.
