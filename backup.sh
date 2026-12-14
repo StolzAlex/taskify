@@ -9,6 +9,11 @@
 # Usage:
 #   ./backup.sh [OPTIONS]
 #
+# With TASKIFY_BACKUP_S3=s3://bucket/folder (in .env or the environment) a copy
+# also goes to S3, using the AWS command line. Its own credentials apply (on EC2
+# the instance role) unless TASKIFY_BACKUP_S3_ACCESS_KEY and _SECRET_KEY are set.
+# _REGION and, for S3-compatible providers, _ENDPOINT are optional.
+#
 # Options:
 #   -d DIR     Destination directory for backup files  (default: ./backups)
 #   -k DAYS    Number of days to keep backups          (default: 14)
@@ -232,6 +237,68 @@ else
              -mtime "+${KEEP_DAYS}" -print0)
 fi
 [[ $PRUNED -gt 0 ]] && ok "Pruned $PRUNED old backup file(s)." || info "Nothing to prune."
+
+# ---------------------------------------------------------------------------
+# 5. Off-site copy in S3 (optional)
+# ---------------------------------------------------------------------------
+# After the rotation, so that trouble with S3 never fills the local disk
+# A setting from the environment, else from .env
+setting() {
+  if [[ -n "${!1:-}" ]]; then
+    printf '%s' "${!1}"
+  elif [[ -f "${TASKIFY_DIR}/.env" ]]; then
+    "$PYTHON" -c 'import sys; from dotenv import dotenv_values; print((dotenv_values(sys.argv[1]).get(sys.argv[2]) or "").strip(), end="")' "${TASKIFY_DIR}/.env" "$1"
+  fi
+}
+S3_URL="$(setting TASKIFY_BACKUP_S3)" && S3_KEY="$(setting TASKIFY_BACKUP_S3_ACCESS_KEY)" \
+  && S3_SECRET="$(setting TASKIFY_BACKUP_S3_SECRET_KEY)" && S3_REGION="$(setting TASKIFY_BACKUP_S3_REGION)" \
+  && S3_ENDPOINT="$(setting TASKIFY_BACKUP_S3_ENDPOINT)" \
+  || { fail "could not read the S3 settings from .env"; S3_URL=""; }
+S3_URL="${S3_URL%/}"
+# The keys go to aws through its environment, never onto a command line
+to_s3() {
+  (
+    if [[ -n "$S3_KEY" ]]; then
+      export AWS_ACCESS_KEY_ID="$S3_KEY" AWS_SECRET_ACCESS_KEY="$S3_SECRET"
+      unset AWS_SESSION_TOKEN AWS_PROFILE
+    fi
+    options=(--only-show-errors)
+    [[ -z "$S3_REGION" ]] || options+=(--region "$S3_REGION")
+    # The backups hold passwords and tokens: AWS is asked to store them encrypted.
+    # Other providers often reject that request and encrypt as they are set up to.
+    if [[ -n "$S3_ENDPOINT" ]]; then
+      options+=(--endpoint-url "$S3_ENDPOINT")
+    else
+      options+=(--sse AES256)
+    fi
+    aws s3 "$@" "${options[@]}"
+  )
+}
+if [[ -z "$S3_URL" ]]; then
+  info "TASKIFY_BACKUP_S3 is not set — no copy to S3."
+elif [[ "$S3_URL" != s3://?* ]]; then
+  fail "TASKIFY_BACKUP_S3 must look like s3://bucket/folder"
+elif [[ -n "$S3_KEY" && -z "$S3_SECRET" || -z "$S3_KEY" && -n "$S3_SECRET" ]]; then
+  fail "set both TASKIFY_BACKUP_S3_ACCESS_KEY and TASKIFY_BACKUP_S3_SECRET_KEY, or neither"
+elif ! command -v aws &>/dev/null; then
+  fail "the AWS command line (aws) is not installed"
+else
+  info "Copying to $S3_URL"
+  S3_ERRORS=0
+  to_s3 cp "$DB_BACKUP" "$S3_URL/db/$(basename "$DB_BACKUP")" || S3_ERRORS=1
+  to_s3 cp "$APP_BACKUP" "$S3_URL/app/$(basename "$APP_BACKUP")" || S3_ERRORS=1
+  # Only new files travel; what is deleted here stays there
+  if [[ -d "$UPLOADS_PATH" ]]; then
+    to_s3 sync "$UPLOADS_PATH" "$S3_URL/uploads" || S3_ERRORS=1
+  fi
+  if [[ $S3_ERRORS -eq 0 ]]; then
+    ok "Copy in S3 complete: $S3_URL"
+    # read by the system tests of the application
+    mkdir -p "${TASKIFY_DIR}/instance" && date +%s > "${TASKIFY_DIR}/instance/s3-backup.txt"
+  else
+    fail "copy to S3 failed"
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 # Summary

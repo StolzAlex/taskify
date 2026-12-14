@@ -551,6 +551,27 @@ Cron only sends mail when the script exits with a non-zero code, so failures are
 
 The database is taken from the app's configuration (environment and `.env`, read through `dbtool.py`); the default is `instance/taskify.db`. A database server is saved into an SQLite file holding only Taskify's tables. The uploads path is read from `UPLOAD_FOLDER`, defaulting to `uploads/`.
 
+### Copy in S3 (optional)
+
+Set `TASKIFY_BACKUP_S3=s3://my-bucket/taskify` in `.env`. Each run of `backup.sh` then also copies the database backup to `db/`, the application archive to `app/` and new uploads to `uploads/` below that address, encrypted (SSE-S3). The application archive contains `.env`, so keep the bucket private.
+
+The server needs the AWS command line. On EC2 the instance role can supply the credentials; elsewhere, or if you prefer a user of its own, set `TASKIFY_BACKUP_S3_ACCESS_KEY` and `TASKIFY_BACKUP_S3_SECRET_KEY` (and `TASKIFY_BACKUP_S3_REGION` if needed). For an S3-compatible provider also set `TASKIFY_BACKUP_S3_ENDPOINT`; no server-side encryption is requested then, so switch it on at the provider. Give role or user these rights: Without `s3:DeleteObject` a broken or hijacked server cannot delete earlier backups; switch on bucket versioning so that it cannot overwrite them for good either.
+
+```json
+{"Version": "2012-10-17", "Statement": [
+  {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::my-bucket"},
+  {"Effect": "Allow", "Action": "s3:PutObject", "Resource": "arn:aws:s3:::my-bucket/taskify/*"}
+]}
+```
+
+To remove old copies add lifecycle rules for `taskify/db/` and `taskify/app/`, never for `taskify/uploads/`. To restore, fetch the files with rights to read them and run `restore.sh` on that folder (`<time>` as in the file name):
+
+```bash
+aws s3 cp s3://my-bucket/taskify/db/taskify-db-<time>.sqlite3 /tmp/restore/
+aws s3 sync s3://my-bucket/taskify/uploads /tmp/restore/taskify-uploads-<time>
+/opt/taskify/restore.sh -d /tmp/restore -t <time>
+```
+
 ### Restoring
 
 Use `restore.sh`. Run it without arguments for an interactive menu:

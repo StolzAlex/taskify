@@ -5712,6 +5712,22 @@ def _run_admin_tests():
         ]
     check('Configuration', 'Public tickets', cfg_public_tickets)
 
+    def cfg_backup_s3():
+        url = os.environ.get('TASKIFY_BACKUP_S3', '').strip()
+        if not url:
+            return 'info', 'TASKIFY_BACKUP_S3 is not set: backups stay on this server', []
+        if not url.startswith('s3://'):
+            return 'fail', 'TASKIFY_BACKUP_S3 must look like s3://bucket/folder', []
+        try:
+            with open(os.path.join(app.root_path, 'instance', 's3-backup.txt')) as fh:
+                hours = (time.time() - int(fh.read().strip())) / 3600
+        except (OSError, ValueError):
+            return 'warn', f'No backup has reached {url} yet (run backup.sh)', []
+        if hours > 48:
+            return 'warn', f'The last backup in {url} is {hours / 24:.0f} days old', []
+        return 'pass', f'Backup copied to {url} {hours:.0f} hours ago', []
+    check('Configuration', 'Off-site backup', cfg_backup_s3)
+
     def cfg_app_name():
         name    = app.config.get('APP_NAME', 'Taskify')
         locales = app.config.get('BABEL_SUPPORTED_LOCALES', [])
@@ -8427,6 +8443,35 @@ def _run_admin_tests():
         return 'pass', 'All indexes of the data model exist', []
     check('Database', 'Indexes', indexes)
 
+    def manuals_for_staff_only():
+        def body(cust, steps):
+            client = app.test_client()
+
+            def get(url):
+                with app.app_context():
+                    return client.get(url)
+            with client.session_transaction() as s:
+                s['customer_id'] = cust.id
+            for url in ('/help', '/help?manual=manual-admin'):
+                response = get(url)
+                assert response.status_code == 302 and '/login' in response.location, url
+            steps.add('A customer cannot open the staff manuals ✓')
+            me = Employee.query.filter_by(is_admin=True, is_active=True).first()
+            if me:
+                with client.session_transaction() as s:
+                    s.clear()
+                    s['_user_id'], s['_fresh'] = str(me.id), True
+                    s['view_as_customer_id'] = cust.id
+                response = get('/help?manual=manual-admin')
+                assert response.location and response.location.endswith('/customer/help'), \
+                    'the preview shows the admin manual'
+                page = get('/customer/help').get_data(as_text=True)
+                assert '/admin/' not in page.split('</nav>')[0], 'admin menu in the preview'
+                steps.add('The customer preview shows the customer manual and menu ✓')
+            return 'pass', 'Staff manuals are for staff only', steps
+        return _with_customer('manuals', body)
+    check('Security', 'Manuals for staff only', manuals_for_staff_only)
+
     def ticket_language():
         from unittest.mock import patch
         steps = Steps()
@@ -9795,16 +9840,22 @@ def admin_mantis_revert():
 @app.route('/help')
 @login_required
 def help_page():
-    if current_user.is_admin:
+    # Previewing a customer: the staff manuals are none of theirs
+    if get_current_customer():
+        return redirect(url_for('customer_help'))
+    # A previewed role reads what that role would read
+    role = _VIEW_AS_ROLES.get(session.get('view_as_role'), {})
+    is_admin = role.get('is_admin', current_user.is_admin)
+    if is_admin:
         default_stem = 'manual-admin'
-    elif current_user.is_manager:
+    elif role.get('is_manager', current_user.is_manager):
         default_stem = 'manual-manager'
     else:
         default_stem = 'manual-employee'
 
     requested = request.args.get('manual', '')
     valid_stems = {s for s, _ in MANUALS}
-    if current_user.is_admin and requested in valid_stems:
+    if is_admin and requested in valid_stems:
         stem = requested
     else:
         stem = default_stem
@@ -9812,7 +9863,7 @@ def help_page():
     title = next((t for s, t in MANUALS if s == stem), _('Help'))
     content, toc = _render_markdown(_manual_path(stem))
     return render_template('help.html', content=content, toc=toc, title=title,
-                           manuals=MANUALS if current_user.is_admin else None,
+                           manuals=MANUALS if is_admin else None,
                            active_manual=stem)
 
 
