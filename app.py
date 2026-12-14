@@ -8272,6 +8272,9 @@ def _run_admin_tests():
                                                additional_information=''))
         assert 'Beta' in body and 'Schritte' in body, body
         assert 'Zusätzliche' not in body, body
+        html = _plain_to_html('1. Filter\r\nText dazu.\r\n\r\n2. Suche\r\na. eins\r\nb. zwei')
+        assert html.count('<p>') == 3 and '<strong>2. Suche</strong>' in html, html
+        assert '\u2003a. eins' in html and '\r' not in html, html
         return 'pass', 'The further text fields of a Mantis issue are taken over', []
     check('Configuration', 'Mantis import: text fields', mantis_texts)
 
@@ -8764,11 +8767,30 @@ _MANTIS_ROLE_MAP = {
 }
 
 
+_NUMBERED_LINE = re.compile(r'\d{1,2}\.\s+\S')
+_LETTERED_LINE = re.compile(r'[a-z][.)]\s+\S')
+
+
+def _typed_outline(lines):
+    """Make an outline typed by hand readable without changing its words: a
+    numbered heading over text is set bold, points "a.", "b." are indented."""
+    lettered = [bool(_LETTERED_LINE.match(line)) for line in lines]
+    # a single such line may be an initial or an abbreviation
+    out = [f'\u2003\u2003{line}' if lettered[i] and (any(lettered[i - 1:i]) or any(lettered[i + 1:i + 2]))
+           else line for i, line in enumerate(lines)]
+    if (len(lines) > 1 and _NUMBERED_LINE.match(lines[0]) and len(lines[0]) <= 90
+            and not _NUMBERED_LINE.match(lines[1]) and not lines[0].rstrip().endswith(('.', ',', ';'))):
+        out[0] = f'<strong>{lines[0]}</strong>'
+    return out
+
+
 def _mantis_wiki_to_html(text: str) -> str:
     """Convert MantisBT wiki markup to HTML suitable for Quill/storage."""
     import re, html as _html
     if not text:
         return ''
+    # MantisBT stores Windows line ends, which would hide the paragraphs
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
 
     # 1. HTML-escape everything first so inline patterns are safe
     t = _html.escape(text, quote=False)
@@ -8867,7 +8889,7 @@ def _mantis_wiki_to_html(text: str) -> str:
                for tag in block_tags):
             parts.append(para)
         else:
-            parts.append('<p>' + para.replace('\n', '<br>') + '</p>')
+            parts.append('<p>' + '<br>'.join(_typed_outline(para.split('\n'))) + '</p>')
     return _add_empty_lines('\n'.join(parts)) or '<p></p>'
 
 
