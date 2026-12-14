@@ -2826,3 +2826,12 @@ msgstr "Die Kunden von „%(name)s“ sehen dann nur noch ihre eigenen Tickets; 
 
 msgid "All customers of \"%(name)s\" then see each other's tickets. Continue?"
 msgstr "Alle Kunden von „%(name)s“ sehen dann die Tickets der anderen. Fortfahren?"
+
+msgid "No customer selected who still needs an invitation."
+msgstr "Unter den ausgewählten Kunden braucht keiner mehr eine Einladung."
+
+msgid "Select customers not yet invited"
+msgstr "Noch nicht Eingeladene markieren"
+
+msgid "Send a link to set the password to the selected customers not yet invited? Number: "
+msgstr "Den ausgewählten, noch nicht eingeladenen Kunden einen Link zum Setzen des Passworts schicken? Anzahl: "

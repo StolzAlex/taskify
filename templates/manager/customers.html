@@ -81,7 +81,7 @@
                             <td>
                 <input type="checkbox" class="form-check-input chkCustomer"
                        name="chkCustomer" value="{{ cust.id }}"
-                       {% if cust.mantis_imported and cust.is_active and not cust.setup_token_expires and not cust.last_seen_at %}data-uninvited{% endif %}
+                       {% if cust.can_be_invited %}data-uninvited{% endif %}
                        onchange="updateBulkBtn('chkCustomer', 'btnDeleteCustomers')">
               </td>
               <td class="fw-semibold">{{ cust.name }}</td>
@@ -104,9 +104,8 @@
                 <div class="small text-muted text-nowrap" title="{{ _('Recorded to the hour, since this was introduced.') }}">
                   {{ _('seen %(date)s', date=cust.last_seen_at.strftime('%Y-%m-%d')) if cust.last_seen_at else _('not seen yet') }}
                 </div>
-                {# the link lasts 72 hours, so it was sent that long before it expires #}
-                {% if cust.setup_token_expires and not cust.last_seen_at %}
-                <div class="small text-muted text-nowrap">{{ _('invited %(date)s', date=cust.setup_token_expires|link_sent) }}</div>
+                {% if cust.invited_at and not cust.last_seen_at %}
+                <div class="small text-muted text-nowrap">{{ _('invited %(date)s', date=cust.invited_at.strftime('%Y-%m-%d')) }}</div>
                 {% endif %}
               </td>
               <td class="text-muted small">{{ cust.created_at.strftime('%Y-%m-%d') }}</td>
@@ -162,9 +161,9 @@
       </div>
       {% if customers %}
       <div class="card-footer d-flex flex-wrap justify-content-end gap-2 py-2">
-        {% if customers|selectattr('mantis_imported')|list %}
+        {% if customers|selectattr('can_be_invited')|list %}
         <button type="button" class="btn btn-sm btn-link me-auto px-0" id="btnPickUninvited">
-          {{ _('Select imported customers not yet invited') }}
+          {{ _('Select customers not yet invited') }}
         </button>
         {% endif %}
         <form method="post" action="{{ url_for('invite_customers') }}" id="inviteForm">
@@ -357,7 +356,7 @@ function updateBulkBtn(cls, btnId) {
   var btn = document.getElementById(btnId);
   if (btn) btn.disabled = !any;
   var invite = document.getElementById('btnInviteCustomers');
-  if (cls === 'chkCustomer' && invite) invite.disabled = !any;
+  if (cls === 'chkCustomer' && invite) invite.disabled = !document.querySelector('.chkCustomer[data-uninvited]:checked');
   // Sync header checkbox
   var all  = document.querySelectorAll('.' + cls);
   var chkd = document.querySelectorAll('.' + cls + ':checked');
@@ -371,8 +370,8 @@ document.getElementById('btnPickUninvited')?.addEventListener('click', function(
 });
 
 document.getElementById('inviteForm')?.addEventListener('submit', function(event) {
-  var chosen = document.querySelectorAll('.chkCustomer:checked');
-  var question = {{ _('Send a link to set the password to the selected customers? Number: ')|tojson }};
+  var chosen = document.querySelectorAll('.chkCustomer[data-uninvited]:checked');
+  var question = {{ _('Send a link to set the password to the selected customers not yet invited? Number: ')|tojson }};
   if (!confirm(question + chosen.length)) { event.preventDefault(); return; }
   this.querySelectorAll('input[name=ids]').forEach(function(i) { i.remove(); });
   chosen.forEach(function(cb) {

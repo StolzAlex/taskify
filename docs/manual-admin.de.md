@@ -129,7 +129,7 @@ Die Projekte der gewählten Tickets werden mit angelegt, auch in MantisBT deakti
 
 ### Einladungen
 
-Der Import verschickt **keine E-Mails**, solange das Häkchen **Einladungen verschicken** nicht gesetzt ist. Mit Häkchen erhalten neu angelegte Mitarbeiter und Manager sofort einen Link zum Setzen ihres Passworts; Kunden werden beim Import nie angeschrieben; laden Sie sie gesammelt unter *Kunden* ein: markieren (*Importierte ohne Einladung markieren*) und **Ausgewählte einladen**. Später laden Sie einzelne Personen unter *Admin → Mitarbeiter* bzw. *Kunden* über das Zurücksetzen des Passworts ein. Beachten Sie: Auch nicht eingeladene Mitarbeiter sind aktiv und erhalten Benachrichtigungen, etwa über neue Tickets ohne Projekt. Deaktivieren Sie Konten, die das nicht sollen.
+Der Import verschickt **keine E-Mails**, solange das Häkchen **Einladungen verschicken** nicht gesetzt ist. Mit Häkchen erhalten neu angelegte Mitarbeiter und Manager sofort einen Link zum Setzen ihres Passworts; Kunden werden beim Import nie angeschrieben; laden Sie sie gesammelt unter *Kunden* ein: markieren (*Noch nicht Eingeladene markieren*) und **Ausgewählte einladen**. Wer schon eingeladen ist oder das Konto benutzt, wird dabei übersprungen; einen neuen Link schicken Sie einzeln über das Zurücksetzen des Passworts. Später laden Sie einzelne Personen unter *Admin → Mitarbeiter* bzw. *Kunden* über das Zurücksetzen des Passworts ein. Beachten Sie: Auch nicht eingeladene Mitarbeiter sind aktiv und erhalten Benachrichtigungen, etwa über neue Tickets ohne Projekt. Deaktivieren Sie Konten, die das nicht sollen.
 
 ### Projektverwaltung
 

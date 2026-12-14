@@ -126,6 +126,8 @@ class Customer(db.Model):
     setup_token         = db.Column(db.String(64), nullable=True)
     setup_token_expires = db.Column(Timestamp, nullable=True)
     mantis_imported     = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
+    # When the last link to set a password was sent to them
+    invited_at          = db.Column(Timestamp, nullable=True)
 
     created_by = db.relationship('Employee', backref='created_customers')
     groups     = db.relationship('Group', secondary=customer_groups, backref='customers')
@@ -136,6 +138,11 @@ class Customer(db.Model):
     @property
     def all_emails(self):
         return [self.email.strip().lower()] + [row.email for row in self.other_emails]
+
+    @property
+    def can_be_invited(self):
+        """Nobody has sent them a link yet, and they do not use the account."""
+        return bool(self.is_active and not self.invited_at and not self.last_seen_at)
 
     @property
     def shared_groups(self):

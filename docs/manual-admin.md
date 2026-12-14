@@ -130,7 +130,7 @@ The projects of the chosen tickets are created with them, also those disabled in
 
 ### Invitations
 
-The import sends **no e-mail** unless **Einladungen verschicken** (send invitations) is ticked. If it is, new employees and managers get a link to set their password at once; customers are never mailed by the import; invite them together under *Customers*: tick them (*Select imported customers not yet invited*) and choose **Invite selected**. Invite people later under *Admin → Employees* or *Customers* by resetting their password. Note that employees who were not invited are active too and get notifications, for example about new tickets without a project. Deactivate accounts which should not.
+The import sends **no e-mail** unless **Einladungen verschicken** (send invitations) is ticked. If it is, new employees and managers get a link to set their password at once; customers are never mailed by the import; invite them together under *Customers*: tick them (*Select customers not yet invited*) and choose **Invite selected**. Those already invited or using their account are skipped; send a new link to one of them with the password reset. Invite people later under *Admin → Employees* or *Customers* by resetting their password. Note that employees who were not invited are active too and get notifications, for example about new tickets without a project. Deactivate accounts which should not.
 
 ### Project handling
 

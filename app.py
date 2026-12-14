@@ -1340,12 +1340,6 @@ def _customer_events(ticket_ids):
             .limit(15).all())
 
 
-@app.template_filter('link_sent')
-def link_sent(expires):
-    """The day a password link was sent, from when it expires."""
-    return (expires - timedelta(hours=72)).strftime('%Y-%m-%d')
-
-
 @app.template_global()
 def feed_day(when):
     """The heading of a day in the activity feed (stored times are UTC)."""
@@ -1587,6 +1581,24 @@ def _make_setup_token(user):
     return token
 
 
+def _invite_token(customer):
+    """A password token for a customer who is about to get it by mail."""
+    customer.invited_at = datetime.utcnow()
+    return _make_setup_token(customer)
+
+
+def _invitation_failed(customer):
+    customer.invited_at = customer.setup_token = customer.setup_token_expires = None
+    db.session.commit()
+
+
+def _mail_invitation(customer, url):
+    """Send the password link; a mail which fails leaves them not invited."""
+    sent = send_setup_email(customer.email, customer.name, url)
+    if not sent and not (app.config.get('MAIL_SUPPRESS_SEND') or app.config.get('TESTING')):
+        _invitation_failed(customer)
+
+
 def send_setup_email(user_email, user_name, setup_url):
     app_name = app.config['APP_NAME']
     with _staff_locale():
@@ -1602,8 +1614,7 @@ def send_setup_email(user_email, user_name, setup_url):
 
 def _send_invitations(invites, base_url):
     """Mail the password links of ``invites``, (customer id, token) pairs, one
-    after the other. A mail which fails takes its token back, so the list of
-    customers does not claim an invitation."""
+    after the other."""
     suppressed = app.config.get('MAIL_SUPPRESS_SEND') or app.config.get('TESTING')
     with app.test_request_context(base_url=base_url):
         for number, (customer_id, token) in enumerate(invites):
@@ -1612,11 +1623,7 @@ def _send_invitations(invites, base_url):
                 continue
             if number and not suppressed:
                 time.sleep(2)   # mail servers limit how fast one may send
-            sent = send_setup_email(customer.email, customer.name,
-                                    external_url('setup_password', token=token))
-            if not sent and not suppressed:
-                customer.setup_token = customer.setup_token_expires = None
-                db.session.commit()
+            _mail_invitation(customer, external_url('setup_password', token=token))
 
 
 # ---------------------------------------------------------------------------
@@ -2434,9 +2441,8 @@ def manager_customers():
             )
             db.session.add(customer)
             db.session.commit()
-            token = _make_setup_token(customer)
-            setup_url = external_url('setup_password', token=token)
-            send_setup_email(customer.email, customer.name, setup_url)
+            token = _invite_token(customer)
+            _mail_invitation(customer, external_url('setup_password', token=token))
             flash(_('A setup link has been sent to %(email)s.', email=email), 'success')
         return redirect(url_for('manager_customers'))
     customers  = Customer.query.order_by(Customer.created_at.desc()).all()
@@ -2454,9 +2460,9 @@ def manager_customers():
 def invite_customers():
     ids = request.form.getlist('ids', type=int)
     customers = Customer.query.filter(Customer.id.in_(ids), Customer.is_active.is_(True)).all()
-    invites = [(c.id, _make_setup_token(c)) for c in customers]
+    invites = [(c.id, _invite_token(c)) for c in customers if c.can_be_invited]
     if not invites:
-        flash(_('No active customer selected.'), 'warning')
+        flash(_('No customer selected who still needs an invitation.'), 'warning')
     else:
         # in the background: many mails take longer than a request may
         threading.Thread(target=_send_invitations, args=(invites, request.host_url),
@@ -5195,9 +5201,8 @@ def send_reset_employee(emp_id):
 @manager_required
 def send_reset_customer(cust_id):
     customer = db.session.get(Customer, cust_id) or abort(404)
-    token = _make_setup_token(customer)
-    setup_url = external_url('setup_password', token=token)
-    send_setup_email(customer.email, customer.name, setup_url)
+    token = _invite_token(customer)
+    _mail_invitation(customer, external_url('setup_password', token=token))
     flash(_('A password reset link has been sent to %(email)s.', email=customer.email), 'success')
     return redirect(url_for('manager_customers'))
 
@@ -8247,12 +8252,14 @@ def _run_admin_tests():
         def body(cust, steps):
             with patch.dict(app.config, MAIL_SUPPRESS_SEND=False, TESTING=False):
                 for works in (True, False):
-                    token = _make_setup_token(cust)
+                    token = _invite_token(cust)
+                    assert not cust.can_be_invited
                     with patch('app.send_email', return_value=works) as send:
                         _send_invitations([(cust.id, token)], request.host_url)
                     db.session.refresh(cust)
                     assert send.call_args.kwargs['recipients'] == [cust.email]
                     assert (cust.setup_token == token) is works, works
+                    assert cust.can_be_invited is not works, works
                     steps.add('Sent invitation is noted ✓' if works
                               else 'Failed invitation is not noted ✓')
             return 'pass', 'Invitations to customers can be sent together', steps
@@ -11329,6 +11336,17 @@ def _fill_mantis_ids():
     db.session.commit()
 
 
+def _fill_invited_at():
+    """Once, when the column is new: accounts entered by hand got a link when
+    they were created; imported ones only if a link is still waiting."""
+    for customer in Customer.query.all():
+        if not customer.mantis_imported:
+            customer.invited_at = customer.created_at
+        elif customer.setup_token_expires:
+            customer.invited_at = customer.setup_token_expires - timedelta(hours=72)
+    db.session.commit()
+
+
 def _startup_checks():
     """Run critical pre-flight checks and log warnings to the app logger.
 
@@ -11376,6 +11394,7 @@ def _startup_checks():
         ('tickets',        'is_internal',      'BOOLEAN NOT NULL DEFAULT FALSE'),
         ('messages',       'author_name',      'VARCHAR(120)'),
         ('groups',         'shared_tickets',   'BOOLEAN NOT NULL DEFAULT FALSE'),
+        ('customers',      'invited_at',       'DATETIME'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
         table = prefix + table
@@ -11390,6 +11409,9 @@ def _startup_checks():
             log.info('[startup] Added column %s.%s', table, col)
         except Exception:
             db.session.rollback()
+        else:
+            if col == 'invited_at':
+                _fill_invited_at()
 
     # Tickets imported before the column existed carry the number in their title
     try:
