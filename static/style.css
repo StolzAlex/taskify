@@ -1544,3 +1544,36 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 
 /* ── Ticket header: a long title wraps beside the buttons, not above them ──── */
 .ticket-main .card > .card-header > div:first-child { flex: 1 1 18rem; }
+
+/* ── Staff ticket list: calm rows of two lines ─────────────────────────────── */
+.ticket-table-staff .ticket-subject { display: block; }
+.ticket-table-staff .subject-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: .85rem; margin-top: .1rem; }
+.ticket-table-staff .subject-meta .rating { margin-top: 0; }
+.ticket-table-staff .subject-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ticket-table-staff .reply-pending { color: var(--tf-open); font-weight: 500; white-space: nowrap; }
+.ticket-table-staff tbody td { padding-block: .45rem; }
+.ticket-table-staff .assign-toggle { color: var(--bs-body-color); }
+/* one status pill: always a dot, always the same width */
+.ticket-table-staff .status-toggle { display: inline-flex; align-items: center; min-width: 7.75rem; }
+.ticket-table-staff .status-toggle > .bi { margin-left: auto !important; padding-left: .4rem; }
+.ticket-table-staff .status-toggle::before {
+  content: ""; width: .5em; height: .5em; margin-right: .4em; border-radius: 50%;
+  background: var(--tf-dot, var(--tf-open));
+}
+/* arrows only where the mouse is */
+@media (hover: hover) {
+  .ticket-table-staff :is(.status-toggle, .assign-toggle) > .bi-chevron-down { visibility: hidden; }
+  .ticket-table-staff tr:hover :is(.status-toggle, .assign-toggle) > .bi-chevron-down,
+  .ticket-table-staff :is(.status-toggle, .assign-toggle):is(:focus-visible, .show) > .bi-chevron-down { visibility: visible; }
+}
+@media (min-width: 768px) {
+  .ticket-table-staff .col-subject { width: 100%; max-width: 0; }
+  .ticket-table-staff .ticket-subject { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ticket-table-staff .subject-meta { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .ticket-table-staff .subject-from { flex: 0 1 auto; min-width: 0; }
+  .ticket-table-staff th, .ticket-table-staff td:not(.col-subject) { white-space: nowrap; }
+}
+@media (min-width: 768px) {
+  .ticket-table-staff :is(th, td):first-child { padding-left: .75rem; }
+}
+.ticket-table-staff .subject-project .bi-folder { display: inline-block; }
