@@ -626,6 +626,12 @@ def _run_admin_tests():
         return _with_customer('people', body)
     check('Functional: Accounts', 'Assignee and watchers of a new ticket', new_ticket_people)
 
+    def mail_heading_size():
+        shown = str(mails._mail_message_html('<h1>Big</h1><h3 class="x">Small</h3><p>Text</p>'))
+        assert '<h1 style=' in shown and '<h3 style=' in shown and shown.count('font-size:16px') == 2, shown
+        return 'pass', 'Headings in mails are barely larger than the text', Steps()
+    check('Functional: Accounts', 'Heading size in mails', mail_heading_size)
+
     def sent_copy():
         from unittest.mock import patch, MagicMock
         steps = Steps()

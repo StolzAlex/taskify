@@ -266,6 +266,9 @@ def _mail_message_html(body, image_text=None):
 
     result = re.sub(r'<img\b[^>]*>', image, str(core.clean_html(body)))
     result = re.sub(r'(?s)<ol>(.*?)</ol>', listing, result)
+    # Without a size of their own, headings are shown far larger than the text
+    result = re.sub(r'<(h[1-6])\b[^>]*>',
+                    r'<\1 style="margin:12px 0 4px;font-size:16px;line-height:1.4;">', result)
     result = result.replace('<p>', '<p style="margin:0;">')
     result = result.replace('<blockquote>', '<blockquote style="margin:0;padding-left:12px;'
                                             'border-left:3px solid #c8d0de;">')
