@@ -890,8 +890,17 @@ def _flask_mail_sender(author=None):
     return f'"{quoted}" <{address}>'
 
 
+def _thread_headers(ticket):
+    """Makes mail programs show all mails of a ticket as one thread, also after
+    its subject changed: each one refers to the same first message, which was
+    never sent. Built from the token, so it is unique and does not give it away."""
+    domain = mail_sender()[1].rpartition('@')[2] or 'taskify.invalid'
+    first = f'<ticket-{hashlib.sha256(ticket.token.encode()).hexdigest()[:24]}@{domain}>'
+    return {'In-Reply-To': first, 'References': first}
+
+
 def send_email(subject, recipients, body_text, body_html=None, silent=False, files=None,
-               author=None, allow_own=False, headers=None, sent_copy=False):
+               author=None, allow_own=False, headers=None, sent_copy=False, ticket=None):
     """Send an email and flash the result unless silent=True.
 
     silent=True is used for background notifications (watchers, customer-side
@@ -899,6 +908,7 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False, fil
     ``allow_own`` is only for the new-ticket notification, which the pollers
     recognise and neither answer nor turn into a ticket.
     ``sent_copy`` puts a copy into "Sent Items" of the support mailbox.
+    ``ticket`` is the one the mail is about, to keep its mails together.
     """
     own = [] if allow_own else [r for r in recipients if _is_own_address(r)]
     if own:
@@ -910,7 +920,9 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False, fil
         msg = MailMessage(subject=subject, recipients=recipients, body=body_text,
                           html=body_html,
                           sender=_flask_mail_sender(author),
-                          extra_headers={**_AUTOMATIC_HEADERS, **(headers or {})})
+                          extra_headers={**_AUTOMATIC_HEADERS,
+                                         **(_thread_headers(ticket) if ticket else {}),
+                                         **(headers or {})})
         for name, content_type, data in (files.files if files else []):
             msg.attach(name, content_type, data)
         mail.send(msg)
@@ -1250,7 +1262,7 @@ def notify_submitter_confirmation(ticket, opened_for_them=False):
             status_url if online else None, _('View ticket status'),
             note=' '.join(filter(None, notes)))
         send_email(
-            subject=_ticket_subject(ticket),
+            subject=_ticket_subject(ticket), ticket=ticket,
             recipients=[ticket.submitter_email],
             body_text=text,
             body_html=html_body,
@@ -1283,7 +1295,7 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
             ticket, _('Your support ticket has been updated.'), url, _('View your ticket'),
             status=True, message=extra_message, message_html=extra_html, note=' '.join(filter(None, notes)) or None)
         send_email(
-            subject=_ticket_subject(ticket),
+            subject=_ticket_subject(ticket), ticket=ticket,
             recipients=[ticket.submitter_email],
             body_text=text,
             body_html=html_body,
@@ -1392,7 +1404,7 @@ def notify_submitter_of_reply(ticket, message, skip=()):
             message_html=message.body, note=' '.join(filter(None, notes)) or None,
             message_label=_('Message from %(name)s:', name=sender_name(author)))
         send_email(
-            subject=_ticket_subject(ticket),
+            subject=_ticket_subject(ticket), ticket=ticket,
             recipients=[ticket.submitter_email], body_text=text, body_html=html_body,
             files=files, silent=True)
 
@@ -1411,7 +1423,7 @@ def notify_assignee_customer_reply(ticket, message=None):
                 _('The customer has replied to a ticket.'),
                 details=[(_('From'), ticket.submitter_email)], content=message)
         # customer is the actor here — don't flash employee emails to them
-        send_email(recipients=recipients, silent=True, **content)
+        send_email(recipients=recipients, silent=True, ticket=ticket, **content)
     return recipients
 
 
@@ -1450,7 +1462,7 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None, everybody=Tr
                      (_('Submitted by'), ticket.submitter_email)],
             content=ticket)
     for address in recipients:
-        send_email(recipients=[address], silent=True, **content)
+        send_email(recipients=[address], silent=True, ticket=ticket, **content)
     return recipients
 
 
@@ -1469,7 +1481,7 @@ def notify_new_ticket_addresses(ticket, skip=()):
                      (_('Submitted by'), ticket.submitter_email)],
             content=ticket)
     for address in recipients:
-        send_email(recipients=[address], silent=True, allow_own=True,
+        send_email(recipients=[address], silent=True, allow_own=True, ticket=ticket,
                    headers={_NOTICE_HEADER: 'new-ticket'}, **content)
 
 
@@ -1479,7 +1491,7 @@ def notify_assignee_assigned(ticket, employee):
             ticket,
             _('You have been assigned to a support ticket.'), status=True,
             details=[(_('Submitted by'), ticket.submitter_email)])
-    send_email(recipients=[employee.email], **content)
+    send_email(recipients=[employee.email], ticket=ticket, **content)
 
 
 def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=False,
@@ -1515,7 +1527,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
         if w.employee_id is not None:
             if notify_employees and w.employee_id not in excluded_emp and w.employee.is_active \
                     and w.employee.email.lower() not in skipped:
-                send_email(subject=subject, recipients=[w.employee.email], body_text=body,
+                send_email(subject=subject, ticket=ticket, recipients=[w.employee.email], body_text=body,
                            body_html=body_html, silent=True)
                 notified.append(w.employee.username)
         elif notify_customers and (author or customer_extra_message or _customer_auto_mails()) \
@@ -1536,7 +1548,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                     message_html=customer_extra_html, note=' '.join(filter(None, notes)),
                     message_label=_('Message from the customer:') if from_customer else None)
             send_email(
-                subject=_ticket_subject(ticket),
+                subject=_ticket_subject(ticket), ticket=ticket,
                 recipients=[w.customer.email],
                 body_text=cust_body,
                 body_html=cust_html,
@@ -1571,7 +1583,7 @@ def notify_mentions(ticket, mentioned_usernames, sender_id, message=None):
         if not TicketWatch.query.filter_by(ticket_id=ticket.id, employee_id=emp.id).first():
             db.session.add(TicketWatch(ticket_id=ticket.id, employee_id=emp.id))
             db.session.commit()
-        send_email(recipients=[emp.email], silent=True, **content)
+        send_email(recipients=[emp.email], silent=True, ticket=ticket, **content)
 
 
 
@@ -5950,6 +5962,23 @@ def _run_admin_tests():
         return _with_ticket('Subject self-test', body)
     check('Email', 'Subject of ticket mails', mail_subject)
 
+    def mail_thread():
+        def body(t, steps):
+            from unittest.mock import patch
+            with patch.object(mail, 'send') as sent:
+                notify_assignee_assigned(t, current_user)
+                t.subject = 'Another subject'
+                db.session.commit()
+                notify_assignee_assigned(t, current_user)
+            assert sent.call_count == 2, f'Expected 2 mails, got {sent.call_count}'
+            first, second = (call.args[0].extra_headers for call in sent.call_args_list)
+            assert first['References'] == second['References'] == first['In-Reply-To'], (first, second)
+            assert t.token not in first['References']
+            steps.add('Mails of a ticket share one reference, also with a new subject ✓')
+            return 'pass', 'Mail programs can keep the thread together', steps
+        return _with_ticket('Thread header self-test', body)
+    check('Email', 'Mails of a ticket form one thread', mail_thread)
+
     def sent_copy():
         from unittest.mock import patch, MagicMock
         steps = Steps()
@@ -6290,7 +6319,8 @@ def _run_admin_tests():
                 sess['_user_id'] = str(current_user.id)
                 sess['_fresh']   = True
             tid = t.id
-            with app.app_context():
+            from unittest.mock import patch
+            with app.app_context(), patch('app.send_email'):      # no mail to the sentinel
                 for _i in range(2):
                     r = c.post(f'/tickets/{tid}/status', data={'status': 'resolved'})
                     assert r.status_code == 302, f'Expected a redirect, got {r.status_code}'
