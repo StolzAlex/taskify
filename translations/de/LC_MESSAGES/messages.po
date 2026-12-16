@@ -2928,3 +2928,9 @@ msgstr "Offen → In Bearbeitung → Gelöst → Geschlossen. Eine hier vorgenom
 
 msgid "Open → In Progress → Resolved → Closed. The submitter of this ticket gets no e-mail about status changes."
 msgstr "Offen → In Bearbeitung → Gelöst → Geschlossen. Der Einreicher dieses Tickets erhält bei Statusänderungen keine E-Mail."
+
+msgid "Find project…"
+msgstr "Projekt suchen…"
+
+msgid "No project found"
+msgstr "Kein Projekt gefunden"
