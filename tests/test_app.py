@@ -121,7 +121,7 @@ class AppTest(unittest.TestCase):
                 with self.subTest(who=who, url=url):
                     self.assertEqual(client.get(url).status_code, 200)
 
-    def run_self_tests(self, ai):
+    def run_self_tests(self, ai, lang=None):
         app.config['AI_ENABLED'] = ai
         results, mails = [], []
 
@@ -132,15 +132,25 @@ class AppTest(unittest.TestCase):
         def sent(sender, message, **extra):
             mails.append(re.sub(r'#\d+', '#N', message.subject))
 
+        client = self.admin()
+        if lang:
+            with client.session_transaction() as session:
+                session['lang'] = lang
         with template_rendered.connected_to(rendered, app), email_dispatched.connected_to(sent):
-            self.assertEqual(self.admin().post('/admin/tests').status_code, 200)
+            self.assertEqual(client.post('/admin/tests').status_code, 200)
         failed = {(r['category'], r['name']): r['message'] for r in results if r['status'] == 'fail'}
         self.assertEqual(set(failed), EXPECTED_FAILURES, failed)
+        if lang:          # names and mails are compared in the default language only
+            return
         key = 'self_tests_with_ai' if ai else 'self_tests_without_ai'
         checks = sorted(f"{r['status']} | {r['category']} | {r['name']}" for r in results)
         self.assertEqual(_snapshot(key, checks), checks)
         # a stand-in put in the wrong place would let a test send its mails
         self.assertEqual(_snapshot(key + '_mails', sorted(mails)), sorted(mails))
+
+    def test_self_tests_in_german(self):
+        # an admin reads the page in their own language: no check may depend on it
+        self.run_self_tests(ai=True, lang='de')
 
     def test_self_tests_without_ai(self):
         self.run_self_tests(ai=False)
