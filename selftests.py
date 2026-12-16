@@ -561,6 +561,42 @@ def _run_admin_tests():
         return _with_ticket('Activity self-test', body)
     check('Tickets: Overview', 'Recent activity entries', activity_entries)
 
+    def many_projects():
+        def body(t, steps):
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            run = uuid.uuid4().hex[:8]
+            groups = [Group(name=f'Sentinel list {run} {i}') for i in range(10)]
+            tickets = []
+            try:
+                db.session.add_all(groups)
+                db.session.commit()
+                for group in groups:          # only projects with tickets are listed
+                    tickets.append(Ticket(submitter_email=t.submitter_email, subject='[test] list',
+                                          body='x', group_id=group.id))
+                db.session.add_all(tickets)
+                db.session.commit()
+                with app.app_context():
+                    page = c.get('/dashboard').get_data(as_text=True)
+                assert 'id="projectSearch"' in page and 'id="projectMenu"' in page
+                assert all(group.name in page for group in groups)
+                steps.add('Ten projects: search field and menu for narrow screens ✓')
+                return 'pass', 'A long project list can be searched', steps
+            finally:
+                db.session.rollback()
+                for ticket in tickets:
+                    if ticket.id:
+                        core._hard_delete_ticket(ticket.id)
+                for group in groups:
+                    if group.id:
+                        db.session.delete(db.session.get(Group, group.id))
+                db.session.commit()
+                steps.cleanup('Sentinel projects and tickets deleted')
+        return _with_ticket('Project list self-test', body)
+    check('Tickets: Overview', 'Long project list', many_projects)
+
     def sent_copy():
         from unittest.mock import patch, MagicMock
         steps = Steps()
