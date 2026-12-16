@@ -200,10 +200,6 @@ Sie können nach beliebigen Kombinationen filtern: Stichwort, Status, Bearbeiter
 
 E-Mails an Mitarbeiter über Antworten von Kontakten, neue Nachrichten, Erwähnungen und neue Tickets enthalten den Text (beim neuen Ticket die Beschreibung). Interne Notizen sind darin als **intern** gekennzeichnet; leiten Sie solche E-Mails nicht an Kontakte weiter. Anhänge und Bilder werden nicht mitgeschickt, Sie sehen sie im Ticket.
 
-### Verlage
-
-**Verlage** (Manager und Admins, auf der Seite *Verlage*): das Unternehmen, für das ein Kontakt arbeitet. Dort anlegen, dann beim Kontakt (auch für mehrere angekreuzte auf einmal) und bei den Projekten eintragen. Der Verlag ordnet und beschriftet nur; was ein Kontakt sieht, richtet sich weiter nach seinen Projekten.
-
 ---
 
 ## 10. Sprache

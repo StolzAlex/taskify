@@ -31,7 +31,7 @@
                    value="{{ request.form.on_behalf or '' }}">
             <datalist id="customerList">
               {% for c in customers %}
-              <option value="{{ c.email }}" data-project="{{ c.groups[0].id if c.groups|length == 1 }}">{{ c.name }}{% if c.publisher %} – {{ c.publisher.name }}{% endif %}</option>
+              <option value="{{ c.email }}" data-project="{{ c.groups[0].id if c.groups|length == 1 }}">{{ c.name }}</option>
               {% endfor %}
             </datalist>
             <div class="form-text">{{ _('This person becomes the submitter. It does not assign the ticket.') }}</div>
@@ -79,7 +79,7 @@
                   {% for e in employees %}<option value="e:{{ e.id }}" {{ 'disabled' if 'e:%d' % e.id in picked }}>{{ e.username }}</option>{% endfor %}
                 </optgroup>
                 <optgroup label="{{ _('Customers') }}" id="watcherCustomers">
-                  {% for c in customers %}<option value="c:{{ c.id }}" {{ 'disabled' if 'c:%d' % c.id in picked }}>{{ c.name }}{% if c.publisher %} – {{ c.publisher.name }}{% endif %}</option>{% endfor %}
+                  {% for c in customers %}<option value="c:{{ c.id }}" {{ 'disabled' if 'c:%d' % c.id in picked }}>{{ c.name }}</option>{% endfor %}
                 </optgroup>
               </select>
               <div id="watcherChips" class="d-flex flex-wrap gap-2 mt-2">
