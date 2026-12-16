@@ -2934,3 +2934,15 @@ msgstr "Projekt suchen…"
 
 msgid "No project found"
 msgstr "Kein Projekt gefunden"
+
+msgid "On behalf of"
+msgstr "Im Namen von"
+
+msgid "This person becomes the submitter. It does not assign the ticket."
+msgstr "Diese Person wird Einreicher des Tickets. Zugewiesen wird es damit nicht."
+
+msgid "Customers cannot watch an internal ticket: %(names)s"
+msgstr "Kunden können kein internes Ticket beobachten: %(names)s"
+
+msgid "\"On behalf of\" needs one e-mail address."
+msgstr "„Im Namen von“ braucht genau eine E-Mail-Adresse."

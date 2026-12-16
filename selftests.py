@@ -597,6 +597,35 @@ def _run_admin_tests():
         return _with_ticket('Project list self-test', body)
     check('Tickets: Overview', 'Long project list', many_projects)
 
+    def new_ticket_people():
+        from unittest.mock import patch
+
+        def body(cust, steps):
+            me = current_user.id
+            subject = f'Sentinel people {uuid.uuid4().hex[:8]}'
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(me)
+                sess['_fresh']   = True
+            try:
+                for internal in ('', '1'):
+                    with app.app_context(), patch('mails.send_email'):
+                        c.post('/', data={'subject': subject, 'body': '<p>x</p>', 'internal': internal,
+                                          'assignee_id': me, 'watchers': [f'e:{me}', f'c:{cust.id}', 'x:1']})
+                    db.session.expire_all()
+                    t = Ticket.query.filter_by(subject=subject).order_by(Ticket.id.desc()).first()
+                    assert t.assignee.id == me
+                    watching = {(w.employee_id, w.customer_id) for w in t.watches}
+                    wanted = {(me, None)} if internal else {(me, None), (None, cust.id)}
+                    assert watching == wanted, (internal, watching)
+                steps.add('Assignee and watchers set; no customer watches an internal ticket ✓')
+                return 'pass', 'Staff choose assignee and watchers with a new ticket', steps
+            finally:
+                for t in Ticket.query.filter_by(subject=subject).all():
+                    core._hard_delete_ticket(t.id)
+        return _with_customer('people', body)
+    check('Functional: Accounts', 'Assignee and watchers of a new ticket', new_ticket_people)
+
     def sent_copy():
         from unittest.mock import patch, MagicMock
         steps = Steps()

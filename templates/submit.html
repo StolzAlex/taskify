@@ -25,7 +25,7 @@
           <div class="row g-3 mb-3">
           {% if staff %}
           <div class="col-md">
-            <label for="on_behalf" class="form-label fw-semibold">{{ _('For whom?') }}</label>
+            <label for="on_behalf" class="form-label fw-semibold">{{ _('On behalf of') }}</label>
             <input type="email" class="form-control" id="on_behalf" name="on_behalf" list="customerList"
                    autocomplete="off" placeholder="{{ _('Customer or e-mail address; empty: myself') }}"
                    value="{{ request.form.on_behalf or '' }}">
@@ -34,6 +34,7 @@
               <option value="{{ c.email }}" data-project="{{ c.groups[0].id if c.groups|length == 1 }}">{{ c.name }}</option>
               {% endfor %}
             </datalist>
+            <div class="form-text">{{ _('This person becomes the submitter. It does not assign the ticket.') }}</div>
           </div>
           {% else %}
           <div class="col-md">
@@ -58,6 +59,40 @@
           </div>
           {% endif %}
           </div>
+          {% if staff %}
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">
+              <label for="assignee_id" class="form-label fw-semibold">{{ _('Assignee') }}</label>
+              <select class="form-select" id="assignee_id" name="assignee_id">
+                <option value="">— {{ _('Unassigned') }} —</option>
+                {% for e in employees %}
+                <option value="{{ e.id }}" {{ 'selected' if request.form.assignee_id == e.id|string }}>{{ e.username }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md">
+              <label for="watcherPick" class="form-label fw-semibold">{{ _('Watchers') }}</label>
+              {% set picked = request.form.getlist('watchers') %}
+              <select class="form-select" id="watcherPick" autocomplete="off">
+                <option value="">— {{ _('Add watcher…') }} —</option>
+                <optgroup label="{{ _('Employees') }}">
+                  {% for e in employees %}<option value="e:{{ e.id }}" {{ 'disabled' if 'e:%d' % e.id in picked }}>{{ e.username }}</option>{% endfor %}
+                </optgroup>
+                <optgroup label="{{ _('Customers') }}" id="watcherCustomers">
+                  {% for c in customers %}<option value="c:{{ c.id }}" {{ 'disabled' if 'c:%d' % c.id in picked }}>{{ c.name }}</option>{% endfor %}
+                </optgroup>
+              </select>
+              <div id="watcherChips" class="d-flex flex-wrap gap-2 mt-2">
+                {% for e in employees if 'e:%d' % e.id in picked %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-value="e:{{ e.id }}">{{ e.username }} <i class="bi bi-x-lg ms-1"></i><input type="hidden" name="watchers" value="e:{{ e.id }}"></button>
+                {% endfor %}
+                {% for c in customers if 'c:%d' % c.id in picked %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-value="c:{{ c.id }}">{{ c.name }} <i class="bi bi-x-lg ms-1"></i><input type="hidden" name="watchers" value="c:{{ c.id }}"></button>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+          {% endif %}
           <div class="mb-3">
             <label for="subject" class="form-label fw-semibold">{{ _('Subject') }} <span class="text-danger">*</span></label>
             {% if staff and ai_available %}<div class="input-group">{% endif %}
@@ -153,7 +188,7 @@
   });
 
   Drafts.attach({
-    key: {{ draft_key('new')|tojson }}, quill: quill, fields: ['email', 'on_behalf', 'subject', 'group_id'],
+    key: {{ draft_key('new')|tojson }}, quill: quill, fields: ['email', 'on_behalf', 'subject', 'group_id', 'assignee_id'],
     form: document.getElementById('submitForm'),
     notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
   });
@@ -168,6 +203,33 @@
     };
     forWhom.addEventListener('input', update);
     internal.addEventListener('change', update);
+
+    // Watchers: picked from the menu, removed by a click on their name
+    const pick = document.getElementById('watcherPick');
+    const chips = document.getElementById('watcherChips');
+    const option = value => pick.querySelector('option[value="' + value + '"]');
+    const remove = chip => { option(chip.dataset.value).disabled = false; chip.remove(); };
+    pick.addEventListener('change', () => {
+      const chosen = option(pick.value);
+      if (!pick.value) return;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'btn btn-outline-secondary btn-sm';
+      chip.dataset.value = pick.value;
+      const input = Object.assign(document.createElement('input'), { type: 'hidden', name: 'watchers', value: pick.value });
+      chip.append(chosen.textContent + ' ', Object.assign(document.createElement('i'), { className: 'bi bi-x-lg ms-1' }), input);
+      chips.append(chip);
+      chosen.disabled = true;
+      pick.value = '';
+    });
+    chips.addEventListener('click', e => { const chip = e.target.closest('[data-value]'); if (chip) remove(chip); });
+    // Customers never see an internal ticket
+    const noCustomers = () => {
+      document.getElementById('watcherCustomers').disabled = internal.checked;
+      if (internal.checked) chips.querySelectorAll('[data-value^="c:"]').forEach(remove);
+    };
+    internal.addEventListener('change', noCustomers);
+    noCustomers();
     update();
     suggestProject(forWhom, document.getElementById('group_id'), {{ domain_projects|default({})|tojson }},
       address => Array.from(document.querySelectorAll('#customerList option'))

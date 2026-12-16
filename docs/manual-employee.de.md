@@ -162,6 +162,8 @@ Die Tonfälle *Förmlich*, *Freundlich* und *Schritte* unter dem Antwort-Editor 
 
 **Überfällige Tickets finden** im Dashboard lässt die KI die offenen und in Bearbeitung befindlichen Tickets der gewählten Ansicht (*Alle*, *Meine*, *Beobachtet*) und des Projekts prüfen; Suche und übrige Filter gelten dabei nicht. Sie listet höchstens 8 Tickets mit klarem Handlungsbedarf auf, je eine Zeile mit Wartetagen und kurzem nächsten Schritt, etwa wenn ein Kunde auf Antwort wartet oder ein zugesagter Termin verstrichen ist. Interne Notizen werden mitgelesen, zählen aber nicht als Antwort. Tickets mit einer Nachricht innerhalb der letzten drei Tage werden übersprungen, sofern der Kunde nicht schon länger wartet, und je Durchlauf werden höchstens 20 Tickets geprüft, die am längsten wartenden zuerst. Es wird nichts geändert oder versendet.
 
+Im Formular **Neues Ticket** bestimmt *Im Namen von* den Einreicher; zugewiesen wird das Ticket damit nicht. **Bearbeiter** und **Beobachter** (Mitarbeiter oder Kunden) wählen Sie dort ebenfalls. Kunden können interne Tickets nicht beobachten.
+
 Beim Anlegen eines Tickets formuliert der **Schreibassistent** unter der Beschreibung diese aus Betreff und Richtung oder überarbeitet Ihren Text; **Betreff vorschlagen** leitet den Betreff aus der Beschreibung ab.
 
 Betreff und Beschreibung selbst eingereichter Tickets (auch für andere angelegter) ändern Sie mit dem Stift im Ticketkopf. Die Änderung wird im Verlauf vermerkt, eine E-Mail wird nicht gesendet.
@@ -216,4 +218,4 @@ Die Seitenleiste zeigt „Sichtbar für alle Kunden in **Projektname**", wenn ei
 
 ## Ticket anlegen
 
-**Neues Ticket** führt zum Formular. Unter **Für wen?** wählen Sie einen Kunden oder tippen eine E-Mail-Adresse ein; leer heißt für Sie selbst. **Intern** verbirgt das Ticket vor Kunden. Bei einem Ticket für jemand anderen entscheidet das Häkchen **Kunden per E-Mail benachrichtigen**, ob eine Bestätigung verschickt wird.
+**Neues Ticket** führt zum Formular. Unter **Im Namen von** wählen Sie einen Kunden oder tippen eine E-Mail-Adresse ein; leer heißt für Sie selbst. **Intern** verbirgt das Ticket vor Kunden. Bei einem Ticket für jemand anderen entscheidet das Häkchen **Kunden per E-Mail benachrichtigen**, ob eine Bestätigung verschickt wird.

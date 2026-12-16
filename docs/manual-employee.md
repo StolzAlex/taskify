@@ -162,6 +162,8 @@ The tones *Formal*, *Friendly* and *Steps* below the reply editor each have a te
 
 **Find overdue tickets** on the dashboard lets the AI check the open and in-progress tickets of the selected view (*All*, *Mine*, *Watched*) and project; search and other filters do not apply. It lists at most 8 tickets that clearly need action, one line each with the days waited and a short next step, for example a customer waiting for an answer or a promised date that has passed. Internal notes are read too, but do not count as an answer. Tickets with a message within the last three days are skipped unless the customer has been waiting longer, and at most 20 tickets are checked per run, those waiting longest first. Nothing is changed or sent.
 
+On the **New Ticket** form, *On behalf of* names the submitter; it does not assign the ticket. Choose the **assignee** and **watchers** (staff or customers) there too. Customers cannot watch internal tickets.
+
 When creating a ticket, the **Writing assistant** below the description writes it from the subject and your direction, or revises your text; **Suggest subject** derives the subject from the description.
 
 You can change subject and description of tickets you submitted yourself (also on behalf of somebody) with the pencil in the ticket header. The change is noted in the timeline; no e-mail is sent.
@@ -216,4 +218,4 @@ The sidebar shows "Visible to all customers in **ProjectName**" when a project i
 
 ## Creating a ticket
 
-**New Ticket** opens the form. Under **For whom?** choose a customer or type an e-mail address; empty means yourself. **Internal** hides the ticket from customers. For a ticket on somebody's behalf, **Tell the customer by e-mail** decides whether a confirmation is sent.
+**New Ticket** opens the form. Under **On behalf of** choose a customer or type an e-mail address; empty means yourself. **Internal** hides the ticket from customers. For a ticket on somebody's behalf, **Tell the customer by e-mail** decides whether a confirmation is sent.
