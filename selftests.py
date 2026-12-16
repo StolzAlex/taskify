@@ -513,6 +513,7 @@ def _run_admin_tests():
             with c.session_transaction() as sess:
                 sess['_user_id'] = str(current_user.id)
                 sess['_fresh']   = True
+                sess['lang']     = 'en'       # as the expected texts below
             tid = t.id
             for switch in (False, True):
                 token = mails._customer_auto_mails_override.set(switch)
@@ -523,7 +524,7 @@ def _run_admin_tests():
                     assert send.called is switch, (switch, send.called)
                     with app.app_context():
                         page = c.get(f'/tickets/{tid}').get_data(as_text=True)
-                    with app.test_request_context():
+                    with app.test_request_context(), force_locale('en'):
                         quiet = _('Open → In Progress → Resolved → Closed. The submitter gets no automatic e-mail about status changes.')
                     assert (str(escape(quiet)) in page) is not switch, switch
                     assert f'data-offer-mail="{int(switch)}"' in page, switch
@@ -541,6 +542,7 @@ def _run_admin_tests():
             with c.session_transaction() as sess:
                 sess['_user_id'] = str(current_user.id)
                 sess['_fresh']   = True
+                sess['lang']     = 'en'       # as the expected texts below
             core.log_event(t, 'status', from_value='in_progress', to_value='resolved',
                            actor_id=current_user.id)
             core.log_event(t, 'edit', actor_id=current_user.id)
@@ -552,7 +554,7 @@ def _run_admin_tests():
                 db.session.commit()
             with app.app_context():
                 page = c.get('/dashboard', query_string={'view': view}).get_data(as_text=True)
-            with app.test_request_context():
+            with app.test_request_context(), force_locale('en'):
                 title = f"{core.status_label('in_progress')} → {core.status_label('resolved')} · {current_user.username}"
                 edited = _('edited the ticket')
             assert f'data-title="{escape(title)}"' in page, 'Previous status missing'
