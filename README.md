@@ -430,7 +430,13 @@ pybabel compile -d translations
 
 ```
 taskify/
-├── app.py                      # Routes and application logic
+├── app.py                      # Setup, routes and shared logic
+├── mails.py                    # Outgoing mail and notifications
+├── inbound.py                  # Incoming mail (IMAP, Microsoft Graph)
+├── ai.py                       # AI functions
+├── mantis.py                   # MantisBT synchronisation
+├── selftests.py                # Mail test and admin self-tests
+├── tests/                      # python -m unittest
 ├── models.py                   # SQLAlchemy models
 ├── config.py                   # Environment-based configuration
 ├── requirements.txt
