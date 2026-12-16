@@ -140,7 +140,7 @@ Under *Language* in the sidebar of a ticket you choose whether e-mails to the su
 
 ### Replies by e-mail
 
-When the submitter answers an e-mail from Taskify, the answer is added **to the existing ticket** as a customer reply, without the quoted history. The subject must still carry the tag with the ticket number (e.g. `[Taskify] Ticket #12`) and the mail must come from the submitter's address. A resolved ticket is reopened. Replies about closed tickets, and all other mail, create a new ticket as before. Automatic replies (such as out-of-office notices) about a ticket are ignored. Attachments are not imported.
+When the submitter answers an e-mail from Taskify, the answer is added **to the existing ticket** as a customer reply, without the quoted history. The subject must still carry the tag with the ticket number (e.g. `[Taskify] Subject (Project #12)`, or `(#12)` at the end without a project) and the mail must come from the submitter's address. A resolved ticket is reopened. Replies about closed tickets, and all other mail, create a new ticket as before. Automatic replies (such as out-of-office notices) about a ticket are ignored. Attachments are not imported.
 
 When an employee replies to a notification to the support mailbox, the reply is stored without the quote as an internal note on the ticket, also on closed tickets. If the submitter is among the recipients and the sender is proven, it is an answer visible to the customer.
 

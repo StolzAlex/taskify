@@ -140,7 +140,7 @@ In der Seitenleiste des Tickets legen Sie unter *Sprache* fest, ob die E-Mails a
 
 ### Antworten per E-Mail
 
-Antwortet der Einsender auf eine E-Mail von Taskify, landet die Antwort als Kundenantwort **im bestehenden Ticket**, ohne das zitierte Verlaufsmaterial. Voraussetzung: Der Betreff enthält noch die Kennung mit Ticketnummer (z. B. `[Taskify] Ticket #12`) und die Mail kommt von der Adresse des Einsenders. Ein gelöstes Ticket wird dadurch wieder geöffnet. Bei geschlossenen Tickets und in allen anderen Fällen entsteht wie bisher ein neues Ticket. Automatische Antworten (z. B. Abwesenheitsnotizen) auf ein Ticket werden ignoriert. Anhänge werden nicht übernommen.
+Antwortet der Einsender auf eine E-Mail von Taskify, landet die Antwort als Kundenantwort **im bestehenden Ticket**, ohne das zitierte Verlaufsmaterial. Voraussetzung: Der Betreff enthält noch die Kennung mit Ticketnummer (z. B. `[Taskify] Betreff (Projekt #12)`, ohne Projekt mit `(#12)` am Ende) und die Mail kommt von der Adresse des Einsenders. Ein gelöstes Ticket wird dadurch wieder geöffnet. Bei geschlossenen Tickets und in allen anderen Fällen entsteht wie bisher ein neues Ticket. Automatische Antworten (z. B. Abwesenheitsnotizen) auf ein Ticket werden ignoriert. Anhänge werden nicht übernommen.
 
 Antwortet ein Mitarbeiter auf eine Benachrichtigung an das Support-Postfach, wird die Antwort ohne das Zitat als interne Notiz am Ticket gespeichert, auch bei geschlossenen Tickets. Steht der Einsender mit im Empfängerkreis und ist der Absender gesichert, ist sie eine für den Kunden sichtbare Antwort.
 

@@ -1133,9 +1133,17 @@ def _staff_locale():
     return force_locale(app.config.get('BABEL_DEFAULT_LOCALE') or 'en')
 
 
-def _ticket_mail(ticket, title, intro, status=False, details=(), content=None):
-    """Subject and bodies of a mail about a ticket to employees; ``title`` and
-    ``intro`` and the labels of ``details`` are translated by the caller.
+def _ticket_subject(ticket):
+    """The subject of every mail about a ticket, the same whatever happened, so
+    that mail programs keep the thread together. Answers are matched by the app
+    name in front and the number at the end (``_tagged_ticket``)."""
+    project = f'{ticket.group.name} ' if ticket.group else ''
+    return f"[{app.config['APP_NAME']}] {ticket.subject} ({project}#{ticket.id})"
+
+
+def _ticket_mail(ticket, intro, status=False, details=(), content=None):
+    """Subject and bodies of a mail about a ticket to employees; ``intro`` and
+    the labels of ``details`` are translated by the caller.
     ``content`` is the ticket (for its description) or a message whose text goes
     into the mail. Files are not attached."""
     extra = {}
@@ -1162,7 +1170,7 @@ def _ticket_mail(ticket, title, intro, status=False, details=(), content=None):
     text, html_body = _compose_mail(
         ticket, intro, external_url('ticket_detail', ticket_id=ticket.id), _('View ticket'),
         status=status, details=details, **extra)
-    return {'subject': f"[{app.config['APP_NAME']}] {title}", 'body_text': text,
+    return {'subject': _ticket_subject(ticket), 'body_text': text,
             'body_html': html_body}
 
 
@@ -1170,17 +1178,13 @@ def _watcher_mail(ticket, event, message=None):
     """The arguments of ``notify_watchers`` for employees; ``event`` is
     'reply', 'message' or 'status', ``message`` the new one."""
     with _staff_locale():
-        values = {'id': ticket.id, 'subject': ticket.subject}
         if event == 'reply':
-            title = _('Customer replied \u2013 Ticket #%(id)s: %(subject)s', **values)
             intro = _('The customer has replied to a ticket you are watching.')
         elif event == 'message':
-            title = _('New message \u2013 Ticket #%(id)s: %(subject)s', **values)
             intro = _('A new message was added to a ticket you are watching.')
         else:
-            title = _('Status changed \u2013 Ticket #%(id)s: %(subject)s', **values)
             intro = _('The status of a ticket you are watching has changed.')
-        mail_ = _ticket_mail(ticket, title, intro, status=event == 'status', content=message)
+        mail_ = _ticket_mail(ticket, intro, status=event == 'status', content=message)
     return {'subject': mail_['subject'], 'body': mail_['body_text'],
             'body_html': mail_['body_html']}
 
@@ -1238,8 +1242,6 @@ def notify_submitter_confirmation(ticket, opened_for_them=False):
     status_url = external_url('ticket_status', token=ticket.token)
     locale = getattr(ticket, 'locale', None) or 'en'
     with force_locale(locale):
-        subj = _('Ticket #%(id)s received \u2013 %(subject)s',
-                 id=ticket.id, subject=ticket.subject)
         online = _can_view_online(ticket.submitter_email)
         notes = [_("We'll keep you updated by email."), None if online else _reply_hint()]
         text, html_body = _compose_mail(
@@ -1248,7 +1250,7 @@ def notify_submitter_confirmation(ticket, opened_for_them=False):
             status_url if online else None, _('View ticket status'),
             note=' '.join(filter(None, notes)))
         send_email(
-            subject=f"[{app.config['APP_NAME']}] {subj}",
+            subject=_ticket_subject(ticket),
             recipients=[ticket.submitter_email],
             body_text=text,
             body_html=html_body,
@@ -1266,8 +1268,6 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
     status_url = external_url('ticket_status', token=ticket.token)
     locale = getattr(ticket, 'locale', None) or 'en'
     with force_locale(locale):
-        subj = _('Ticket #%(id)s updated \u2013 %(subject)s',
-                 id=ticket.id, subject=ticket.subject)
         online = _can_view_online(ticket.submitter_email)
         notes, url = [], status_url if online else None
         if files and files.skipped:
@@ -1283,7 +1283,7 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
             ticket, _('Your support ticket has been updated.'), url, _('View your ticket'),
             status=True, message=extra_message, message_html=extra_html, note=' '.join(filter(None, notes)) or None)
         send_email(
-            subject=f"[{app.config['APP_NAME']}] {subj}",
+            subject=_ticket_subject(ticket),
             recipients=[ticket.submitter_email],
             body_text=text,
             body_html=html_body,
@@ -1392,8 +1392,7 @@ def notify_submitter_of_reply(ticket, message, skip=()):
             message_html=message.body, note=' '.join(filter(None, notes)) or None,
             message_label=_('Message from %(name)s:', name=sender_name(author)))
         send_email(
-            subject=f"[{app.config['APP_NAME']}] " + _('Ticket #%(id)s updated \u2013 %(subject)s',
-                                                     id=ticket.id, subject=ticket.subject),
+            subject=_ticket_subject(ticket),
             recipients=[ticket.submitter_email], body_text=text, body_html=html_body,
             files=files, silent=True)
 
@@ -1408,8 +1407,7 @@ def notify_assignee_customer_reply(ticket, message=None):
     if recipients:
         with _staff_locale():
             content = _ticket_mail(
-                ticket, _('Customer replied \u2013 Ticket #%(id)s: %(subject)s',
-                          id=ticket.id, subject=ticket.subject),
+                ticket,
                 _('The customer has replied to a ticket.'),
                 details=[(_('From'), ticket.submitter_email)], content=message)
         # customer is the actor here — don't flash employee emails to them
@@ -1440,12 +1438,6 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None, everybody=Tr
     if not recipients:
         return []
     with _staff_locale():
-        values = {'id': ticket.id, 'subject': ticket.subject}
-        if group:
-            title = _('New ticket in %(project)s \u2013 #%(id)s: %(subject)s',
-                      project=group.name, **values)
-        else:
-            title = _('New ticket #%(id)s: %(subject)s', **values)
         if not fallback:
             intro = _('There is a new unassigned ticket in a project you are responsible for.')
         elif group:
@@ -1453,7 +1445,7 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None, everybody=Tr
         else:
             intro = _('There is a new ticket without a project.')
         content = _ticket_mail(
-            ticket, title, intro,
+            ticket, intro,
             details=[(_('Project'), group.name if group else '-'),
                      (_('Submitted by'), ticket.submitter_email)],
             content=ticket)
@@ -1471,7 +1463,7 @@ def notify_new_ticket_addresses(ticket, skip=()):
         return
     with _staff_locale():
         content = _ticket_mail(
-            ticket, _('New ticket #%(id)s: %(subject)s', id=ticket.id, subject=ticket.subject),
+            ticket,
             _('A new ticket has been created.'),
             details=[(_('Project'), ticket.group.name if ticket.group else '-'),
                      (_('Submitted by'), ticket.submitter_email)],
@@ -1484,8 +1476,7 @@ def notify_new_ticket_addresses(ticket, skip=()):
 def notify_assignee_assigned(ticket, employee):
     with _staff_locale():
         content = _ticket_mail(
-            ticket, _('Assigned to you \u2013 Ticket #%(id)s: %(subject)s',
-                      id=ticket.id, subject=ticket.subject),
+            ticket,
             _('You have been assigned to a support ticket.'), status=True,
             details=[(_('Submitted by'), ticket.submitter_email)])
     send_email(recipients=[employee.email], **content)
@@ -1534,8 +1525,6 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
             ticket_url = external_url('ticket_status', token=ticket.token)
             locale = getattr(ticket, 'locale', None) or 'en'
             with force_locale(locale):
-                cust_subj = _('Ticket #%(id)s updated \u2013 %(subject)s',
-                              id=ticket.id, subject=ticket.subject)
                 notes = [_('Some attachments were too large to send by email. You can view them online.')
                          if files and files.skipped else None,
                          _('You receive this e-mail because you watch this ticket. You can stop '
@@ -1547,7 +1536,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                     message_html=customer_extra_html, note=' '.join(filter(None, notes)),
                     message_label=_('Message from the customer:') if from_customer else None)
             send_email(
-                subject=f"[{app.config['APP_NAME']}] {cust_subj}",
+                subject=_ticket_subject(ticket),
                 recipients=[w.customer.email],
                 body_text=cust_body,
                 body_html=cust_html,
@@ -1572,8 +1561,7 @@ def notify_mentions(ticket, mentioned_usernames, sender_id, message=None):
         return
     with _staff_locale():
         content = _ticket_mail(
-            ticket, _('You were mentioned \u2013 Ticket #%(id)s: %(subject)s',
-                      id=ticket.id, subject=ticket.subject),
+            ticket,
             _('You were mentioned in a message.'), content=message)
     for username in set(mentioned_usernames):
         emp = Employee.query.filter_by(username=username, is_active=True).first()
@@ -5923,13 +5911,44 @@ def _run_admin_tests():
                     patch.dict(app.config, BABEL_DEFAULT_LOCALE='de'):
                 notify_assignee_assigned(ticket, current_user)
             sent = mock_send.call_args.kwargs
-            assert 'Ihnen zugewiesen' in sent['subject'] and 'Ticket ansehen' in sent['body_html'], sent
+            assert 'zugewiesen' in sent['body_html'] and 'Ticket ansehen' in sent['body_html'], sent
+            assert sent['subject'] == _ticket_subject(ticket), sent['subject']
             steps.add('Mails to employees: same layout, default language ✓')
             return 'pass', 'Mails have a formatted and a plain version', steps
         except Exception as e:
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
     check('Email', 'Mail layout', customer_mail)
+
+    def mail_subject():
+        def body(t, steps):
+            name = app.config['APP_NAME']
+            assert _ticket_subject(t) == f'[{name}] {t.subject} (#{t.id})', _ticket_subject(t)
+            assert _tagged_ticket('AW: ' + _ticket_subject(t)) == t
+            steps.add('Without a project: title and number; the answer is matched ✓')
+            group = Group(name=f'[test] C# (#1) {uuid.uuid4().hex[:8]}')
+            db.session.add(group)
+            db.session.commit()
+            try:
+                t.group = group
+                t.subject = 'Frage zu Ticket #1 (#2) ' + 'x' * 176
+                db.session.commit()
+                subject = _ticket_subject(t)
+                assert subject == f'[{name}] {t.subject} ({group.name} #{t.id})', subject
+                assert len(subject) > 200 and _tagged_ticket('Re: ' + subject) == t
+                steps.add('With a project and a long title holding other numbers ✓')
+                t.subject = 'Fehler (#1)'
+                db.session.commit()
+                assert _tagged_ticket(f'Re: [{name}] Status changed - Ticket #{t.id}: {t.subject}') == t
+                steps.add('Answers to mails with the earlier subject are still matched ✓')
+                return 'pass', 'Mail subjects name project and number', steps
+            finally:
+                t.group = None
+                db.session.delete(group)
+                db.session.commit()
+                steps.cleanup('Sentinel project deleted')
+        return _with_ticket('Subject self-test', body)
+    check('Email', 'Subject of ticket mails', mail_subject)
 
     def sent_copy():
         from unittest.mock import patch, MagicMock
@@ -8298,7 +8317,7 @@ def _run_admin_tests():
                     mail_ = _watcher_mail(t, 'message', msg)
                     assert internal not in mail_['body'] and 'Sentinel note' in mail_['body']
                     steps.add('Answer to the customer: not marked as internal ✓')
-                    mail_ = _ticket_mail(t, 'x', 'x', content=t)
+                    mail_ = _ticket_mail(t, 'x', content=t)
                     assert 'Sentinel description' in mail_['body_text']
                     steps.add('New ticket: description in the mail ✓')
                 return 'pass', 'Mails to employees contain the text', steps
@@ -10356,10 +10375,20 @@ def _html_body_to_text(body_html):
 
 
 def _tagged_ticket(subject):
-    """The ticket whose number stands behind our tag in a subject, or None."""
+    """The ticket a subject with our tag names, or None."""
     tag = re.escape(f"[{app.config['APP_NAME']}]")
-    match = re.search(tag + r'[^#]{0,80}#(\d{1,9})\b', subject or '', re.IGNORECASE)
-    return db.session.get(Ticket, int(match.group(1))) if match else None
+    subject = ' '.join((subject or '').split())
+    # "[App] Title (Project #12)"
+    last = re.search(tag + r' .*#(\d{1,9})\)$', subject, re.IGNORECASE)
+    # "[App] ... #12: Title", the form of earlier mails
+    first = re.search(tag + r'[^#]{0,80}#(\d{1,9})\b', subject, re.IGNORECASE)
+    if first:
+        ticket = db.session.get(Ticket, int(first.group(1)))
+        # both fit where a title holds such a number: an earlier mail ends with
+        # the title of the ticket it names first
+        if ticket and (not last or subject.endswith(' '.join(ticket.subject.split()))):
+            return ticket
+    return db.session.get(Ticket, int(last.group(1))) if last else None
 
 
 def _staff_replied_ticket(from_addr, subject):
@@ -10644,7 +10673,7 @@ def _add_outreach_ticket(employee, customer, subject, body_html, received=None):
     commits). Returns the ticket and that message."""
     when = received or datetime.utcnow()
     note = f'<p><em>Per E-Mail von {escape(employee.email)} begonnen</em></p>'
-    ticket = Ticket(submitter_email=customer, subject=subject, body=note, status='open',
+    ticket = Ticket(submitter_email=customer, subject=subject[:200], body=note, status='open',
                     locale=_ticket_locale(subject, body_html),
                     created_at=when, updated_at=when)
     db.session.add(ticket)
@@ -10703,7 +10732,7 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
         ticket, target = _add_outreach_ticket(employee, customer, subject, body_html,
                                               received)
     else:
-        ticket = Ticket(submitter_email=from_addr, subject=subject, body=body_html,
+        ticket = Ticket(submitter_email=from_addr, subject=subject[:200], body=body_html,
                         status='open', locale=_ticket_locale(subject, body_html),
                         created_at=received or datetime.utcnow(),
                         updated_at=received or datetime.utcnow())
@@ -10901,7 +10930,7 @@ def _process_imap_inbox():
                 def process():
                     from_addr = _email_lib.utils.parseaddr(msg.get('From', ''))[1].lower().strip()
                     subject = _decode_mime_words(msg.get('Subject', '')).strip() or '(No Subject)'
-                    subject = ' '.join(subject.split())[:200]
+                    subject = ' '.join(subject.split())
                     body_html = _extract_email_body(msg)
                     return _store_inbound_mail(
                         key, from_addr, subject, body_html, msg.items(),
@@ -11253,7 +11282,7 @@ def _store_graph_message(key, msg, url, headers, **options):
     if _inbound_done(key):
         return None
     from_addr = _graph_sender(msg)
-    subject = (msg.get('subject') or '(No Subject)').strip()[:200]
+    subject = (msg.get('subject') or '(No Subject)').strip()
     text, unique, mail_headers = _graph_details(url, headers)
     conversation = msg.get('conversationId')
     return _store_inbound_mail(
