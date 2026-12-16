@@ -534,6 +534,33 @@ def _run_admin_tests():
         return _with_ticket('Status mail wording self-test', body)
     check('Email', 'Status mail is announced only if sent', status_mail_question)
 
+    def activity_entries():
+        def body(t, steps):
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            core.log_event(t, 'status', from_value='in_progress', to_value='resolved',
+                           actor_id=current_user.id)
+            core.log_event(t, 'edit', actor_id=current_user.id)
+            db.session.commit()
+            view = current_user.get_pref('dashboard_view', 'all')
+            if view != 'all':                       # make it show in the admin's own view
+                db.session.add(Assignment(ticket_id=t.id, employee_id=current_user.id))
+                db.session.add(TicketWatch(ticket_id=t.id, employee_id=current_user.id))
+                db.session.commit()
+            with app.app_context():
+                page = c.get('/dashboard', query_string={'view': view}).get_data(as_text=True)
+            with app.test_request_context():
+                title = f"{core.status_label('in_progress')} → {core.status_label('resolved')} · {current_user.username}"
+                edited = _('edited the ticket')
+            assert f'data-title="{escape(title)}"' in page, 'Previous status missing'
+            assert edited in page.split('class="dash-feed"')[1], 'Edit not described'
+            steps.add('Tooltip names the previous status, edits are described ✓')
+            return 'pass', 'Entries of the recent activity are complete', steps
+        return _with_ticket('Activity self-test', body)
+    check('Tickets: Overview', 'Recent activity entries', activity_entries)
+
     def sent_copy():
         from unittest.mock import patch, MagicMock
         steps = Steps()

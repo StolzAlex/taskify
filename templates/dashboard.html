@@ -556,6 +556,8 @@
         <li class="list-group-item feed-event d-flex gap-2">
             {% if ev.event_type == 'status' %}
               <i class="bi bi-arrow-repeat text-warning flex-shrink-0"></i>
+            {% elif ev.event_type == 'edit' %}
+              <i class="bi bi-pencil text-muted flex-shrink-0"></i>
             {% elif ev.event_type == 'assignment' %}
               <i class="bi bi-person-check text-primary flex-shrink-0"></i>
             {% elif ev.event_type == 'group' %}
@@ -592,10 +594,13 @@
             {% else %}
               {% set who = ev.actor.username if ev.actor else _('System') %}
             {% endif %}
-            <div class="feed-text flex-grow-1">
+            <div class="feed-text flex-grow-1"{% if ev.event_type == 'status' %}
+                 data-title="{{ status_label(ev.from_value) }} → {{ status_label(ev.to_value) }} · {{ who }}"{% endif %}>
               {# what comes first: a narrow column cuts off the name, not the action #}
               {% if ev.event_type == 'status' %}
                 → {{ status_label(ev.to_value) }}
+              {% elif ev.event_type == 'edit' %}
+                {{ _('edited the ticket') }}
               {% elif ev.event_type == 'assignment' %}
                 {% if not ev.to_value %}{{ _('removed assignment') }}
                 {% elif ev.to_value == who %}{{ _('took over') }}
@@ -637,7 +642,7 @@
     </div>
     <script>
       // the whole entry for one which is cut off
-      document.querySelectorAll('.dash-feed .feed-text').forEach(e => { e.title = e.textContent.replace(/\s+/g, ' ').trim(); });
+      document.querySelectorAll('.dash-feed .feed-text').forEach(e => { e.title = e.dataset.title || e.textContent.replace(/\s+/g, ' ').trim(); });
     </script>
   </div><!-- /dash-feed -->
 
