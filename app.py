@@ -2659,13 +2659,26 @@ def change_status(ticket_id):
     log_event(ticket, 'status', from_value=old_status, to_value=new_status,
               actor_id=current_user.id)
     db.session.commit()
-    mails.notify_submitter_update(ticket)
+    # '1' or '0' as ticked in the question; without it the configuration decides
+    choice = request.form.get('notify_submitter')
+    if choice not in ('0', '1') or mails.status_mail_choice(ticket) is None:
+        choice = None
+        mails.notify_submitter_update(ticket)
+    elif choice == '1':       # also while automatic mails are off
+        chosen = mails._customer_auto_mails_override.set(True)
+        try:
+            mails.notify_submitter_update(ticket)
+        finally:
+            mails._customer_auto_mails_override.reset(chosen)
     mails.notify_watchers(
         ticket,
         **mails._watcher_mail(ticket, 'status'),
         exclude_employee_id=current_user.id,
     )
     flash(_('Status changed to %(status)s.', status=status_label(new_status)), 'success')
+    if choice:
+        flash(_('The submitter is notified by e-mail.') if choice == '1'
+              else _('The submitter gets no e-mail about it.'), 'info')
     return redirect(back)
 
 

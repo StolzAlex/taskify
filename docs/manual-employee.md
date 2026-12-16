@@ -110,7 +110,7 @@ Use the *Change Status* panel in the sidebar.
 | Resolved | Fixed — awaiting confirmation from submitter |
 | Closed | Fully closed, no further action expected |
 
-Every status change sends an update email to the submitter.
+The question before a status change has a box **Notify the submitter by e-mail**. It is ticked if status e-mails are sent automatically (contacts: only if switched on in the configuration); untick or tick it to decide for this change.
 
 ---
 

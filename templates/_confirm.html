@@ -9,6 +9,10 @@
           <div>
             <h5 class="modal-title mb-1" id="listConfirmTitle">{{ _('Confirm change') }}</h5>
             <p class="mb-0 text-muted" id="listConfirmText"></p>
+            <div class="form-check mt-3 d-none" id="listConfirmMail">
+              <input class="form-check-input" type="checkbox" id="listConfirmMailBox" autocomplete="off">
+              <label class="form-check-label" for="listConfirmMailBox">{{ _('Notify the submitter by e-mail') }}</label>
+            </div>
           </div>
         </div>
       </div>
@@ -22,17 +26,27 @@
 <script>
   // Styled dialog instead of the browser's: resolves true only on "Confirm".
   // May only be called once Bootstrap has been loaded.
-  function askConfirm(message) {
+  // A form with data-offer-mail also asks whether the submitter is to get a mail;
+  // "1" ticks the box beforehand.
+  function askConfirm(message, form) {
     const el = document.getElementById('listConfirm');
     const modal = bootstrap.Modal.getOrCreateInstance(el);
     return new Promise(resolve => {
       let answer = false;
       const ok = document.getElementById('listConfirmOk');
       document.getElementById('listConfirmText').textContent = message;
+      const offer = !!form && 'offerMail' in form.dataset;
+      const box = document.getElementById('listConfirmMailBox');
+      box.checked = offer && form.dataset.offerMail === '1';
+      document.getElementById('listConfirmMail').classList.toggle('d-none', !offer);
       const onOk = () => { answer = true; modal.hide(); };
       ok.addEventListener('click', onOk);
       el.addEventListener('hidden.bs.modal', () => {
         ok.removeEventListener('click', onOk);
+        if (answer && offer) {
+          form.append(Object.assign(document.createElement('input'),
+                                    { type: 'hidden', name: 'notify_submitter', value: box.checked ? '1' : '0' }));
+        }
         resolve(answer);
       }, { once: true });
       modal.show();
