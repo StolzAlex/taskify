@@ -57,12 +57,18 @@ def _flask_mail_sender(author=None):
     return f'"{quoted}" <{address}>'
 
 
+def thread_key(ticket):
+    """What the mails of a ticket refer to (``_thread_headers``), without the
+    domain. Answers carry it, which proves the ticket (``_referenced_ticket``)."""
+    return f'ticket-{hashlib.sha256(ticket.token.encode()).hexdigest()[:24]}'
+
+
 def _thread_headers(ticket):
     """Makes mail programs show all mails of a ticket as one thread, also after
     its subject changed: each one refers to the same first message, which was
     never sent. Built from the token, so it is unique and does not give it away."""
     domain = mail_sender()[1].rpartition('@')[2] or 'taskify.invalid'
-    first = f'<ticket-{hashlib.sha256(ticket.token.encode()).hexdigest()[:24]}@{domain}>'
+    first = f'<{thread_key(ticket)}@{domain}>'
     return {'In-Reply-To': first, 'References': first}
 
 
@@ -317,10 +323,10 @@ def _staff_locale():
 
 def _ticket_subject(ticket):
     """The subject of every mail about a ticket, the same whatever happened, so
-    that mail programs keep the thread together. Answers are matched by the app
-    name in front and the number at the end (``_tagged_ticket``)."""
-    project = f'{ticket.group.name} ' if ticket.group else ''
-    return f"[{app.config['APP_NAME']}] {ticket.subject} ({project}#{ticket.id})"
+    that mail programs keep the thread together. Answers are matched by the number
+    and either the mail headers or the title after it (``_tagged_ticket``)."""
+    project = f' ({ticket.group.name})' if ticket.group else ''
+    return f"#{ticket.id} {ticket.subject}{project}"
 
 
 def _ticket_mail(ticket, intro, status=False, details=(), content=None):

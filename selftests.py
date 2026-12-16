@@ -463,9 +463,11 @@ def _run_admin_tests():
     def mail_subject():
         def body(t, steps):
             name = app.config['APP_NAME']
-            assert mails._ticket_subject(t) == f'[{name}] {t.subject} (#{t.id})', mails._ticket_subject(t)
+            assert mails._ticket_subject(t) == f'#{t.id} {t.subject}', mails._ticket_subject(t)
             assert inbound._tagged_ticket('AW: ' + mails._ticket_subject(t)) == t
-            steps.add('Without a project: title and number; the answer is matched ✓')
+            assert inbound._tagged_ticket(f'AW: [EXTERN] #{t.id} {t.subject}') == t
+            assert not inbound._tagged_ticket(f'Re: #{t.id} Something else')
+            steps.add('Without a project: number and title; the answer is matched ✓')
             group = Group(name=f'[test] C# (#1) {uuid.uuid4().hex[:8]}')
             db.session.add(group)
             db.session.commit()
@@ -474,14 +476,15 @@ def _run_admin_tests():
                 t.subject = 'Frage zu Ticket #1 (#2) ' + 'x' * 176
                 db.session.commit()
                 subject = mails._ticket_subject(t)
-                assert subject == f'[{name}] {t.subject} ({group.name} #{t.id})', subject
+                assert subject == f'#{t.id} {t.subject} ({group.name})', subject
                 assert len(subject) > 200 and inbound._tagged_ticket('Re: ' + subject) == t
                 steps.add('With a project and a long title holding other numbers ✓')
+                assert inbound._tagged_ticket(f'Re: [{name}] {t.subject} ({group.name} #{t.id})') == t
                 t.subject = 'Fehler (#1)'
                 db.session.commit()
                 assert inbound._tagged_ticket(f'Re: [{name}] Status changed - Ticket #{t.id}: {t.subject}') == t
                 steps.add('Answers to mails with the earlier subject are still matched ✓')
-                return 'pass', 'Mail subjects name project and number', steps
+                return 'pass', 'Mail subjects name number and project', steps
             finally:
                 t.group = None
                 db.session.delete(group)
@@ -503,6 +506,16 @@ def _run_admin_tests():
             assert first['References'] == second['References'] == first['In-Reply-To'], (first, second)
             assert t.token not in first['References']
             steps.add('Mails of a ticket share one reference, also with a new subject ✓')
+            # the answer to the first mail, after the title has been changed
+            old = f'AW: #{t.id} Title before the change'
+            headers = [('References', first['References'] + ' <answered@example.invalid>')]
+            assert not inbound._tagged_ticket(old)
+            assert inbound._replied_ticket(t.submitter_email, old, headers) == t
+            assert inbound._replied_ticket(t.submitter_email, old,
+                                           [('In-Reply-To', first['In-Reply-To'])]) == t
+            assert not inbound._replied_ticket('stranger@example.invalid', old, headers)
+            assert not inbound._tagged_ticket(old, [('References', '<ticket-0@example.invalid>')])
+            steps.add('Answers are matched by their headers after a new title ✓')
             return 'pass', 'Mail programs can keep the thread together', steps
         return _with_ticket('Thread header self-test', body)
     check('Email', 'Mails of a ticket form one thread', mail_thread)

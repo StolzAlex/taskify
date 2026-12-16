@@ -225,11 +225,35 @@ def _html_body_to_text(body_html):
     return html.unescape(re.sub(r'<[^>]+>', '', text)).strip()
 
 
-def _tagged_ticket(subject):
-    """The ticket a subject with our tag names, or None."""
+def _referenced_ticket(subject, headers):
+    """The ticket named in the subject whose mails this one answers according to
+    its headers, or None. Holds also after the title has been changed."""
+    references = ' '.join(str(value) for name, value in headers
+                          if name.lower() in ('in-reply-to', 'references'))
+    for number in re.findall(r'#(\d{1,9})\b', subject):
+        ticket = db.session.get(Ticket, int(number))
+        if ticket and f'<{mails.thread_key(ticket)}@' in references:
+            return ticket
+    return None
+
+
+def _tagged_ticket(subject, headers=()):
+    """The ticket an answer to one of our mails belongs to, or None."""
+    referenced = _referenced_ticket(subject or '', headers)
+    if referenced:
+        return referenced
     tag = re.escape(f"[{app.config['APP_NAME']}]")
     subject = ' '.join((subject or '').split())
-    # "[App] Title (Project #12)"
+    # "#12 Title (Project)", also after "Re:" and the like. Without a tag of our
+    # own the title has to fit too: others number their mails as well.
+    for found in re.finditer(r'(?:^|[:\]] ?)#(\d{1,9}) ', subject):
+        ticket = db.session.get(Ticket, int(found.group(1)))
+        if ticket:
+            title = ' '.join(ticket.subject.split())
+            rest = subject[found.end():]
+            if rest == title or rest.startswith(title + ' ('):
+                return ticket
+    # Earlier mails: "[App] Title (Project #12)"
     last = re.search(tag + r' .*#(\d{1,9})\)$', subject, re.IGNORECASE)
     # "[App] ... #12: Title", the form of earlier mails
     first = re.search(tag + r'[^#]{0,80}#(\d{1,9})\b', subject, re.IGNORECASE)
@@ -242,15 +266,15 @@ def _tagged_ticket(subject):
     return db.session.get(Ticket, int(last.group(1))) if last else None
 
 
-def _staff_replied_ticket(from_addr, subject):
+def _staff_replied_ticket(from_addr, subject, headers=()):
     """The ticket whose notification an employee answers. Closed tickets count
     too: the mail of an employee does not reopen them."""
-    return _tagged_ticket(subject) if _mail_employee(from_addr) else None
+    return _tagged_ticket(subject, headers) if _mail_employee(from_addr) else None
 
 
-def _watcher_replied_ticket(from_addr, subject):
+def _watcher_replied_ticket(from_addr, subject, headers=()):
     """The open ticket whose notification a watching customer answers."""
-    ticket = _tagged_ticket(subject)
+    ticket = _tagged_ticket(subject, headers)
     if not ticket or ticket.status == 'closed':
         return None
     customer = mails._customer_by_email(from_addr)
@@ -259,13 +283,13 @@ def _watcher_replied_ticket(from_addr, subject):
     return ticket if watching else None
 
 
-def _replied_ticket(from_addr, subject):
+def _replied_ticket(from_addr, subject, headers=()):
     """The ticket a mail answers, or None if it has to become a new ticket.
 
-    The subject must carry our own tag and ticket number, and the sender must be
+    Subject or headers must show one of our mails (``_tagged_ticket``), and the sender
     the person who submitted that ticket: a number alone proves nothing.
     """
-    ticket = _tagged_ticket(subject)
+    ticket = _tagged_ticket(subject, headers)
     if not ticket or not mails._same_person(ticket.submitter_email, from_addr):
         return None
     # A closed ticket stays closed; the mail starts a new one
@@ -561,10 +585,10 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     if customers_only is None:
         customers_only = app.config['INBOUND_CUSTOMERS_ONLY']
     allowed = _sender_allowlist() if customers_only else None
-    replied = (_replied_ticket(from_addr, subject)
+    replied = (_replied_ticket(from_addr, subject, headers)
                or _conversation_ticket(from_addr, conversation, allowed)
-               or _staff_replied_ticket(from_addr, subject)
-               or _watcher_replied_ticket(from_addr, subject))
+               or _staff_replied_ticket(from_addr, subject, headers)
+               or _watcher_replied_ticket(from_addr, subject, headers))
     employee = None if replied or not recipients else _mail_employee(from_addr)
     outsiders = _external_recipients(from_addr, recipients) if employee else []
     # While only customers may have tickets, that applies to the one approached
