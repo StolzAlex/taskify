@@ -978,6 +978,41 @@ def _ai_pick_project(ticket, candidates):
     return next((g for g in candidates if g.name.lower() == answer), None)
 
 
+def _apply_new_ticket_people(ticket):
+    """Assignee and watchers which staff chose on the form for a new ticket.
+
+    Watchers come as "e:<id>" (employee) or "c:<id>" (customer). The same rules
+    apply as on the ticket page; customers cannot watch an internal ticket."""
+    emp = db.session.get(Employee, request.form.get('assignee_id', type=int) or 0)
+    if emp and emp.is_active:
+        db.session.add(Assignment(ticket_id=ticket.id, employee_id=emp.id))
+        log_event(ticket, 'assignment', to_value=emp.username, actor_id=current_user.id)
+    else:
+        emp = None
+    left_out = []
+    for value in dict.fromkeys(request.form.getlist('watchers')):
+        kind, _sep, number = value.partition(':')
+        if kind not in ('e', 'c') or not number.isdecimal():
+            continue
+        person = db.session.get(Employee if kind == 'e' else Customer, int(number))
+        if not person or not person.is_active:
+            continue
+        name = person.username if kind == 'e' else person.name
+        if kind == 'c' and ticket.is_internal:
+            left_out.append(name)
+            continue
+        if kind == 'c' and person.owns(ticket.submitter_email):
+            continue                    # the submitter hears of everything anyway
+        column = 'employee_id' if kind == 'e' else 'customer_id'
+        db.session.add(TicketWatch(ticket_id=ticket.id, **{column: person.id}))
+        log_event(ticket, 'watcher', to_value=name, actor_id=current_user.id)
+    db.session.commit()
+    if left_out:
+        flash(_('Customers cannot watch an internal ticket: %(names)s', names=', '.join(left_out)), 'warning')
+    if emp and emp.id != current_user.id:
+        mails.notify_assignee_assigned(ticket, emp)
+
+
 @app.route('/', methods=['GET', 'POST'])
 @limiter.limit(lambda: app.config['SUBMIT_RATE_LIMIT'], methods=['POST'],
                exempt_when=lambda: current_user.is_authenticated
@@ -993,8 +1028,10 @@ def submit():
     if is_staff:
         all_projects = Group.query.order_by(Group.name).all()
         customers = Customer.query.filter_by(is_active=True).order_by(Customer.name).all()
+        employees = Employee.query.filter_by(is_active=True).order_by(Employee.username).all()
     else:
         all_projects = None
+        employees = []
     customer_projects = list(customer.groups) if customer else []
     if request.method == 'POST':
         on_behalf = request.form.get('on_behalf', '').strip().lower() if is_staff else ''
@@ -1013,10 +1050,10 @@ def submit():
         if not email or not subject or not body:
             error = _('All fields are required.')
         elif on_behalf and not re.fullmatch(r'[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+', on_behalf):
-            error = _('"For whom" needs one e-mail address.')
+            error = _('"On behalf of" needs one e-mail address.')
         if error:
             flash(error, 'danger')
-            return render_template('submit.html', customer=customer, customers=customers,
+            return render_template('submit.html', customer=customer, customers=customers, employees=employees,
                                    domain_projects=inbound._domain_projects() if is_staff else {},
                                    customer_projects=customer_projects,
                                    all_projects=all_projects)
@@ -1046,6 +1083,8 @@ def submit():
         log_event(ticket, 'ticket_created', to_value=submitter_display,
                   actor_id=current_user.id if current_user.is_authenticated else None)
         db.session.commit()
+        if is_staff:          # before the mails: an assigned ticket is not announced to all
+            _apply_new_ticket_people(ticket)
         if not on_behalf:
             mails.notify_submitter_confirmation(ticket)
         elif request.form.get('notify') == '1':
@@ -1069,7 +1108,7 @@ def submit():
             'success'
         )
         return redirect(url_for('submit'))
-    return render_template('submit.html', customer=customer, customers=customers,
+    return render_template('submit.html', customer=customer, customers=customers, employees=employees,
                            customer_projects=customer_projects,
                            domain_projects=inbound._domain_projects() if is_staff else {},
                            all_projects=all_projects)
