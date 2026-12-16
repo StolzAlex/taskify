@@ -426,11 +426,13 @@
 
         <!-- Status -->
         <form method="post" action="{{ url_for('change_status', ticket_id=ticket.id) }}" class="mb-3"
-              data-auto data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail.', id=ticket.id, status='__NAME__') if submitter_gets_status_mail(ticket) else _('Change the status of ticket #%(id)s to “%(status)s”? The submitter gets no e-mail about it; watching employees are notified.', id=ticket.id, status='__NAME__') }}">
+              data-auto {% set mail_choice = status_mail_choice(ticket) %}
+              {% if mail_choice %}data-offer-mail="{{ mail_choice }}"{% endif %}
+              data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter gets no e-mail about it; watching employees are notified.', id=ticket.id, status='__NAME__') if not mail_choice else _('Change the status of ticket #%(id)s to “%(status)s”? Watchers are notified.', id=ticket.id, status='__NAME__') if customer_auto_mails() else _('Change the status of ticket #%(id)s to “%(status)s”? Watching employees are notified.', id=ticket.id, status='__NAME__') }}">
           <label class="form-label small fw-semibold text-muted mb-1">
             {{ _('Status') }}
             <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
-               data-bs-title="{{ _('Open → In Progress → Resolved → Closed. A status change made here sends an e-mail to the submitter.') if submitter_gets_status_mail(ticket) else _('Open → In Progress → Resolved → Closed. The submitter of this ticket gets no e-mail about status changes.') }}"></i>
+               data-bs-title="{{ _('Open → In Progress → Resolved → Closed. A status change made here sends an e-mail to the submitter.') if submitter_gets_status_mail(ticket) else _('Open → In Progress → Resolved → Closed. The submitter gets no automatic e-mail about status changes.') }}"></i>
           </label>
           <select name="status" class="form-select form-select-sm" aria-label="{{ _('Status') }}" autocomplete="off">
             {% for s in status_choices %}
@@ -1356,7 +1358,7 @@ document.querySelectorAll('form[data-auto]').forEach(form => {
     const option = select.options[select.selectedIndex];
     let message = form.dataset.confirm;
     if (!select.value && form.dataset.confirmEmpty) message = form.dataset.confirmEmpty;
-    if (message && !await askConfirm(message.replace('__NAME__', () => option.text.trim()))) {
+    if (message && !await askConfirm(message.replace('__NAME__', () => option.text.trim()), form)) {
       select.value = [...select.options].find(o => o.defaultSelected)?.value ?? select.options[0].value;
       select.classList.remove('ai-filled');
       return;

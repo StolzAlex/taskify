@@ -2930,3 +2930,23 @@ msgstr "Kontakte können kein internes Ticket beobachten: %(names)s"
 
 msgid "\"On behalf of\" needs one e-mail address."
 msgstr "„Im Namen von“ braucht genau eine E-Mail-Adresse."
+
+msgid "The submitter is notified by e-mail."
+msgstr "Der Einreicher wird per E-Mail benachrichtigt."
+
+msgid "Notify the submitter by e-mail"
+msgstr "Einreicher per E-Mail benachrichtigen"
+
+#, python-format
+msgid "Change the status of ticket #%(id)s to “%(status)s”? Watching employees are notified."
+msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Beobachtende Mitarbeiter werden benachrichtigt."
+
+msgid "Open → In Progress → Resolved → Closed. The submitter gets no automatic e-mail about status changes."
+msgstr "Offen → In Bearbeitung → Gelöst → Geschlossen. Der Einreicher bekommt zu Statuswechseln keine automatische E-Mail."
+
+msgid "The submitter gets no e-mail about it."
+msgstr "Der Einreicher bekommt dazu keine E-Mail."
+
+#, python-format
+msgid "Change the status of ticket #%(id)s to “%(status)s”? Watchers are notified."
+msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Beobachter werden benachrichtigt."

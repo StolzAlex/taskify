@@ -446,6 +446,18 @@ def submitter_gets_status_mail(ticket):
     return not _kept_from(ticket, ticket.submitter_email) and _wants_auto_mail(ticket.submitter_email)
 
 
+@app.template_global()
+def status_mail_choice(ticket):
+    """How the question before a status change offers the mail to the submitter:
+    '1' ticked, '0' unticked, None if nothing can be chosen (internal ticket)."""
+    if _kept_from(ticket, ticket.submitter_email):
+        return None
+    return '1' if _wants_auto_mail(ticket.submitter_email) else '0'
+
+
+app.add_template_global(_customer_auto_mails, 'customer_auto_mails')
+
+
 def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
                             extra_html=None):
     if _kept_from(ticket, ticket.submitter_email):

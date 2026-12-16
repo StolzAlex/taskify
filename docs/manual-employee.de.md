@@ -110,7 +110,7 @@ Verwenden Sie das Panel *Status ändern* in der Seitenleiste.
 | Gelöst | Behoben – wartet auf Bestätigung des Einreichers |
 | Geschlossen | Vollständig abgeschlossen, keine weiteren Maßnahmen erwartet |
 
-Jede Statusänderung sendet eine Benachrichtigungs-E-Mail an den Einreicher.
+Die Rückfrage vor einem Statuswechsel hat das Häkchen **Einreicher per E-Mail benachrichtigen**. Es ist gesetzt, wenn Status-Mails automatisch hinausgehen (bei Kontakten nur, wenn in der Konfiguration eingeschaltet); durch An- oder Abwählen entscheiden Sie für diesen Wechsel.
 
 ---
 

@@ -524,8 +524,9 @@ def _run_admin_tests():
                     with app.app_context():
                         page = c.get(f'/tickets/{tid}').get_data(as_text=True)
                     with app.test_request_context():
-                        quiet = _('Open → In Progress → Resolved → Closed. The submitter of this ticket gets no e-mail about status changes.')
+                        quiet = _('Open → In Progress → Resolved → Closed. The submitter gets no automatic e-mail about status changes.')
                     assert (str(escape(quiet)) in page) is not switch, switch
+                    assert f'data-offer-mail="{int(switch)}"' in page, switch
                 finally:
                     mails._customer_auto_mails_override.reset(token)
             steps.add('Question, tooltip and mail agree, with the switch off and on ✓')
@@ -631,6 +632,33 @@ def _run_admin_tests():
         assert '<h1 style=' in shown and '<h3 style=' in shown and shown.count('font-size:16px') == 2, shown
         return 'pass', 'Headings in mails are barely larger than the text', Steps()
     check('Functional: Accounts', 'Heading size in mails', mail_heading_size)
+
+    def status_mail_on_request():
+        from unittest.mock import patch
+
+        def body(t, steps):
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            # (switch, new status, what the box sends, mails to the submitter)
+            cases = ((False, 'in_progress', None, 0), (False, 'resolved', '1', 1),
+                     (True, 'open', '0', 0), (True, 'closed', None, 1))
+            for switch, status, choice, wanted in cases:
+                chosen = mails._customer_auto_mails_override.set(switch)
+                try:
+                    data = {'status': status, **({'notify_submitter': choice} if choice else {})}
+                    with app.app_context(), patch('mails.send_email') as sent:
+                        c.post(f'/tickets/{t.id}/status', data=data)
+                finally:
+                    mails._customer_auto_mails_override.reset(chosen)
+                to_submitter = [x for x in sent.call_args_list
+                                if x.kwargs.get('recipients') == [t.submitter_email]]
+                assert len(to_submitter) == wanted, (switch, status, choice, len(to_submitter))
+            steps.add('The box decides, with the switch off and on ✓')
+            return 'pass', 'Staff choose whether the submitter hears of a status change', steps
+        return _with_ticket('Status mail self-test', body)
+    check('Functional: Accounts', 'Status mail as chosen', status_mail_on_request)
 
     def sent_copy():
         from unittest.mock import patch, MagicMock
