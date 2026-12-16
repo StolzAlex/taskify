@@ -200,6 +200,10 @@ You can filter by any combination of: keyword, status, assignee, date range, and
 
 E-mails to employees about customer replies, new messages, mentions and new tickets contain the text (for a new ticket its description). Internal notes are marked as **internal** there; do not forward such e-mails to customers. Attachments and images are not sent along, you see them in the ticket.
 
+### Publishers
+
+**Publishers** (managers and admins, on the *Customers* page): the company a customer works for. Create it there, then set it on a customer (also for several ticked ones at once) and on its projects. It sorts and labels only; what a customer sees still depends on their projects.
+
 ---
 
 ## 10. Language
