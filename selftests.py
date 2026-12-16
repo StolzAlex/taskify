@@ -654,7 +654,8 @@ def _run_admin_tests():
                 assert db.session.get(Customer, cust.id).publisher_id == pub_id
                 assert db.session.get(Group, group.id).publisher_id == pub_id
                 with app.app_context():
-                    assert name in c.get('/manager/customers').get_data(as_text=True)
+                    page = c.get('/manager/customers').get_data(as_text=True)
+                assert name in page and 'id="publisherFilter"' in page
                 steps.add('Customer and project belong to it ✓')
                 post(f'/manager/publishers/{pub_id}/delete')
                 assert db.session.get(Customer, cust.id).publisher_id is None

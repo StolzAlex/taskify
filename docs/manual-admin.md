@@ -2,7 +2,7 @@
 
 Admins have full access to everything available to managers and employees, plus the capabilities described here.
 
-The **Help** page lets you switch between all four manuals (Employee, Manager, Admin, Customer) using the button group in the top-right corner.
+The **Help** page lets you switch between all four manuals (Employee, Manager, Admin, Contact) using the button group in the top-right corner.
 
 ## Table of Contents
 
@@ -32,7 +32,7 @@ Fill in **Name**, **Email**, and **Password**, then tick *Admin privileges* or *
 | Role | Can do |
 |------|--------|
 | Staff | Handle tickets |
-| Manager | Handle tickets + manage customers and projects + edit staff |
+| Manager | Handle tickets + manage contacts and projects + edit staff |
 | Admin | Full access including employee management and system configuration |
 
 ### AI functions per employee
@@ -116,27 +116,27 @@ MantisBT access levels are mapped to Taskify roles as follows:
 
 | MantisBT level | Taskify role |
 |----------------|--------------|
-| Viewer / Reporter / Updater | Customer |
+| Viewer / Reporter / Updater | Contact |
 | Developer | Staff employee |
 | Project manager | Manager employee |
 
 ### Last login
 
-The preview shows when each user last logged in to MantisBT, those in use first. Accounts blocked in MantisBT are marked; *Alle* leaves them out, and if you import them they are created deactivated and not invited. In Taskify, employees and customers show below their status when the account was last used.
+The preview shows when each user last logged in to MantisBT, those in use first. Accounts blocked in MantisBT are marked; *Alle* leaves them out, and if you import them they are created deactivated and not invited. In Taskify, employees and contacts show below their status when the account was last used.
 
 ### Tickets
 
-The projects of the chosen tickets are created with them, also those disabled in MantisBT. When in doubt, things stay *internal*: private issues become internal tickets (customers neither see them nor get e-mail about them; can be changed on the ticket). Private notes, notes of deleted accounts, *steps to reproduce* and *additional information* become internal notes. The Mantis number is shown on the ticket and can be searched. Import users **before or with** the tickets, otherwise assignees are missing; a second run does not add them. Authors without a Taskify account are named in the note. A dry run also counts which attachments are found; if files are in another folder, enter it as upload path. Each ticket is stored on its own: after an interruption a new run goes on with the rest.
+The projects of the chosen tickets are created with them, also those disabled in MantisBT. When in doubt, things stay *internal*: private issues become internal tickets (contacts neither see them nor get e-mail about them; can be changed on the ticket). Private notes, notes of deleted accounts, *steps to reproduce* and *additional information* become internal notes. The Mantis number is shown on the ticket and can be searched. Import users **before or with** the tickets, otherwise assignees are missing; a second run does not add them. Authors without a Taskify account are named in the note. A dry run also counts which attachments are found; if files are in another folder, enter it as upload path. Each ticket is stored on its own: after an interruption a new run goes on with the rest.
 
 ### Invitations
 
-The import sends **no e-mail** unless **Einladungen verschicken** (send invitations) is ticked. If it is, new employees and managers get a link to set their password at once; customers are never mailed by the import; invite them together under *Customers*: tick them (*Select customers not yet invited*) and choose **Invite selected**. Those already invited or using their account are skipped; send a new link to one of them with the password reset. Invite people later under *Admin → Employees* or *Customers* by resetting their password. Note that employees who were not invited are active too and get notifications, for example about new tickets without a project. Deactivate accounts which should not.
+The import sends **no e-mail** unless **Einladungen verschicken** (send invitations) is ticked. If it is, new employees and managers get a link to set their password at once; contacts are never mailed by the import; invite them together under *Publishers*: tick them (*Select contacts not yet invited*) and choose **Invite selected**. Those already invited or using their account are skipped; send a new link to one of them with the password reset. Invite people later under *Admin → Employees* or *Publishers* by resetting their password. Note that employees who were not invited are active too and get notifications, for example about new tickets without a project. Deactivate accounts which should not.
 
 ### Project handling
 
 - MantisBT projects are imported as Taskify **Projects**.
 - Projects that already exist in Taskify (matched by name) are shown with a *Already exists* badge and pre-unchecked — only new projects are selected by default.
-- Customers are assigned to newly created projects based on their MantisBT project memberships. Memberships for pre-existing projects are left unchanged.
+- Contacts are assigned to newly created projects based on their MantisBT project memberships. Memberships for pre-existing projects are left unchanged.
 
 ### Ticket mapping
 
@@ -192,7 +192,7 @@ Tests are grouped into two categories:
 **Functional tests** — create and immediately delete real records in the database:
 - Ticket CRUD, status transitions, replies, assignment, watching
 - Employee creation, password change, activation toggle
-- Customer creation, group membership, activation toggle
+- Contact creation, group membership, activation toggle
 
 Functional test records use the reserved domain `@taskify-test.invalid` and are purged at the start of each run, so leftover records from aborted runs are cleaned up automatically.
 
@@ -243,7 +243,7 @@ When configured, Taskify polls an IMAP mailbox and routes replies back to the co
 
 1. Every outgoing email to a submitter includes a reply-to address containing the ticket token.
 2. The background thread polls the IMAP mailbox every `IMAP_INTERVAL` seconds.
-3. Matching replies are attached to the ticket as customer messages.
+3. Matching replies are attached to the ticket as contact messages.
 4. Non-matching emails are left in the mailbox (not deleted).
 
 ### Setup
@@ -290,9 +290,9 @@ EOF
 
 Replace the email and password as needed.
 
-### Resetting a customer password
+### Resetting a contact password
 
-Open the customer edit form on the **Customers** page (Admin or Manager), enter a new password, and click **Save**. Leave the password field blank to keep the current password.
+Open the contact edit form on the **Publishers** page (Admin or Manager), enter a new password, and click **Save**. Leave the password field blank to keep the current password.
 
 ### Database and uploads backup
 
@@ -440,4 +440,4 @@ Check: `curl -sI "https://mantis.pubengine.de/view.php?id=00075"` shows `302` an
 
 ## Project by mail domain
 
-When you add a customer or use **New Ticket**, the project is preselected if all customers of the domain are in exactly one and the same project (not for free mail providers or your own domain). Under *Admin → Mail Domains* you can give a domain a project: incoming mails from senders without a project then go into it too. Note that a domain listed there may open tickets without a customer account.
+When you add a contact or use **New Ticket**, the project is preselected if all contacts of the domain are in exactly one and the same project (not for free mail providers or your own domain). Under *Admin → Mail Domains* you can give a domain a project: incoming mails from senders without a project then go into it too. Note that a domain listed there may open tickets without a account.

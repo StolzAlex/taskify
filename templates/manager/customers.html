@@ -1,16 +1,74 @@
 {% extends 'base.html' %}
-{% block title %}{{ _('Customers') }} – {{ app_name }}{% endblock %}
+{% block title %}{{ _('Publishers') }} – {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">{{ _('Customers') }}</h1>
+  <h1 class="h3 mb-0">{{ _('Publishers') }}</h1>
+</div>
+
+<!-- Publishers -->
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-header d-flex justify-content-between align-items-center gap-2">
+        <h6 class="mb-0 flex-shrink-0"><i class="bi bi-building me-1"></i>{{ _('Publishers') }}</h6>
+        <form method="post" action="{{ url_for('create_publisher') }}" class="d-flex gap-2 flex-grow-1 justify-content-end">
+          <input type="text" name="name" class="form-control form-control-sm" style="max-width:220px;" maxlength="120"
+                 placeholder="{{ _('New publisher\u2026') }}" aria-label="{{ _('New publisher\u2026') }}" required>
+          <button type="submit" class="btn btn-sm btn-outline-primary flex-shrink-0">
+            <i class="bi bi-plus-lg me-1"></i>{{ _('Add') }}
+          </button>
+        </form>
+      </div>
+      {% if publishers %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-3">{{ _('Name') }}</th>
+              <th class="text-center">{{ _('Customers') }}</th>
+              <th class="text-center">{{ _('Projects') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pub in publishers %}
+            <tr>
+              <td class="ps-3">
+                <form method="post" action="{{ url_for('rename_publisher', publisher_id=pub.id) }}" class="d-flex gap-2">
+                  <i class="bi bi-building text-muted align-self-center"></i>
+                  <input type="text" name="name" value="{{ pub.name }}" maxlength="120" required
+                         class="form-control form-control-sm" style="max-width:260px;" aria-label="{{ _('Name') }} – {{ pub.name }}">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">{{ _('Save') }}</button>
+                </form>
+              </td>
+              <td class="text-center text-muted small">{{ pub.people|length }}</td>
+              <td class="text-center text-muted small">{{ pub.projects|length }}</td>
+              <td class="text-end pe-3">
+                <form method="post" action="{{ url_for('delete_publisher', publisher_id=pub.id) }}" class="d-inline"
+                      onsubmit="return confirm({{ (_('Delete publisher \"%(name)s\"? Its customers and projects stay, without a publisher.', name=pub.name))|js_attr }})">
+                  <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="{{ _('Delete %(name)s', name=pub.name) }}">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-4">{{ _('No publishers yet.') }}</div>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 <div class="row g-4">
   <!-- Create customer form -->
   <div class="col-lg-4">
     <div class="card shadow-sm">
-      <div class="card-header"><h6 class="mb-0">{{ _('Create Customer') }}</h6></div>
+      <div class="card-header"><h6 class="mb-0"><i class="bi bi-person-plus me-1"></i>{{ _('Create Customer') }}</h6></div>
       <div class="card-body">
         <form method="post">
           <div class="mb-3">
@@ -62,7 +120,16 @@
   <!-- Customer list -->
   <div class="col-lg-8">
     <div class="card shadow-sm">
-      <div class="card-header"><h6 class="mb-0">{{ _('All Customers') }}</h6></div>
+      <div class="card-header d-flex justify-content-between align-items-center gap-2">
+        <h6 class="mb-0"><i class="bi bi-person me-1"></i>{{ _('All Customers') }}</h6>
+        {% if publishers and customers %}
+        <select class="form-select form-select-sm w-auto" id="publisherFilter" aria-label="{{ _('Filter by publisher') }}" autocomplete="off">
+          <option value="">{{ _('All publishers') }}</option>
+          {% for p in publishers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          <option value="none">— {{ _('No publisher') }} —</option>
+        </select>
+        {% endif %}
+      </div>
       <div class="card-body p-0">
         {% if customers %}
         <div class="table-responsive">
@@ -78,20 +145,19 @@
               <th>{{ _('Projects') }}</th>
               <th>{{ _('Status') }}</th>
               <th>{{ _('Created') }}</th>
-              <th>{{ _('Created by') }}</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {% for cust in customers %}
-            <tr class="{{ 'table-danger' if not cust.is_active else '' }}">
+            <tr class="{{ 'table-danger' if not cust.is_active else '' }}" data-publisher="{{ cust.publisher_id or 'none' }}">
                             <td>
                 <input type="checkbox" class="form-check-input chkCustomer"
                        name="chkCustomer" value="{{ cust.id }}"
                        {% if cust.can_be_invited %}data-uninvited{% endif %}
                        onchange="updateBulkBtn('chkCustomer', 'btnDeleteCustomers')">
               </td>
-              <td class="fw-semibold">{{ cust.name }}{% if cust.publisher %}<div class="small fw-normal text-muted">{{ cust.publisher.name }}</div>{% endif %}</td>
+              <td class="fw-semibold"><i class="bi bi-person me-1 text-muted"></i>{{ cust.name }}{% if cust.publisher %}<div class="small fw-normal text-muted"><i class="bi bi-building me-1"></i>{{ cust.publisher.name }}</div>{% endif %}</td>
               <td class="text-muted small">{{ cust.email }}{% for row in cust.other_emails %}<div class="text-muted small">{{ row.email }}</div>{% endfor %}</td>
               <td class="small">
                 {% if cust.groups %}
@@ -115,9 +181,8 @@
                 <div class="small text-muted text-nowrap">{{ _('invited %(date)s', date=cust.invited_at.strftime('%Y-%m-%d')) }}</div>
                 {% endif %}
               </td>
-              <td class="text-muted small">{{ cust.created_at.strftime('%Y-%m-%d') }}</td>
-              <td class="text-muted small">
-                {{ cust.created_by.username if cust.created_by else '—' }}
+              <td class="text-muted small text-nowrap">{{ cust.created_at.strftime('%Y-%m-%d') }}
+                {% if cust.created_by %}<div title="{{ _('Created by') }}">{{ cust.created_by.username }}</div>{% endif %}
               </td>
               <td class="text-nowrap">
                 <button type="button" class="btn btn-sm btn-outline-secondary edit-customer-btn"
@@ -136,13 +201,10 @@
                       action="{{ url_for('toggle_customer', cust_id=cust.id) }}"
                       class="d-inline"
                       onsubmit="return confirm({{ (_('Deactivate %(name)s? They will not be able to log in.', name=cust.name) if cust.is_active else _('Activate %(name)s? This will restore their login access.', name=cust.name))|js_attr }})">
-                  <button type="submit"
+                  {% set toggle = _('Deactivate') if cust.is_active else _('Activate') %}
+                  <button type="submit" title="{{ toggle }}" aria-label="{{ toggle }} – {{ cust.name }}"
                           class="btn btn-sm {{ 'btn-outline-danger' if cust.is_active else 'btn-outline-success' }} ms-1">
-                    {% if cust.is_active %}
-                      <i class="bi bi-person-dash me-1"></i>{{ _('Deactivate') }}
-                    {% else %}
-                      <i class="bi bi-person-check me-1"></i>{{ _('Activate') }}
-                    {% endif %}
+                    <i class="bi {{ 'bi-person-dash' if cust.is_active else 'bi-person-check' }}"></i>
                   </button>
                 </form>
                 <form method="post"
@@ -197,63 +259,6 @@
         </button>
         {% endif %}
       </div>
-      {% endif %}
-    </div>
-  </div>
-</div>
-
-<!-- Publishers -->
-<div class="row g-4 mt-0">
-  <div class="col-12">
-    <div class="card shadow-sm">
-      <div class="card-header d-flex justify-content-between align-items-center gap-2">
-        <h6 class="mb-0 flex-shrink-0"><i class="bi bi-building me-1"></i>{{ _('Publishers') }}</h6>
-        <form method="post" action="{{ url_for('create_publisher') }}" class="d-flex gap-2 flex-grow-1 justify-content-end">
-          <input type="text" name="name" class="form-control form-control-sm" style="max-width:220px;" maxlength="120"
-                 placeholder="{{ _('New publisher\u2026') }}" aria-label="{{ _('New publisher\u2026') }}" required>
-          <button type="submit" class="btn btn-sm btn-outline-primary flex-shrink-0">
-            <i class="bi bi-plus-lg me-1"></i>{{ _('Add') }}
-          </button>
-        </form>
-      </div>
-      {% if publishers %}
-      <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="ps-3">{{ _('Name') }}</th>
-              <th class="text-center">{{ _('Customers') }}</th>
-              <th class="text-center">{{ _('Projects') }}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for pub in publishers %}
-            <tr>
-              <td class="ps-3">
-                <form method="post" action="{{ url_for('rename_publisher', publisher_id=pub.id) }}" class="d-flex gap-2">
-                  <input type="text" name="name" value="{{ pub.name }}" maxlength="120" required
-                         class="form-control form-control-sm" style="max-width:260px;" aria-label="{{ _('Name') }} – {{ pub.name }}">
-                  <button type="submit" class="btn btn-sm btn-outline-secondary">{{ _('Save') }}</button>
-                </form>
-              </td>
-              <td class="text-center text-muted small">{{ pub.people|length }}</td>
-              <td class="text-center text-muted small">{{ pub.projects|length }}</td>
-              <td class="text-end pe-3">
-                <form method="post" action="{{ url_for('delete_publisher', publisher_id=pub.id) }}" class="d-inline"
-                      onsubmit="return confirm({{ (_('Delete publisher \"%(name)s\"? Its customers and projects stay, without a publisher.', name=pub.name))|js_attr }})">
-                  <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="{{ _('Delete %(name)s', name=pub.name) }}">
-                    <i class="bi bi-trash"></i>
-                  </button>
-                </form>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-      <div class="card-body text-center text-muted py-4">{{ _('No publishers yet.') }}</div>
       {% endif %}
     </div>
   </div>
@@ -445,7 +450,7 @@ const newSelect = document.querySelector('select[name="group_ids"]:not(#editGrou
 suggestProject(newSelect?.form.querySelector('input[name="email"]'), newSelect, {{ domain_projects|tojson }});
 
 function toggleAll(cls, checked) {
-  document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = checked; });
+  document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = checked && !cb.closest('tr').hidden; });
   updateBulkBtn(cls, cls === 'chkCustomer' ? 'btnDeleteCustomers' : 'btnDeleteEmployees');
 }
 
@@ -458,14 +463,14 @@ function updateBulkBtn(cls, btnId) {
   var invite = document.getElementById('btnInviteCustomers');
   if (cls === 'chkCustomer' && invite) invite.disabled = !document.querySelector('.chkCustomer[data-uninvited]:checked');
   // Sync header checkbox
-  var all  = document.querySelectorAll('.' + cls);
+  var all  = Array.from(document.querySelectorAll('.' + cls)).filter(function(cb) { return !cb.closest('tr').hidden; });
   var chkd = document.querySelectorAll('.' + cls + ':checked');
   var hdr  = document.getElementById(cls === 'chkCustomer' ? 'chkAllCustomers' : 'chkAllEmployees');
   if (hdr) { hdr.checked = all.length && chkd.length === all.length; hdr.indeterminate = chkd.length && chkd.length < all.length; }
 }
 
 document.getElementById('btnPickUninvited')?.addEventListener('click', function() {
-  document.querySelectorAll('.chkCustomer').forEach(function(cb) { cb.checked = cb.hasAttribute('data-uninvited'); });
+  document.querySelectorAll('.chkCustomer').forEach(function(cb) { cb.checked = cb.hasAttribute('data-uninvited') && !cb.closest('tr').hidden; });
   updateBulkBtn('chkCustomer', 'btnDeleteCustomers');
 });
 
@@ -479,6 +484,15 @@ document.getElementById('inviteForm')?.addEventListener('submit', function(event
     input.type = 'hidden'; input.name = 'ids'; input.value = cb.value;
     this.appendChild(input);
   }, this);
+});
+
+document.getElementById('publisherFilter')?.addEventListener('change', function() {
+  var wanted = this.value;
+  document.querySelectorAll('#customerTable tbody tr').forEach(function(row) {
+    row.hidden = !!wanted && row.dataset.publisher !== wanted;
+    if (row.hidden) row.querySelector('.chkCustomer').checked = false;
+  });
+  updateBulkBtn('chkCustomer', 'btnDeleteCustomers');
 });
 
 document.getElementById('assignForm')?.addEventListener('submit', function() {
@@ -495,7 +509,7 @@ document.getElementById('bulkDeleteCustomerModal') && document.getElementById('b
   inputs.innerHTML = '';
   document.querySelectorAll('.chkCustomer:checked').forEach(function(cb) {
     var row  = cb.closest('tr');
-    var name = row.cells[1].firstChild.textContent.trim();
+    var name = row.cells[1].firstElementChild.nextSibling.textContent.trim();
     var li   = document.createElement('li'); li.textContent = name; list.appendChild(li);
     var inp  = document.createElement('input');
     inp.type = 'hidden'; inp.name = 'ids'; inp.value = cb.value;

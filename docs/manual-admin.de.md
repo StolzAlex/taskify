@@ -2,7 +2,7 @@
 
 Admins haben vollen Zugriff auf alles, was Managern und Mitarbeitern zur Verfügung steht, sowie auf die hier beschriebenen Funktionen.
 
-Die **Hilfe**-Seite ermöglicht das Wechseln zwischen allen vier Handbüchern (Mitarbeiter, Manager, Admin, Kunden) über die Schaltflächengruppe oben rechts.
+Die **Hilfe**-Seite ermöglicht das Wechseln zwischen allen vier Handbüchern (Mitarbeiter, Manager, Admin, Kontakte) über die Schaltflächengruppe oben rechts.
 
 ## Inhaltsverzeichnis
 
@@ -31,7 +31,7 @@ Füllen Sie **Name**, **E-Mail** und **Passwort** aus und setzen Sie bei Bedarf 
 | Rolle | Kann |
 |-------|------|
 | Staff | Tickets bearbeiten |
-| Manager | Tickets bearbeiten + Kunden und Projekte verwalten + Staff bearbeiten |
+| Manager | Tickets bearbeiten + Kontakte und Projekte verwalten + Staff bearbeiten |
 | Admin | Vollzugriff inkl. Mitarbeiterverwaltung und Systemkonfiguration |
 
 ### KI-Funktionen je Mitarbeiter
@@ -115,27 +115,27 @@ MantisBT-Zugriffsebenen werden wie folgt auf Taskify-Rollen abgebildet:
 
 | MantisBT-Ebene | Taskify-Rolle |
 |----------------|---------------|
-| Betrachter / Melder / Aktualisierer | Kunde |
+| Betrachter / Melder / Aktualisierer | Kontakt |
 | Entwickler | Mitarbeiter (Staff) |
 | Projektleiter | Manager |
 
 ### Letzte Anmeldung
 
-Die Vorschau zeigt je Nutzer, wann er sich zuletzt in MantisBT angemeldet hat, die aktiven zuerst. In MantisBT gesperrte Konten sind als *Gesperrt* markiert; *Alle* wählt sie nicht mit aus, und wenn Sie sie importieren, werden sie deaktiviert angelegt und nicht eingeladen. In Taskify selbst steht bei Mitarbeitern und Kunden unter dem Status, wann das Konto zuletzt benutzt wurde.
+Die Vorschau zeigt je Nutzer, wann er sich zuletzt in MantisBT angemeldet hat, die aktiven zuerst. In MantisBT gesperrte Konten sind als *Gesperrt* markiert; *Alle* wählt sie nicht mit aus, und wenn Sie sie importieren, werden sie deaktiviert angelegt und nicht eingeladen. In Taskify selbst steht bei Mitarbeitern und Kontakten unter dem Status, wann das Konto zuletzt benutzt wurde.
 
 ### Tickets
 
-Die Projekte der gewählten Tickets werden mit angelegt, auch in MantisBT deaktivierte. Im Zweifel gilt *intern*: Private Tickets werden interne Tickets (Kunden sehen sie nicht und bekommen dazu keine E-Mails; am Ticket umschaltbar). Private Notizen, Notizen gelöschter Konten sowie *Schritte zur Reproduktion* und *Zusätzliche Informationen* werden interne Notizen. Die Mantis-Nummer steht am Ticket und ist suchbar. Importieren Sie Nutzer **vor oder mit** den Tickets, sonst fehlen Bearbeiter; ein zweiter Lauf trägt sie nicht nach. Autoren ohne Konto in Taskify werden in der Notiz genannt. Der Testlauf zählt auch, welche Anhänge gefunden werden; liegen Dateien in einem anderen Ordner, geben Sie ihn als Upload-Pfad an. Jedes Ticket wird einzeln gespeichert: Nach einem Abbruch setzt ein neuer Lauf mit den übrigen fort.
+Die Projekte der gewählten Tickets werden mit angelegt, auch in MantisBT deaktivierte. Im Zweifel gilt *intern*: Private Tickets werden interne Tickets (Kontakte sehen sie nicht und bekommen dazu keine E-Mails; am Ticket umschaltbar). Private Notizen, Notizen gelöschter Konten sowie *Schritte zur Reproduktion* und *Zusätzliche Informationen* werden interne Notizen. Die Mantis-Nummer steht am Ticket und ist suchbar. Importieren Sie Nutzer **vor oder mit** den Tickets, sonst fehlen Bearbeiter; ein zweiter Lauf trägt sie nicht nach. Autoren ohne Konto in Taskify werden in der Notiz genannt. Der Testlauf zählt auch, welche Anhänge gefunden werden; liegen Dateien in einem anderen Ordner, geben Sie ihn als Upload-Pfad an. Jedes Ticket wird einzeln gespeichert: Nach einem Abbruch setzt ein neuer Lauf mit den übrigen fort.
 
 ### Einladungen
 
-Der Import verschickt **keine E-Mails**, solange das Häkchen **Einladungen verschicken** nicht gesetzt ist. Mit Häkchen erhalten neu angelegte Mitarbeiter und Manager sofort einen Link zum Setzen ihres Passworts; Kunden werden beim Import nie angeschrieben; laden Sie sie gesammelt unter *Kunden* ein: markieren (*Noch nicht Eingeladene markieren*) und **Ausgewählte einladen**. Wer schon eingeladen ist oder das Konto benutzt, wird dabei übersprungen; einen neuen Link schicken Sie einzeln über das Zurücksetzen des Passworts. Später laden Sie einzelne Personen unter *Admin → Mitarbeiter* bzw. *Kunden* über das Zurücksetzen des Passworts ein. Beachten Sie: Auch nicht eingeladene Mitarbeiter sind aktiv und erhalten Benachrichtigungen, etwa über neue Tickets ohne Projekt. Deaktivieren Sie Konten, die das nicht sollen.
+Der Import verschickt **keine E-Mails**, solange das Häkchen **Einladungen verschicken** nicht gesetzt ist. Mit Häkchen erhalten neu angelegte Mitarbeiter und Manager sofort einen Link zum Setzen ihres Passworts; Kontakte werden beim Import nie angeschrieben; laden Sie sie gesammelt unter *Verlage* ein: markieren (*Noch nicht Eingeladene markieren*) und **Ausgewählte einladen**. Wer schon eingeladen ist oder das Konto benutzt, wird dabei übersprungen; einen neuen Link schicken Sie einzeln über das Zurücksetzen des Passworts. Später laden Sie einzelne Personen unter *Admin → Mitarbeiter* bzw. *Verlage* über das Zurücksetzen des Passworts ein. Beachten Sie: Auch nicht eingeladene Mitarbeiter sind aktiv und erhalten Benachrichtigungen, etwa über neue Tickets ohne Projekt. Deaktivieren Sie Konten, die das nicht sollen.
 
 ### Projektverwaltung
 
 - MantisBT-Projekte werden als Taskify-**Projekte** importiert.
 - Projekte, die in Taskify bereits existieren (Abgleich per Name), werden mit dem Badge *Bereits vorhanden* markiert und standardmäßig abgewählt – nur neue Projekte sind vorausgewählt.
-- Kunden werden anhand ihrer MantisBT-Projektmitgliedschaften den neu erstellten Projekten zugewiesen. Mitgliedschaften für bereits vorhandene Projekte bleiben unverändert.
+- Kontakte werden anhand ihrer MantisBT-Projektmitgliedschaften den neu erstellten Projekten zugewiesen. Mitgliedschaften für bereits vorhandene Projekte bleiben unverändert.
 
 ### Ticket-Zuordnung
 
@@ -191,7 +191,7 @@ Tests sind in zwei Kategorien unterteilt:
 **Funktionale Tests** — erstellen und löschen sofort echte Datenbankeinträge:
 - Ticket CRUD, Statusübergänge, Antworten, Zuweisung, Beobachten
 - Mitarbeiter erstellen, Passwort ändern, Aktivierung umschalten
-- Kunden erstellen, Gruppenzugehörigkeit, Aktivierung umschalten
+- Kontakt anlegen, Gruppenzugehörigkeit, Aktivierung umschalten
 
 Testdatensätze verwenden die reservierte Domain `@taskify-test.invalid` und werden zu Beginn jedes Durchlaufs bereinigt.
 
@@ -242,7 +242,7 @@ Bei entsprechender Konfiguration fragt Taskify ein IMAP-Postfach ab und leitet A
 
 1. Jede ausgehende E-Mail an einen Einreicher enthält eine Antwort-Adresse mit dem Ticket-Token.
 2. Der Hintergrund-Thread fragt das IMAP-Postfach alle `IMAP_INTERVAL` Sekunden ab.
-3. Passende Antworten werden als Kundennachricht an das Ticket angehängt.
+3. Passende Antworten werden als Nachricht des Kontakts an das Ticket angehängt.
 4. Nicht passende E-Mails werden im Postfach belassen (nicht gelöscht).
 
 ### Einrichtung
@@ -289,9 +289,9 @@ EOF
 
 Ersetzen Sie E-Mail und Passwort nach Bedarf.
 
-### Kundenpasswort zurücksetzen
+### Passwort eines Kontakts zurücksetzen
 
-Öffnen Sie das Kundenbearbeitungsformular auf der Seite **Kunden** (Admin oder Manager), geben Sie ein neues Passwort ein und klicken Sie auf **Speichern**. Lassen Sie das Passwortfeld leer, um das aktuelle Passwort beizubehalten.
+Öffnen Sie das Formular zum Bearbeiten des Kontakts auf der Seite **Verlage** (Admin oder Manager), geben Sie ein neues Passwort ein und klicken Sie auf **Speichern**. Lassen Sie das Passwortfeld leer, um das aktuelle Passwort beizubehalten.
 
 ### Datenbank- und Anhänge-Backup
 
@@ -439,4 +439,4 @@ Prüfen: `curl -sI "https://mantis.pubengine.de/view.php?id=00075"` zeigt `302` 
 
 ## Projekt nach Mail-Domain
 
-Beim Anlegen eines Kunden und bei **Neues Ticket** wird das Projekt vorausgewählt, wenn alle Kunden der Domain in genau demselben Projekt sind (nicht bei Freemail-Anbietern und der eigenen Domain). Unter *Admin → Mail-Domains* können Sie einer Domain ein Projekt geben: Dann landen auch eingehende Mails von Absendern ohne Projekt darin. Beachten Sie, dass eine dort eingetragene Domain Tickets auch ohne Kundenkonto eröffnen darf.
+Beim Anlegen eines Kontakts und bei **Neues Ticket** wird das Projekt vorausgewählt, wenn alle Kontakte der Domain in genau demselben Projekt sind (nicht bei Freemail-Anbietern und der eigenen Domain). Unter *Admin → Mail-Domains* können Sie einer Domain ein Projekt geben: Dann landen auch eingehende Mails von Absendern ohne Projekt darin. Beachten Sie, dass eine dort eingetragene Domain Tickets auch ohne Konto eröffnen darf.

@@ -1,8 +1,8 @@
-# Taskify – Kundenhandbuch
+# Taskify – Handbuch für Kontakte
 
 ## Anmelden
 
-Rufen Sie die vom Support-Team bereitgestellte Portal-URL auf und klicken Sie auf **Kunden-Login**. Geben Sie Ihre E-Mail-Adresse und Ihr Passwort ein.
+Rufen Sie die vom Support-Team bereitgestellte Portal-URL auf und klicken Sie auf **Portal-Anmeldung**. Geben Sie Ihre E-Mail-Adresse und Ihr Passwort ein.
 
 ---
 

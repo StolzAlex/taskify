@@ -1,8 +1,8 @@
-# Taskify – Customer Guide
+# Taskify – Contact Guide
 
 ## Logging In
 
-Go to the portal URL provided by your support team and click **Customer Login**. Enter your email address and password.
+Go to the portal URL provided by your support team and click **Portal Login**. Enter your email address and password.
 
 ---
 
