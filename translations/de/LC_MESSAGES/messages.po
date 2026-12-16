@@ -226,7 +226,7 @@ msgstr "Das Passwort muss mindestens ein Sonderzeichen enthalten."
 
 #: app.py:155
 msgid "Please log in to your customer account."
-msgstr "Bitte melden Sie sich bei Ihrem Kundenkonto an."
+msgstr "Bitte melden Sie sich bei Ihrem Konto an."
 
 #: app.py:305
 #, python-format
@@ -361,26 +361,26 @@ msgstr "Ein Einrichtungslink wurde an %(email)s gesendet."
 #: app.py:1127
 #, python-format
 msgid "Customer \"%(name)s\" activated."
-msgstr "Kunde \"%(name)s\" aktiviert."
+msgstr "Kontakt \"%(name)s\" aktiviert."
 
 #: app.py:1129
 #, python-format
 msgid "Customer \"%(name)s\" deactivated."
-msgstr "Kunde \"%(name)s\" deaktiviert."
+msgstr "Kontakt \"%(name)s\" deaktiviert."
 
 #: app.py:1141
 #, python-format
 msgid "Customer \"%(name)s\" deleted."
-msgstr "Kunde \"%(name)s\" gelöscht."
+msgstr "Kontakt \"%(name)s\" gelöscht."
 
 #: app.py:1151
 msgid "No customers selected."
-msgstr "Keine Kunden ausgewählt."
+msgstr "Keine Kontakte ausgewählt."
 
 #: app.py:1158
 #, python-format
 msgid "%(n)d customer(s) deleted."
-msgstr "%(n)d Kunde(n) gelöscht."
+msgstr "%(n)d Kontakt(e) gelöscht."
 
 #: app.py:1168
 msgid "Project name is required."
@@ -488,7 +488,7 @@ msgstr "%(name)s als Beobachter hinzugefügt."
 
 #: app.py:1909
 msgid "Invalid customer."
-msgstr "Ungültiger Kunde."
+msgstr "Ungültiger Kontakt."
 
 #: app.py:1931
 msgid "Watcher removed."
@@ -598,7 +598,7 @@ msgstr "Mitarbeiter \"%(name)s\" aktualisiert."
 #: app.py:2433
 #, python-format
 msgid "Customer \"%(name)s\" updated."
-msgstr "Kunde \"%(name)s\" aktualisiert."
+msgstr "Kontakt \"%(name)s\" aktualisiert."
 
 #: app.py:2445 app.py:2457
 #, python-format
@@ -643,12 +643,12 @@ msgstr "Ansicht jetzt als %(role)s. Mit „Zurück zur Administration“ wechsel
 
 #: app.py:2526
 msgid "Please select a valid customer."
-msgstr "Bitte wählen Sie einen gültigen Kunden."
+msgstr "Bitte wählen Sie einen gültigen Kontakt."
 
 #: app.py:2530
 #, python-format
 msgid "Now viewing as customer: %(name)s. Use \"Return to Admin\" to switch back."
-msgstr "Ansicht jetzt als Kunde %(name)s. Mit „Zurück zur Administration“ wechseln Sie zurück."
+msgstr "Ansicht jetzt als Kontakt %(name)s. Mit „Zurück zur Administration“ wechseln Sie zurück."
 
 #: app.py:2536
 msgid "Returned to admin view."
@@ -680,9 +680,8 @@ msgid "Employee Manual"
 msgstr "Mitarbeiter"
 
 #: app.py:3837
-#, fuzzy
 msgid "Manager Manual"
-msgstr "Kundenhandbuch"
+msgstr "Manager-Handbuch"
 
 #: app.py:3838
 msgid "Admin Manual"
@@ -690,7 +689,7 @@ msgstr ""
 
 #: app.py:3839 app.py:4670
 msgid "Customer Manual"
-msgstr "Kundenhandbuch"
+msgstr "Handbuch für Kontakte"
 
 #: app.py:4627
 #, python-format
@@ -700,7 +699,7 @@ msgstr "%(n)d Ticket(s) gelöscht"
 #: app.py:4628
 #, python-format
 msgid "%(n)d customer(s) deleted"
-msgstr "%(n)d Kunde(n) gelöscht"
+msgstr "%(n)d Kontakt(e) gelöscht"
 
 #: app.py:4629
 #, python-format
@@ -733,7 +732,7 @@ msgstr "Dashboard"
 #: templates/manager/customers.html:6 templates/manager/customers.html:198
 #: templates/ticket.html:522
 msgid "Customers"
-msgstr "Kunden"
+msgstr "Kontakte"
 
 #: templates/admin/employees.html:86 templates/base.html:53
 msgid "Admin"
@@ -763,7 +762,7 @@ msgstr "Ansicht als…"
 
 #: templates/base.html:101
 msgid "Customer…"
-msgstr "Kunde …"
+msgstr "Kontakt …"
 
 #: templates/base.html:111 templates/base.html:228
 msgid "Return to Admin"
@@ -792,15 +791,15 @@ msgstr "Vorschaumodus"
 
 #: templates/base.html:219
 msgid "Customer"
-msgstr "Kunde"
+msgstr "Kontakt"
 
 #: templates/base.html:341
 msgid "View as Customer"
-msgstr "Als Kunde ansehen"
+msgstr "Als Kontakt ansehen"
 
 #: templates/base.html:348
 msgid "Select customer"
-msgstr "Kunden auswählen"
+msgstr "Kontakt auswählen"
 
 #: templates/base.html:350
 msgid "choose…"
@@ -977,7 +976,7 @@ msgstr "Hat Anhänge"
 
 #: templates/dashboard.html:301
 msgid "The customer has replied and is waiting for a staff response."
-msgstr "Der Kunde hat geantwortet und wartet auf eine Rückmeldung."
+msgstr "Der Kontakt hat geantwortet und wartet auf eine Rückmeldung."
 
 #: templates/dashboard.html:302
 msgid "Reply pending"
@@ -1318,7 +1317,7 @@ msgstr "[gelöscht]"
 
 #: templates/ticket.html:135
 msgid "Visible to customer"
-msgstr "Für Kunden sichtbar"
+msgstr "Für den Kontakt sichtbar"
 
 #: templates/ticket.html:139
 msgid "Internal"
@@ -1370,7 +1369,7 @@ msgstr "Datei anhängen"
 
 #: templates/ticket.html:366
 msgid "Visible to customer (sends email)"
-msgstr "Für Kunden sichtbar (sendet E-Mail)"
+msgstr "Für den Kontakt sichtbar (sendet E-Mail)"
 
 #: templates/ticket.html:370
 msgid "Send"
@@ -1396,10 +1395,7 @@ msgstr "Status aktualisieren"
 msgid ""
 "The assigned employee is notified when a customer replies and when first "
 "assigned. Status changes and staff messages notify watchers instead."
-msgstr ""
-"Der Bearbeiter wird benachrichtigt, wenn ein Kunde antwortet oder bei der"
-" Zuweisung. Statusänderungen und Mitarbeiternachrichten gehen stattdessen"
-" an Beobachter."
+msgstr "Der Bearbeiter wird benachrichtigt, wenn ein Kontakt antwortet oder bei der Zuweisung. Statusänderungen und Mitarbeiternachrichten gehen stattdessen an Beobachter."
 
 #: templates/ticket.html:421
 msgid "admin"
@@ -1446,7 +1442,7 @@ msgstr "Diesen Beobachter entfernen?"
 
 #: templates/ticket.html:488
 msgid "CUSTOMERS"
-msgstr "KUNDEN"
+msgstr "KONTAKTE"
 
 #: templates/ticket.html:506
 msgid "No watchers yet."
@@ -1464,13 +1460,11 @@ msgstr "Beobachter hinzufügen"
 msgid ""
 "Assign this ticket to a project. All customers in that project can see "
 "the ticket in their Project Tickets tab."
-msgstr ""
-"Dieses Ticket einem Projekt zuweisen. Alle Kunden in diesem Projekt "
-"können das Ticket im Tab „Projekttickets\" sehen."
+msgstr "Dieses Ticket einem Projekt zuweisen. Alle Kontakte in diesem Projekt können das Ticket im Tab „Projekttickets\" sehen."
 
 #: templates/ticket.html:565
 msgid "Visible to all customers in"
-msgstr "Sichtbar für alle Kunden in"
+msgstr "Sichtbar für alle Kontakte in"
 
 #: templates/ticket.html:573
 msgid "Internal Title"
@@ -1480,10 +1474,7 @@ msgstr "Interner Titel"
 msgid ""
 "Staff-only label shown in the ticket list instead of the customer's "
 "subject. Also used as the GitHub issue title."
-msgstr ""
-"Nur für Mitarbeiter sichtbare Bezeichnung, die in der Ticket-Liste statt "
-"des Kundenbetreffs angezeigt wird. Wird auch als GitHub-Issue-Titel "
-"verwendet."
+msgstr "Nur für Mitarbeiter sichtbare Bezeichnung, die in der Ticket-Liste statt des Betreffs des Kontakts angezeigt wird. Wird auch als GitHub-Issue-Titel verwendet."
 
 #: templates/ticket.html:580
 msgid "Optional — used as GitHub issue title"
@@ -1543,7 +1534,7 @@ msgstr "ID"
 
 #: templates/ticket.html:678
 msgid "Customer Rating"
-msgstr "Kundenbewertung"
+msgstr "Bewertung des Kontakts"
 
 #: templates/ticket.html:689
 msgid "Public link"
@@ -1553,9 +1544,7 @@ msgstr "Öffentlicher Link"
 msgid ""
 "Share with the customer to let them view and reply to this ticket without"
 " logging in."
-msgstr ""
-"An den Kunden weitergeben, damit er das Ticket ohne Anmeldung einsehen "
-"und beantworten kann."
+msgstr "An den Kontakt weitergeben, damit er das Ticket ohne Anmeldung einsehen und beantworten kann."
 
 #: templates/ticket.html:699
 #, python-format
@@ -1604,7 +1593,7 @@ msgstr "Neues Ticket einreichen"
 
 #: templates/ticket_closed.html:25
 msgid "Log in to your customer account"
-msgstr "Beim Kundenkonto anmelden"
+msgstr "Beim Konto anmelden"
 
 #: templates/ticket_status.html:2
 #, python-format
@@ -1712,10 +1701,7 @@ msgstr "Manager-Rechte"
 msgid ""
 "Can manage customers (including creating projects inline), and edit staff"
 " employees. Cannot access system settings."
-msgstr ""
-"Kann Kunden verwalten (inkl. Projekte beim Kunden anlegen) und "
-"Mitarbeiter ohne Sonderrechte bearbeiten. Kein Zugriff auf "
-"Systemeinstellungen."
+msgstr "Kann Kontakte verwalten (inkl. Projekte beim Kontakt anlegen) und Mitarbeiter ohne Sonderrechte bearbeiten. Kein Zugriff auf Systemeinstellungen."
 
 #: templates/admin/employees.html:43 templates/manager/customers.html:43
 msgid "Create"
@@ -2023,7 +2009,7 @@ msgstr "Sie haben dieses Ticket bewertet"
 
 #: templates/customer/login.html:2 templates/customer/login.html:10
 msgid "Customer Login"
-msgstr "Kunden-Anmeldung"
+msgstr "Portal-Anmeldung"
 
 #: templates/customer/login.html:31
 msgid "Employee Login"
@@ -2031,7 +2017,7 @@ msgstr "Mitarbeiter-Anmeldung"
 
 #: templates/manager/customers.html:13
 msgid "Create Customer"
-msgstr "Kunden erstellen"
+msgstr "Kontakt anlegen"
 
 #: templates/manager/customers.html:27 templates/manager/customers.html:68
 #: templates/manager/customers.html:170 templates/manager/customers.html:284
@@ -2042,9 +2028,7 @@ msgstr "Projekte"
 msgid ""
 "Projects organise customers by company or team and can be used to filter "
 "tickets on the dashboard."
-msgstr ""
-"Projekte organisieren Kunden nach Unternehmen oder Team und können zum "
-"Filtern von Tickets im Dashboard verwendet werden."
+msgstr "Projekte organisieren Kontakte nach Unternehmen oder Team und können zum Filtern von Tickets im Dashboard verwendet werden."
 
 #: templates/manager/customers.html:37 templates/manager/customers.html:291
 msgid "Hold Ctrl/Cmd to select multiple."
@@ -2056,7 +2040,7 @@ msgstr "Noch keine Projekte. Erstellen Sie eines im Abschnitt Projekte unten."
 
 #: templates/manager/customers.html:53
 msgid "All Customers"
-msgstr "Alle Kunden"
+msgstr "Alle Kontakte"
 
 #: templates/manager/customers.html:71
 msgid "Created by"
@@ -2069,7 +2053,7 @@ msgstr "%(name)s löschen"
 
 #: templates/manager/customers.html:149
 msgid "No customers yet."
-msgstr "Noch keine Kunden."
+msgstr "Noch keine Kontakte."
 
 #: templates/manager/customers.html:173
 msgid "New project name…"
@@ -2105,19 +2089,19 @@ msgstr "Noch keine Projekte."
 
 #: templates/manager/customers.html:244
 msgid "Delete selected customers?"
-msgstr "Ausgewählte Kunden löschen?"
+msgstr "Ausgewählte Kontakte löschen?"
 
 #: templates/manager/customers.html:249
 msgid "The following customers will be permanently deleted:"
-msgstr "Die folgenden Kunden werden dauerhaft gelöscht:"
+msgstr "Die folgenden Kontakte werden dauerhaft gelöscht:"
 
 #: templates/manager/customers.html:270
 msgid "Edit Customer"
-msgstr "Kunden bearbeiten"
+msgstr "Kontakt bearbeiten"
 
 #: templates/manager/customers.html:302
 msgid "Send a password reset link to this customer?"
-msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Kunden senden?"
+msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Kontakt senden?"
 
 #~ msgid "Employee \"%(name)s\" created."
 #~ msgstr "Mitarbeiter \"%(name)s\" erstellt."
@@ -2335,7 +2319,7 @@ msgid "Mail Domains"
 msgstr "Mail-Domains"
 
 msgid "Mails from these domains open tickets, even if the sender has no customer account. Subdomains have to be listed separately. Do not list public providers such as gmail.com."
-msgstr "Mails von diesen Domains erzeugen Tickets, auch wenn der Absender kein Kundenkonto hat. Subdomains müssen einzeln eingetragen werden. Tragen Sie keine öffentlichen Anbieter wie gmail.com ein."
+msgstr "Mails von diesen Domains erzeugen Tickets, auch wenn der Absender kein Konto hat. Subdomains müssen einzeln eingetragen werden. Tragen Sie keine öffentlichen Anbieter wie gmail.com ein."
 
 msgid "The list has no effect at the moment: mails from every sender are accepted. Set INBOUND_CUSTOMERS_ONLY=true to restrict them."
 msgstr "Die Liste wirkt derzeit nicht: Mails aller Absender werden angenommen. Zum Einschränken INBOUND_CUSTOMERS_ONLY=true setzen."
@@ -2363,7 +2347,7 @@ msgstr "Entfernt: %(domain)s"
 
 #, python-format
 msgid "Entries in the thread: %(n)d (customer: %(c)d, team: %(t)d)"
-msgstr "Einträge im Verlauf: %(n)d (Kunde: %(c)d, Team: %(t)d)"
+msgstr "Einträge im Verlauf: %(n)d (Kontakt: %(c)d, Team: %(t)d)"
 
 msgid "Support mailbox"
 msgstr "Support-Postfach"
@@ -2401,7 +2385,7 @@ msgid "Ctrl+Enter"
 msgstr "Strg+Enter"
 
 msgid "Send to customer"
-msgstr "An Kunden senden"
+msgstr "An Kontakt senden"
 
 msgid "Save internal note"
 msgstr "Interne Notiz speichern"
@@ -2425,7 +2409,7 @@ msgid "Press / to search"
 msgstr "Mit / suchen"
 
 msgid "Active tickets where the customer wrote last."
-msgstr "Aktive Tickets, in denen der Kunde zuletzt geschrieben hat."
+msgstr "Aktive Tickets, in denen der Kontakt zuletzt geschrieben hat."
 
 msgid "Your personal system prompts, one for each AI function. They apply only to you; an empty field means the default. The app always adds the ticket, your direction and, for replies, the draft and the chosen tone."
 msgstr "Ihre persönlichen Systemprompts, je einer pro KI-Funktion. Sie gelten nur für Sie; ein leeres Feld bedeutet Standard. Die App ergänzt immer Ticket, Richtung und bei Antworten Entwurf und gewählten Tonfall."
@@ -2459,7 +2443,7 @@ msgstr "Die KI-Funktionen sind für die ganze App ausgeschaltet (AI_ENABLED); di
 
 #, python-format
 msgid "Assign ticket #%(id)s to project “%(name)s”? All customers in that project can then see it."
-msgstr "Ticket #%(id)s dem Projekt „%(name)s“ zuordnen? Alle Kunden dieses Projekts können es dann sehen."
+msgstr "Ticket #%(id)s dem Projekt „%(name)s“ zuordnen? Alle Kontakte dieses Projekts können es dann sehen."
 
 #, python-format
 msgid "Remove ticket #%(id)s from its project?"
@@ -2510,7 +2494,7 @@ msgid "Generated by AI. It can be wrong or miss tickets, so please check it."
 msgstr "Von KI erzeugt. Sie kann falsch liegen oder Tickets übersehen, bitte prüfen."
 
 msgid "customer waiting, days:"
-msgstr "Kunde wartet, Tage:"
+msgstr "Kontakt wartet, Tage:"
 
 msgid "days without a new message:"
 msgstr "Tage ohne neue Nachricht:"
@@ -2540,7 +2524,7 @@ msgid "Closing formula"
 msgstr "Abschlussformel"
 
 msgid "Automatic, from how the customer writes"
-msgstr "Automatisch, passend zur Anrede des Kunden"
+msgstr "Automatisch, passend zur Anrede des Kontakts"
 
 msgid "Pick a suggestion or type your own. A filled field always applies for this tone; empty means automatic."
 msgstr "Vorschlag wählen oder selbst eintragen. Ein ausgefülltes Feld gilt für diesen Tonfall immer; leer bedeutet automatisch."
@@ -2574,10 +2558,10 @@ msgstr "Tickets ansehen"
 
 #, python-format
 msgid "Customer replied – Ticket #%(id)s: %(subject)s"
-msgstr "Kundenantwort – Ticket #%(id)s: %(subject)s"
+msgstr "Antwort vom Kontakt – Ticket #%(id)s: %(subject)s"
 
 msgid "The customer has replied to a ticket you are watching."
-msgstr "Der Kunde hat auf ein von Ihnen beobachtetes Ticket geantwortet."
+msgstr "Der Kontakt hat auf ein von Ihnen beobachtetes Ticket geantwortet."
 
 #, python-format
 msgid "New message – Ticket #%(id)s: %(subject)s"
@@ -2594,7 +2578,7 @@ msgid "The status of a ticket you are watching has changed."
 msgstr "Der Status eines von Ihnen beobachteten Tickets hat sich geändert."
 
 msgid "The customer has replied to a ticket."
-msgstr "Der Kunde hat auf ein Ticket geantwortet."
+msgstr "Der Kontakt hat auf ein Ticket geantwortet."
 
 msgid "From"
 msgstr "Von"
@@ -2678,13 +2662,13 @@ msgid "Description:"
 msgstr "Beschreibung:"
 
 msgid "Message from the customer:"
-msgstr "Nachricht des Kunden:"
+msgstr "Nachricht des Kontakts:"
 
 msgid "Message to the customer:"
-msgstr "Nachricht an den Kunden:"
+msgstr "Nachricht an den Kontakt:"
 
 msgid "Internal note – not for the customer:"
-msgstr "Interne Notiz – nicht für den Kunden:"
+msgstr "Interne Notiz – nicht für den Kontakt:"
 
 msgid "Attachments and images are not sent by e-mail. You can see them in the ticket."
 msgstr "Anhänge und Bilder werden nicht per E-Mail verschickt. Sie sehen sie im Ticket."
@@ -2774,10 +2758,10 @@ msgid "Recorded to the hour, since this was introduced."
 msgstr "Wird stundengenau erfasst, erst seit Einführung dieser Funktion."
 
 msgid "No active customer selected."
-msgstr "Kein aktiver Kunde ausgewählt."
+msgstr "Kein aktiver Kontakt ausgewählt."
 
 msgid "Invitations to %(n)d customers are being sent."
-msgstr "Die Einladungen an %(n)d Kunden werden verschickt."
+msgstr "Die Einladungen an %(n)d Kontakte werden verschickt."
 
 msgid "invited %(date)s"
 msgstr "eingeladen %(date)s"
@@ -2789,16 +2773,16 @@ msgid "Select imported customers not yet invited"
 msgstr "Importierte ohne Einladung markieren"
 
 msgid "Send a link to set the password to the selected customers? Number: "
-msgstr "Den ausgewählten Kunden einen Link zum Setzen des Passworts schicken? Anzahl: "
+msgstr "Den ausgewählten Kontakten einen Link zum Setzen des Passworts schicken? Anzahl: "
 
 msgid "Let customers see this ticket?"
-msgstr "Dieses Ticket für Kunden sichtbar machen?"
+msgstr "Dieses Ticket für Kontakte sichtbar machen?"
 
 msgid "Hide this ticket from customers?"
-msgstr "Dieses Ticket vor Kunden verbergen?"
+msgstr "Dieses Ticket vor Kontakten verbergen?"
 
 msgid "Internal ticket: customers neither see it nor get e-mails about it"
-msgstr "Internes Ticket: Kunden sehen es nicht und bekommen dazu keine E-Mails"
+msgstr "Internes Ticket: Kontakte sehen es nicht und bekommen dazu keine E-Mails"
 
 msgid "Make internal"
 msgstr "Intern machen"
@@ -2807,37 +2791,37 @@ msgid "made the ticket internal"
 msgstr "hat das Ticket intern gemacht"
 
 msgid "released the ticket to customers"
-msgstr "hat das Ticket für Kunden freigegeben"
+msgstr "hat das Ticket für Kontakte freigegeben"
 
 msgid "Customers of \"%(name)s\" now see all its tickets."
-msgstr "Die Kunden von „%(name)s“ sehen jetzt alle Tickets des Projekts."
+msgstr "Die Kontakte von „%(name)s“ sehen jetzt alle Tickets des Projekts."
 
 msgid "Customers of \"%(name)s\" now see only their own tickets."
-msgstr "Die Kunden von „%(name)s“ sehen jetzt nur noch ihre eigenen Tickets."
+msgstr "Die Kontakte von „%(name)s“ sehen jetzt nur noch ihre eigenen Tickets."
 
 msgid "Whether customers of the project see each other's tickets"
-msgstr "Ob die Kunden des Projekts die Tickets der anderen sehen"
+msgstr "Ob die Kontakte des Projekts die Tickets der anderen sehen"
 
 msgid "See all tickets"
 msgstr "Sehen alle Tickets"
 
 msgid "Customers of \"%(name)s\" then see only their own tickets; watching ends."
-msgstr "Die Kunden von „%(name)s“ sehen dann nur noch ihre eigenen Tickets; das Beobachten endet."
+msgstr "Die Kontakte von „%(name)s“ sehen dann nur noch ihre eigenen Tickets; das Beobachten endet."
 
 msgid "All customers of \"%(name)s\" then see each other's tickets. Continue?"
-msgstr "Alle Kunden von „%(name)s“ sehen dann die Tickets der anderen. Fortfahren?"
+msgstr "Alle Kontakte von „%(name)s“ sehen dann die Tickets der anderen. Fortfahren?"
 
 msgid "No customer selected who still needs an invitation."
-msgstr "Unter den ausgewählten Kunden braucht keiner mehr eine Einladung."
+msgstr "Unter den ausgewählten Kontakten braucht keiner mehr eine Einladung."
 
 msgid "Select customers not yet invited"
 msgstr "Noch nicht Eingeladene markieren"
 
 msgid "Send a link to set the password to the selected customers not yet invited? Number: "
-msgstr "Den ausgewählten, noch nicht eingeladenen Kunden einen Link zum Setzen des Passworts schicken? Anzahl: "
+msgstr "Den ausgewählten, noch nicht eingeladenen Kontakten einen Link zum Setzen des Passworts schicken? Anzahl: "
 
 msgid "all customers of %(project)s"
-msgstr "alle Kunden von %(project)s"
+msgstr "alle Kontakte von %(project)s"
 
 msgid "Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them."
 msgstr "Bisher sehen konnten es: %(names)s. Was sie schon gelesen oder per E-Mail erhalten haben, bleibt ihnen."
@@ -2855,13 +2839,13 @@ msgid "For whom?"
 msgstr "Für wen?"
 
 msgid "Customer or e-mail address; empty: myself"
-msgstr "Kunde oder E-Mail-Adresse; leer: für mich"
+msgstr "Kontakt oder E-Mail-Adresse; leer: für mich"
 
 msgid "Internal: customers do not see it"
-msgstr "Intern: Kunden sehen es nicht"
+msgstr "Intern: Kontakte sehen es nicht"
 
 msgid "Tell the customer by e-mail"
-msgstr "Kunden per E-Mail benachrichtigen"
+msgstr "Kontakt per E-Mail benachrichtigen"
 
 msgid "Create Ticket"
 msgstr "Ticket anlegen"
@@ -2870,7 +2854,7 @@ msgid "created this ticket for %(name)s"
 msgstr "hat dieses Ticket für %(name)s angelegt"
 
 msgid "With a project, mails from senders of the domain who are in no project yet go into it. Customers who see all tickets of that project can read them."
-msgstr "Ist ein Projekt gewählt, landen Mails von Absendern der Domain, die noch in keinem Projekt sind, darin. Kunden, die alle Tickets dieses Projekts sehen, können sie lesen."
+msgstr "Ist ein Projekt gewählt, landen Mails von Absendern der Domain, die noch in keinem Projekt sind, darin. Kontakte, die alle Tickets dieses Projekts sehen, können sie lesen."
 
 msgid "Saved."
 msgstr "Gespeichert."
@@ -2882,7 +2866,7 @@ msgid "made internal"
 msgstr "intern gemacht"
 
 msgid "released to customers"
-msgstr "für Kunden freigegeben"
+msgstr "für Kontakte freigegeben"
 
 msgid "Ticket updated."
 msgstr "Ticket geändert."
@@ -2942,7 +2926,7 @@ msgid "This person becomes the submitter. It does not assign the ticket."
 msgstr "Diese Person wird Einreicher des Tickets. Zugewiesen wird es damit nicht."
 
 msgid "Customers cannot watch an internal ticket: %(names)s"
-msgstr "Kunden können kein internes Ticket beobachten: %(names)s"
+msgstr "Kontakte können kein internes Ticket beobachten: %(names)s"
 
 msgid "\"On behalf of\" needs one e-mail address."
 msgstr "„Im Namen von“ braucht genau eine E-Mail-Adresse."
@@ -2981,10 +2965,16 @@ msgid "Publisher \"%(name)s\" deleted."
 msgstr "Verlag „%(name)s“ gelöscht."
 
 msgid "Publisher set for %(n)d customer(s)."
-msgstr "Verlag für %(n)d Kunden gesetzt."
+msgstr "Verlag für %(n)d Kontakte gesetzt."
 
 msgid "Project \"%(name)s\" saved."
 msgstr "Projekt „%(name)s“ gespeichert."
 
 msgid "Delete publisher \"%(name)s\"? Its customers and projects stay, without a publisher."
-msgstr "Verlag „%(name)s“ löschen? Kunden und Projekte bleiben erhalten, ohne Verlag."
+msgstr "Verlag „%(name)s“ löschen? Kontakte und Projekte bleiben erhalten, ohne Verlag."
+
+msgid "Filter by publisher"
+msgstr "Nach Verlag filtern"
+
+msgid "All publishers"
+msgstr "Alle Verlage"
