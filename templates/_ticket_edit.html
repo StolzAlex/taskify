@@ -1,0 +1,13 @@
+{# Subject and description of a ticket; opened by static/ticket-edit.js #}
+<form method="post" action="{{ edit_url }}" id="ticketEditForm" class="d-none">
+  <label class="form-label small fw-semibold" for="ticketEditSubject">{{ _('Subject') }}</label>
+  <input type="text" class="form-control mb-2" id="ticketEditSubject" name="subject" maxlength="200" required
+         value="{{ ticket.subject }}">
+  <div id="ticketEditQuill" style="min-height: 160px;"></div>
+  <input type="hidden" name="body" id="ticketEditBody">
+  <template id="ticketEditSource">{{ ticket.body|clean_html }}</template>
+  <div class="d-flex gap-2 mt-2">
+    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>{{ _('Save') }}</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="ticketEditCancel">{{ _('Cancel') }}</button>
+  </div>
+</form>

@@ -23,6 +23,8 @@ Log in and click the ticket subject to open it. You can also use the tracking li
 
 ---
 
+You can correct subject and description of your own ticket with the pencil on the ticket page as long as nobody has replied. You need to be logged in.
+
 ## Replying
 
 Scroll to the bottom of the ticket, type your message, and click **Send Reply**. Your support team is notified automatically.

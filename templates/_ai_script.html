@@ -73,7 +73,7 @@
   }
 
   // Reply: one button. An empty editor gets a new suggestion, text in it is reworked
-  function aiReplyAssistant(editor, url) {
+  function aiReplyAssistant(editor, url, extra) {
     const replyBtn = document.getElementById('aiReplyBtn');
     const undoBtn  = document.getElementById('aiUndoBtn');
     const replyNote = document.getElementById('aiReplyNote');
@@ -97,6 +97,7 @@
           instruction: aiHintOf('aiHint'),
         };
         if (revise) body.draft = editor.getText().trim();
+        if (extra) Object.assign(body, extra());
         let text = '';
         let complete = false;
         editor.disable();

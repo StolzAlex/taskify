@@ -23,6 +23,8 @@ Melden Sie sich an und klicken Sie auf den Ticketbetreff. Sie können auch den T
 
 ---
 
+Betreff und Beschreibung Ihres eigenen Tickets können Sie mit dem Stift auf der Ticketseite korrigieren, solange noch niemand geantwortet hat. Dazu müssen Sie angemeldet sein.
+
 ## Antworten
 
 Scrollen Sie zum Ende des Tickets, geben Sie Ihre Nachricht ein und klicken Sie auf **Antwort senden**. Ihr Support-Team wird automatisch benachrichtigt.
