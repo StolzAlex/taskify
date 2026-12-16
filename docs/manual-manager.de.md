@@ -12,7 +12,7 @@ Dieses Handbuch ergänzt das [Mitarbeiter-Handbuch](/help?manual=manual-employee
 
 ## 1. Kontakte
 
-Gehen Sie zu **Verlage** in der Navigationsleiste.
+Gehen Sie zu **Kontakte** in der Navigationsleiste.
 
 ### Kontakt anlegen
 
@@ -58,7 +58,7 @@ Gehen Sie zu **Admin → Mitarbeiter** und klicken Sie auf das Stift-Symbol in e
 
 ## Weitere E-Mail-Adressen eines Kontakts
 
-Unter *Verlage* können Manager und Admins je Kontakt weitere Adressen eintragen, etwa eine private. Mails von dort zählen wie Mails von der Hauptadresse: Sie bekommen das Projekt des Kontakts, Antworten landen im Ticket, und der Kontakt sieht diese Tickets im Portal. Antworten gehen an die Adresse, von der das Ticket kam. Anmelden kann sich der Kontakt nur mit der Hauptadresse. Tragen Sie nur Adressen ein, die sicher dieser Person gehören: Ihr Konto sieht alle Tickets dieser Adresse.
+Unter *Kontakte* können Manager und Admins je Kontakt weitere Adressen eintragen, etwa eine private. Mails von dort zählen wie Mails von der Hauptadresse: Sie bekommen das Projekt des Kontakts, Antworten landen im Ticket, und der Kontakt sieht diese Tickets im Portal. Antworten gehen an die Adresse, von der das Ticket kam. Anmelden kann sich der Kontakt nur mit der Hauptadresse. Tragen Sie nur Adressen ein, die sicher dieser Person gehören: Ihr Konto sieht alle Tickets dieser Adresse.
 
 ## Alte Mantis-Links
 

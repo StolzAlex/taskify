@@ -105,18 +105,6 @@ class Group(db.Model):
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
     # Whether its customers see each other's tickets; off, everybody sees their own
     shared_tickets = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
-    publisher_id = db.Column(db.Integer, db.ForeignKey(_name('publishers.id')), nullable=True)
-    publisher = db.relationship('Publisher', backref='projects')
-
-
-class Publisher(db.Model):
-    """The company staff work for: people and projects belong to it. It sorts
-    them only; what somebody may see still depends on their projects."""
-    __tablename__ = _name('publishers')
-
-    id         = db.Column(db.Integer, primary_key=True)
-    name       = db.Column(db.String(120), unique=True, nullable=False)
-    created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
 
 class CustomerEmail(db.Model):
@@ -146,9 +134,6 @@ class Customer(db.Model):
     mantis_imported     = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     # When the last link to set a password was sent to them
     invited_at          = db.Column(Timestamp, nullable=True)
-    publisher_id        = db.Column(db.Integer, db.ForeignKey(_name('publishers.id')), nullable=True)
-
-    publisher  = db.relationship('Publisher', backref='people')
 
     created_by = db.relationship('Employee', backref='created_customers')
     groups     = db.relationship('Group', secondary=customer_groups, backref='customers')

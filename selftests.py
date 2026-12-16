@@ -20,7 +20,7 @@ from markupsafe import Markup, escape
 from PIL import Image
 from config import database_url
 from sqlalchemy.engine import make_url
-from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain, Publisher
+from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
 import app as core
 from app import app, mail
 import ai
@@ -625,52 +625,6 @@ def _run_admin_tests():
                     core._hard_delete_ticket(t.id)
         return _with_customer('people', body)
     check('Functional: Accounts', 'Assignee and watchers of a new ticket', new_ticket_people)
-
-    def publishers():
-        def body(cust, steps):
-            name = f'Sentinel publisher {uuid.uuid4().hex[:8]}'
-            c = app.test_client()
-            with c.session_transaction() as sess:
-                sess['_user_id'] = str(current_user.id)
-                sess['_fresh']   = True
-            group = Group(name=f'{name} project')
-            db.session.add(group)
-            db.session.commit()
-
-            def post(url, **data):
-                with app.app_context():
-                    assert c.post(url, data=data).status_code == 302, url
-                db.session.expire_all()
-
-            try:
-                post('/manager/publishers/create', name=name)
-                pub = Publisher.query.filter_by(name=name).one()
-                pub_id = pub.id
-                post('/manager/publishers/create', name=name.upper())
-                assert Publisher.query.filter(db.func.lower(Publisher.name) == name.lower()).count() == 1
-                steps.add('Publisher created; the same name not twice ✓')
-                post('/manager/publishers/assign', ids=cust.id, publisher_id=pub_id)
-                post(f'/manager/groups/{group.id}/publisher', publisher_id=pub_id)
-                assert db.session.get(Customer, cust.id).publisher_id == pub_id
-                assert db.session.get(Group, group.id).publisher_id == pub_id
-                with app.app_context():
-                    page = c.get('/manager/customers').get_data(as_text=True)
-                assert name in page and 'id="publisherFilter"' in page
-                steps.add('Customer and project belong to it ✓')
-                post(f'/manager/publishers/{pub_id}/delete')
-                assert db.session.get(Customer, cust.id).publisher_id is None
-                assert db.session.get(Group, group.id).publisher_id is None
-                steps.add('Deleted; customer and project stay ✓')
-                return 'pass', 'Publishers group customers and projects', steps
-            finally:
-                db.session.rollback()
-                for pub in Publisher.query.filter(db.func.lower(Publisher.name) == name.lower()).all():
-                    db.session.delete(pub)
-                db.session.delete(db.session.get(Group, group.id))
-                db.session.commit()
-                steps.cleanup('Sentinel publisher and project deleted')
-        return _with_customer('publisher', body)
-    check('Functional: Accounts', 'Publishers', publishers)
 
     def sent_copy():
         from unittest.mock import patch, MagicMock

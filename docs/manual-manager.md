@@ -12,7 +12,7 @@ This guide covers everything in the [Employee Guide](/help?manual=manual-employe
 
 ## 1. Contact Accounts
 
-Go to **Publishers** in the navigation bar.
+Go to **Contacts** in the navigation bar.
 
 ### Creating a account
 
@@ -36,7 +36,7 @@ Click **Deactivate** to prevent a contact from logging in without deleting their
 
 Projects let you organise contacts by company or team. They also serve as a filter on the ticket dashboard, so agents can quickly focus on one project's tickets.
 
-A ticket can be assigned to a project from the ticket detail page. By default every contact sees their own tickets only. Tick **See all tickets** for a project (under *Publishers*) if its contacts may see each other's tickets, in their **Project Tickets** tab; switching it off again also ends their watching of tickets in that project.
+A ticket can be assigned to a project from the ticket detail page. By default every contact sees their own tickets only. Tick **See all tickets** for a project (under *Contacts*) if its contacts may see each other's tickets, in their **Project Tickets** tab; switching it off again also ends their watching of tickets in that project.
 
 ### Creating a project
 
@@ -58,7 +58,7 @@ Go to **Admin → Employees** and click the pencil icon on a staff row to change
 
 ## Further e-mail addresses of a contact
 
-Under *Publishers*, managers and admins can enter further addresses for a contact, such as a private one. Mails from them count like mails from the main address: they get the contact's project, replies join the ticket, and the contact sees these tickets in the portal. Answers go to the address the ticket came from. The contact logs in with the main address only. Enter only addresses which surely belong to this person: their account sees all tickets of that address.
+Under *Contacts*, managers and admins can enter further addresses for a contact, such as a private one. Mails from them count like mails from the main address: they get the contact's project, replies join the ticket, and the contact sees these tickets in the portal. Answers go to the address the ticket came from. The contact logs in with the main address only. Enter only addresses which surely belong to this person: their account sees all tickets of that address.
 
 ## Old Mantis links
 

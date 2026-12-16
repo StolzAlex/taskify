@@ -248,11 +248,3 @@ msgstr "released to contacts"
 #, python-format
 msgid "Customers cannot watch an internal ticket: %(names)s"
 msgstr "Contacts cannot watch an internal ticket: %(names)s"
-
-#, python-format
-msgid "Publisher set for %(n)d customer(s)."
-msgstr "Publisher set for %(n)d contact(s)."
-
-#, python-format
-msgid "Delete publisher \"%(name)s\"? Its customers and projects stay, without a publisher."
-msgstr "Delete publisher \"%(name)s\"? Its contacts and projects stay, without a publisher."

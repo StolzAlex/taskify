@@ -43,7 +43,7 @@
           {% if current_user.is_admin or current_user.is_manager %}
           <li class="nav-item">
             <a class="nav-link {{ 'active' if request.endpoint == 'manager_customers' }}" href="{{ url_for('manager_customers') }}">
-              {{ _('Publishers') }}
+              {{ _('Customers') }}
             </a>
           </li>
           {% endif %}

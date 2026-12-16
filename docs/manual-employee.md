@@ -200,10 +200,6 @@ You can filter by any combination of: keyword, status, assignee, date range, and
 
 E-mails to employees about contact replies, new messages, mentions and new tickets contain the text (for a new ticket its description). Internal notes are marked as **internal** there; do not forward such e-mails to contacts. Attachments and images are not sent along, you see them in the ticket.
 
-### Publishers
-
-**Publishers** (managers and admins, on the *Publishers* page): the company a contact works for. Create it there, then set it on a contact (also for several ticked ones at once) and on its projects. It sorts and labels only; what a contact sees still depends on their projects.
-
 ---
 
 ## 10. Language
