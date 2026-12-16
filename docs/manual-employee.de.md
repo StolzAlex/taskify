@@ -200,6 +200,10 @@ Sie können nach beliebigen Kombinationen filtern: Stichwort, Status, Bearbeiter
 
 E-Mails an Mitarbeiter über Kundenantworten, neue Nachrichten, Erwähnungen und neue Tickets enthalten den Text (beim neuen Ticket die Beschreibung). Interne Notizen sind darin als **intern** gekennzeichnet; leiten Sie solche E-Mails nicht an Kunden weiter. Anhänge und Bilder werden nicht mitgeschickt, Sie sehen sie im Ticket.
 
+### Verlage
+
+**Verlage** (Manager und Admins, auf der Seite *Kunden*): das Unternehmen, für das ein Kunde arbeitet. Dort anlegen, dann beim Kunden (auch für mehrere angekreuzte auf einmal) und bei den Projekten eintragen. Der Verlag ordnet und beschriftet nur; was ein Kunde sieht, richtet sich weiter nach seinen Projekten.
+
 ---
 
 ## 10. Sprache

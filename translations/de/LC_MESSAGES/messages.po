@@ -2946,3 +2946,45 @@ msgstr "Kunden können kein internes Ticket beobachten: %(names)s"
 
 msgid "\"On behalf of\" needs one e-mail address."
 msgstr "„Im Namen von“ braucht genau eine E-Mail-Adresse."
+
+msgid "Publisher"
+msgstr "Verlag"
+
+msgid "Publishers"
+msgstr "Verlage"
+
+msgid "No publisher"
+msgstr "Kein Verlag"
+
+msgid "Set publisher"
+msgstr "Verlag zuordnen"
+
+msgid "New publisher…"
+msgstr "Neuer Verlag…"
+
+msgid "No publishers yet."
+msgstr "Noch keine Verlage."
+
+msgid "Publisher name is required."
+msgstr "Bitte einen Verlagsnamen angeben."
+
+msgid "A publisher named \"%(name)s\" already exists."
+msgstr "Ein Verlag namens „%(name)s“ besteht bereits."
+
+msgid "Publisher \"%(name)s\" created."
+msgstr "Verlag „%(name)s“ angelegt."
+
+msgid "Publisher \"%(name)s\" saved."
+msgstr "Verlag „%(name)s“ gespeichert."
+
+msgid "Publisher \"%(name)s\" deleted."
+msgstr "Verlag „%(name)s“ gelöscht."
+
+msgid "Publisher set for %(n)d customer(s)."
+msgstr "Verlag für %(n)d Kunden gesetzt."
+
+msgid "Project \"%(name)s\" saved."
+msgstr "Projekt „%(name)s“ gespeichert."
+
+msgid "Delete publisher \"%(name)s\"? Its customers and projects stay, without a publisher."
+msgstr "Verlag „%(name)s“ löschen? Kunden und Projekte bleiben erhalten, ohne Verlag."

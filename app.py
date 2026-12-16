@@ -44,7 +44,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.schema import CreateTable
-from models import db, Employee, Customer, CustomerEmail, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
+from models import db, Employee, Customer, CustomerEmail, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain, Publisher
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -1716,6 +1716,7 @@ def manager_customers():
                 flash(_('This further address cannot be used: %(email)s', email=unusable), 'danger')
                 return redirect(url_for('manager_customers'))
             customer = Customer(name=name, email=email, created_by_id=current_user.id)
+            customer.publisher = _chosen_publisher()
             _set_other_emails(customer, others)
             customer.set_password(secrets.token_hex(32))
             customer.groups = _resolve_groups(
@@ -1729,7 +1730,8 @@ def manager_customers():
             flash(_('A setup link has been sent to %(email)s.', email=email), 'success')
         return redirect(url_for('manager_customers'))
     customers  = (Customer.query.options(selectinload(Customer.groups),
-                                         selectinload(Customer.other_emails))
+                                         selectinload(Customer.other_emails),
+                                         selectinload(Customer.publisher))
                   .order_by(Customer.created_at.desc()).all())
     all_groups = Group.query.order_by(Group.name).all()
     counted = dict(db.session.query(Ticket.group_id, db.func.count(Ticket.id))
@@ -1737,6 +1739,7 @@ def manager_customers():
     group_ticket_counts = {g.id: counted.get(g.id, 0) for g in all_groups}
     return render_template('manager/customers.html', customers=customers,
                            all_groups=all_groups, group_ticket_counts=group_ticket_counts,
+                           publishers=Publisher.query.order_by(Publisher.name).all(),
                            domain_projects=inbound._domain_projects())
 
 
@@ -1797,6 +1800,88 @@ def admin_customers_delete_bulk():
         deleted += 1
     db.session.commit()
     flash(_('%(n)d customer(s) deleted.', n=deleted), 'success')
+    return redirect(url_for('manager_customers'))
+
+
+def _chosen_publisher():
+    return db.session.get(Publisher, request.form.get('publisher_id', type=int) or 0)
+
+
+def _publisher_name_problem(name, publisher=None):
+    if not name:
+        return _('Publisher name is required.')
+    taken = Publisher.query.filter(db.func.lower(Publisher.name) == name.lower()).first()
+    if taken and taken is not publisher:
+        return _('A publisher named "%(name)s" already exists.', name=name)
+    return None
+
+
+@app.route('/manager/publishers/create', methods=['POST'])
+@login_required
+@manager_required
+def create_publisher():
+    name = request.form.get('name', '').strip()[:120]
+    problem = _publisher_name_problem(name)
+    if problem:
+        flash(problem, 'warning')
+    else:
+        db.session.add(Publisher(name=name))
+        db.session.commit()
+        flash(_('Publisher "%(name)s" created.', name=name), 'success')
+    return redirect(url_for('manager_customers'))
+
+
+@app.route('/manager/publishers/<int:publisher_id>/rename', methods=['POST'])
+@login_required
+@manager_required
+def rename_publisher(publisher_id):
+    publisher = db.session.get(Publisher, publisher_id) or abort(404)
+    name = request.form.get('name', '').strip()[:120]
+    problem = _publisher_name_problem(name, publisher)
+    if problem:
+        flash(problem, 'warning')
+    else:
+        publisher.name = name
+        db.session.commit()
+        flash(_('Publisher "%(name)s" saved.', name=name), 'success')
+    return redirect(url_for('manager_customers'))
+
+
+@app.route('/manager/publishers/<int:publisher_id>/delete', methods=['POST'])
+@login_required
+@manager_required
+def delete_publisher(publisher_id):
+    publisher = db.session.get(Publisher, publisher_id) or abort(404)
+    name = publisher.name
+    db.session.delete(publisher)      # its people and projects stay, without one
+    db.session.commit()
+    flash(_('Publisher "%(name)s" deleted.', name=name), 'success')
+    return redirect(url_for('manager_customers'))
+
+
+@app.route('/manager/publishers/assign', methods=['POST'])
+@login_required
+@manager_required
+def assign_publisher():
+    """The publisher of the ticked people; none chosen takes it away."""
+    ids = request.form.getlist('ids', type=int)
+    publisher = _chosen_publisher()
+    people = Customer.query.filter(Customer.id.in_(ids)).all()
+    for person in people:
+        person.publisher = publisher
+    db.session.commit()
+    flash(_('Publisher set for %(n)d customer(s).', n=len(people)), 'success')
+    return redirect(url_for('manager_customers'))
+
+
+@app.route('/manager/groups/<int:group_id>/publisher', methods=['POST'])
+@login_required
+@manager_required
+def set_group_publisher(group_id):
+    grp = db.session.get(Group, group_id) or abort(404)
+    grp.publisher = _chosen_publisher()
+    db.session.commit()
+    flash(_('Project "%(name)s" saved.', name=grp.name), 'success')
     return redirect(url_for('manager_customers'))
 
 
@@ -3628,6 +3713,7 @@ def edit_customer(cust_id):
         return redirect(url_for('manager_customers'))
     customer.name      = name
     customer.email     = email
+    customer.publisher = _chosen_publisher()
     _set_other_emails(customer, others)
     customer.groups = _resolve_groups(
         request.form.getlist('group_ids', type=int),
@@ -4065,9 +4151,12 @@ def _startup_checks():
         ('customers',      'invited_at',       'DATETIME'),
         ('mail_domains',   'group_id',         'INTEGER REFERENCES {groups}(id)'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
+        ('customers',      'publisher_id',     'INTEGER REFERENCES {publishers}(id)'),
+        ('groups',         'publisher_id',     'INTEGER REFERENCES {publishers}(id)'),
     ]:
         table = prefix + table
-        defn = defn.format(groups=quote(prefix + 'groups'), customers=quote(prefix + 'customers'))
+        defn = defn.format(groups=quote(prefix + 'groups'), customers=quote(prefix + 'customers'),
+                           publishers=quote(prefix + 'publishers'))
         if mysql:
             defn = {'DATETIME': 'DATETIME(6)', 'TEXT': 'MEDIUMTEXT'}.get(defn, defn)
         elif db.engine.dialect.name == 'postgresql' and defn == 'DATETIME':
