@@ -2883,3 +2883,39 @@ msgstr "intern gemacht"
 
 msgid "released to customers"
 msgstr "für Kunden freigegeben"
+
+msgid "Ticket updated."
+msgstr "Ticket geändert."
+
+msgid "Edit ticket"
+msgstr "Ticket bearbeiten"
+
+msgid "edited the ticket"
+msgstr "hat das Ticket bearbeitet"
+
+msgid "Enter a subject, a description or a direction first."
+msgstr "Bitte zuerst Betreff, Beschreibung oder Richtung eingeben."
+
+msgid "Write the description first."
+msgstr "Bitte zuerst die Beschreibung schreiben."
+
+msgid "Write description"
+msgstr "Beschreibung formulieren"
+
+msgid "Write a description from subject and direction"
+msgstr "Beschreibung aus Betreff und Richtung formulieren"
+
+msgid "Direction for the AI (optional), e.g. what happened and since when"
+msgstr "Richtung für die KI (optional), z. B. was passiert ist und seit wann"
+
+msgid "Suggest subject"
+msgstr "Betreff vorschlagen"
+
+msgid "This ticket can no longer be changed. Please send a reply instead."
+msgstr "Dieses Ticket kann nicht mehr geändert werden. Bitte senden Sie stattdessen eine Antwort."
+
+msgid "How the description of a new ticket should be written or revised, for example its structure."
+msgstr "Wie die Beschreibung eines neuen Tickets formuliert oder überarbeitet werden soll, zum Beispiel ihr Aufbau."
+
+msgid "How the subject of a new ticket should be worded."
+msgstr "Wie der Betreff eines neuen Tickets formuliert werden soll."

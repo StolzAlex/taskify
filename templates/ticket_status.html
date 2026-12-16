@@ -28,6 +28,10 @@
           </button>
         </form>
         {% endif %}
+        {% if may_edit %}
+        <button type="button" id="ticketEditBtn" class="btn btn-sm ms-auto me-2" title="{{ _('Edit ticket') }}"
+                aria-label="{{ _('Edit ticket') }}"><i class="bi bi-pencil"></i></button>
+        {% endif %}
         <span class="badge bg-{{ ticket.status_badge }} fs-6">
           {{ status_label(ticket.status) }}
         </span>
@@ -46,7 +50,11 @@
           <i class="bi bi-clock me-1"></i>{{ _('Submitted') }} {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}
         </p>
         <hr>
-        <div class="ticket-body">{{ ticket.body|clean_html|mail_view(expanded=true)|mail_links }}</div>
+        <div class="ticket-body" id="ticketBody">{{ ticket.body|clean_html|mail_view(expanded=true)|mail_links }}</div>
+        {% if may_edit %}
+          {% set edit_url = url_for('customer_edit', token=ticket.token) %}
+          {% include '_ticket_edit.html' %}
+        {% endif %}
       </div>
     </div>
 
@@ -239,7 +247,10 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
 <script src="{{ url_for('static', filename='paste.js') }}"></script>
+<script src="{{ url_for('static', filename='ticket-edit.js') }}"></script>
 <script>
+  attachTicketEdit([['bold', 'italic', 'underline'], [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+                    ['link', 'blockquote', 'code-block'], ['clean']]);
   // Quill only exists on open/in-progress tickets
   var replyQuill = null;
   if (document.getElementById('quill-reply')) {

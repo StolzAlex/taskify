@@ -9,8 +9,9 @@
   <div class="ai-box-body">
     <textarea id="aiHint" class="form-control form-control-sm mb-2" rows="2" maxlength="2000"
               aria-label="{{ _('Context for the AI') }}"
-              placeholder="{{ _('Direction for the AI (optional), e.g. offer an appointment on Friday') }}"></textarea>
+              placeholder="{{ _('Direction for the AI (optional), e.g. what happened and since when') if for_new_ticket else _('Direction for the AI (optional), e.g. offer an appointment on Friday') }}"></textarea>
     <div class="d-flex align-items-center gap-2 flex-wrap">
+      {% if not for_new_ticket %}
       <div class="btn-group btn-group-sm ai-tones" role="group" aria-label="{{ _('Reply tone') }}">
         <input type="radio" class="btn-check" name="aiTone" id="toneFormal" value="formal" autocomplete="off" checked>
         <label class="btn btn-outline-secondary" for="toneFormal">{{ _('Formal') }}</label>
@@ -19,9 +20,12 @@
         <input type="radio" class="btn-check" name="aiTone" id="toneSteps" value="steps" autocomplete="off">
         <label class="btn btn-outline-secondary" for="toneSteps">{{ _('Steps') }}</label>
       </div>
-      {{ ai_button('aiReplyBtn', _('Suggest reply'), 'ms-auto', 'ai-reply-label',
-           **{'data-label-new': _('Suggest reply'), 'data-label-revise': _('Revise draft'),
-              'data-title-new': _('Write a new reply'), 'data-title-revise': _('Rework the text in the editor')}) }}
+      {% endif %}
+      {% set new_label = _('Write description') if for_new_ticket else _('Suggest reply') %}
+      {{ ai_button('aiReplyBtn', new_label, 'ms-auto', 'ai-reply-label',
+           **{'data-label-new': new_label, 'data-label-revise': _('Revise draft'),
+              'data-title-new': _('Write a description from subject and direction') if for_new_ticket else _('Write a new reply'),
+              'data-title-revise': _('Rework the text in the editor')}) }}
     </div>
     <div id="aiReplyNote" class="ai-disclaimer d-none" role="status">
       {{ _('The text in the editor was written by AI. Please check it before sending.') }}

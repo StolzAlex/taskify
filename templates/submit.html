@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from '_ai.html' import ai_button with context %}
 {% block title %}{{ _('Submit a Ticket') }} – {{ app_name }}{% endblock %}
 
 {% block head %}
@@ -59,15 +60,24 @@
           </div>
           <div class="mb-3">
             <label for="subject" class="form-label fw-semibold">{{ _('Subject') }} <span class="text-danger">*</span></label>
+            {% if staff and ai_available %}<div class="input-group">{% endif %}
             <input type="text" class="form-control" id="subject" name="subject" required
                    maxlength="200" placeholder="{{ _('Brief description of your issue') }}"
                    value="{{ request.form.subject or '' }}">
+            {% if staff and ai_available %}
+              {{ ai_button('aiSubjectBtn', _('Suggest subject')) }}
+            </div>
+            {% endif %}
           </div>
           <div class="mb-4">
             <label class="form-label fw-semibold">{{ _('Description') }} <span class="text-danger">*</span></label>
             <div id="quill-editor" style="min-height: 180px;">{{ request.form.body|clean_html }}</div>
             <input type="hidden" name="body" id="body">
           </div>
+          {% if staff and ai_available %}
+          {% set for_new_ticket = true %}
+          {% include '_ai_assistant.html' %}
+          {% endif %}
           {% if staff %}
           <div class="d-flex flex-wrap gap-4 mb-3">
             <div class="form-check">
@@ -109,6 +119,24 @@
       ]
     }
   });
+
+  {# `staff` is set in the content block and unknown here #}
+  {% if all_projects is not none and ai_available %}
+  {% include '_ai_script.html' %}
+  const subject = document.getElementById('subject');
+  aiReplyAssistant(quill, '{{ url_for("ai_new_description") }}', () => ({ subject: subject.value.trim() }));
+  const subjectBtn = document.getElementById('aiSubjectBtn');
+  subjectBtn.addEventListener('click', () => aiRun(subjectBtn, async signal => {
+    let text = '';
+    await aiStream('{{ url_for("ai_new_subject") }}', { description: quill.getText().trim() },
+      chunk => { text += chunk; subject.value = text.replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 200); }, signal);
+    if (text) {
+      // saves the draft; marked afterwards, as input removes the mark
+      subject.dispatchEvent(new Event('input', { bubbles: true }));
+      aiMarkFilled(subject);
+    }
+  }));
+  {% endif %}
 
   document.getElementById('submitForm').addEventListener('submit', function (e) {
     const body = quill.root.innerHTML;

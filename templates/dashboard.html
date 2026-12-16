@@ -373,6 +373,12 @@
                     {% if ticket.id in watched_ids %}
                     <i class="bi bi-eye" title="{{ _('Watching') }}"></i>
                     {% endif %}
+                    {% if ticket.github_pr_url %}
+                    {% set gh_ref = github_ref_label(ticket.github_pr_url) %}
+                    <a href="{{ ticket.github_pr_url }}" target="_blank" rel="noopener" class="github-flag text-reset"
+                       title="{{ gh_ref }}{% if ticket.github_pr_title %}: {{ ticket.github_pr_title }}{% endif %}"
+                       aria-label="GitHub {{ gh_ref }}"><i class="bi bi-github"></i></a>
+                    {% endif %}
                     {% if ticket.id in has_attachment_ids %}
                     <i class="bi bi-paperclip" title="{{ _('Has attachments') }}"></i>
                     {% endif %}
