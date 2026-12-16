@@ -16,7 +16,7 @@ from flask import render_template, request, flash
 from flask_login import login_required, current_user
 from flask_mail import Message as MailMessage
 from flask_babel import gettext as _, force_locale
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from PIL import Image
 from config import database_url
 from sqlalchemy.engine import make_url
@@ -506,6 +506,33 @@ def _run_admin_tests():
             return 'pass', 'Mail programs can keep the thread together', steps
         return _with_ticket('Thread header self-test', body)
     check('Email', 'Mails of a ticket form one thread', mail_thread)
+
+    def status_mail_question():
+        def body(t, steps):
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(current_user.id)
+                sess['_fresh']   = True
+            tid = t.id
+            for switch in (False, True):
+                token = mails._customer_auto_mails_override.set(switch)
+                try:
+                    assert mails.submitter_gets_status_mail(t) is switch
+                    with patch('mails.send_email') as send:
+                        mails.notify_submitter_update(t)
+                    assert send.called is switch, (switch, send.called)
+                    with app.app_context():
+                        page = c.get(f'/tickets/{tid}').get_data(as_text=True)
+                    with app.test_request_context():
+                        quiet = _('Open → In Progress → Resolved → Closed. The submitter of this ticket gets no e-mail about status changes.')
+                    assert (str(escape(quiet)) in page) is not switch, switch
+                finally:
+                    mails._customer_auto_mails_override.reset(token)
+            steps.add('Question, tooltip and mail agree, with the switch off and on ✓')
+            return 'pass', 'The ticket page tells whether a status mail goes out', steps
+        from unittest.mock import patch
+        return _with_ticket('Status mail wording self-test', body)
+    check('Email', 'Status mail is announced only if sent', status_mail_question)
 
     def sent_copy():
         from unittest.mock import patch, MagicMock

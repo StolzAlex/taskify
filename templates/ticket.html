@@ -426,11 +426,11 @@
 
         <!-- Status -->
         <form method="post" action="{{ url_for('change_status', ticket_id=ticket.id) }}" class="mb-3"
-              data-auto data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail.', id=ticket.id, status='__NAME__') }}">
+              data-auto data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail.', id=ticket.id, status='__NAME__') if submitter_gets_status_mail(ticket) else _('Change the status of ticket #%(id)s to “%(status)s”? The submitter gets no e-mail about it; watching employees are notified.', id=ticket.id, status='__NAME__') }}">
           <label class="form-label small fw-semibold text-muted mb-1">
             {{ _('Status') }}
             <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
-               data-bs-title="{{ _('Open → In Progress → Resolved → Closed. Every status change sends an email to the submitter.') }}"></i>
+               data-bs-title="{{ _('Open → In Progress → Resolved → Closed. A status change made here sends an e-mail to the submitter.') if submitter_gets_status_mail(ticket) else _('Open → In Progress → Resolved → Closed. The submitter of this ticket gets no e-mail about status changes.') }}"></i>
           </label>
           <select name="status" class="form-select form-select-sm" aria-label="{{ _('Status') }}" autocomplete="off">
             {% for s in status_choices %}

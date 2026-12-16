@@ -436,11 +436,19 @@ def notify_submitter_confirmation(ticket, opened_for_them=False):
         )
 
 
+@app.template_global()
+def submitter_gets_status_mail(ticket):
+    """Whether changing the status sends the submitter a mail, so that the
+    question before it can tell."""
+    return not _kept_from(ticket, ticket.submitter_email) and _wants_auto_mail(ticket.submitter_email)
+
+
 def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
                             extra_html=None):
     if _kept_from(ticket, ticket.submitter_email):
         return
     # Without an author nobody has written anything: a mere status mail
+    # (submitter_gets_status_mail says the same beforehand)
     if not author and not _wants_auto_mail(ticket.submitter_email):
         app.logger.info(f'No status mail for ticket #{ticket.id}: CUSTOMER_AUTO_MAILS is off')
         return
