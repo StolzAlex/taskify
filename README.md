@@ -99,6 +99,14 @@ This matches the default `MAIL_SERVER=localhost` / `MAIL_PORT=1025` in `.env.exa
 
 ---
 
+## Tests
+
+```bash
+python -m unittest
+```
+
+The tests use a temporary database, never read `.env` and have no network. They check routes, commands and the main pages and run the admin self-tests with and without AI. After an intended change, renew `tests/snapshot.json` with `UPDATE_SNAPSHOT=1 python -m unittest` and check its diff.
+
 ## Configuration
 
 All settings are loaded from a **`.env` file** in the project root (via `python-dotenv`). Copy `.env.example` to `.env` and fill in the values you need. `.env` is gitignored and must never be committed.
