@@ -75,9 +75,9 @@
         <table class="table table-hover table-sm align-middle mb-0" id="employeeTable">
           <thead class="table-light">
             <tr>
-              <th style="width:36px">
+              <th class="w-36px">
                 <input type="checkbox" class="form-check-input" id="chkAllEmployees"
-                       onchange="toggleAll('chkEmployee', this.checked)">
+                      >
               </th>
               <th>{{ _('Name') }}</th>
               <th>{{ _('Role') }}</th>
@@ -95,7 +95,7 @@
                 {% if emp.id != current_user.id %}
                 <input type="checkbox" class="form-check-input chkEmployee"
                        name="chkEmployee" value="{{ emp.id }}"
-                       onchange="updateBulkBtn('chkEmployee', 'btnDeleteEmployees')">
+                      >
                 {% endif %}
               </td>
               <td class="emp-cell"><span class="emp-name fw-semibold">{{ emp.username }}</span>
@@ -120,13 +120,13 @@
                 <form method="post" action="{{ url_for('set_employee_ai', emp_id=emp.id) }}" class="form-check form-switch mb-0">
                   <input class="form-check-input" type="checkbox" role="switch" name="enabled" value="1"
                          aria-label="{{ _('AI functions for %(name)s', name=emp.username) }}"
-                         {{ 'checked' if emp.ai_enabled }} onchange="this.form.submit()">
+                         {{ 'checked' if emp.ai_enabled }} data-autosubmit>
                 </form>
               </td>
               <td>
                 <form method="post" action="{{ url_for('link_github', emp_id=emp.id) }}"
                       class="d-flex align-items-center gap-1"
-                      {% if emp.github_login %}onsubmit="return confirm({{ (_('Are you sure?'))|js_attr }})"{% endif %}>
+                      {% if emp.github_login %}data-confirm-submit="{{ (_('Are you sure?'))|plain }}"{% endif %}>
                   {% if emp.github_login %}
                     <span class="badge bg-dark text-truncate emp-github" title="{{ emp.github_login }}">
                       <i class="bi bi-github me-1"></i>{{ emp.github_login }}
@@ -165,8 +165,12 @@
                 {% if emp.id == current_user.id %}
                   {# Own row: admins and managers can edit themselves #}
                   {% if current_user.is_admin or current_user.is_manager %}
-                  <button type="button" class="btn btn-sm btn-outline-secondary ms-1"
-                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', {{ emp.username|js_attr }}, {{ emp.email|js_attr }}, {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, true, {{ emp.responsible_projects|map(attribute='id')|list|tojson }})"
+                  <button type="button" class="btn btn-sm btn-outline-secondary ms-1 edit-employee-btn"
+                          data-action="{{ url_for('edit_employee', emp_id=emp.id) }}"
+                          data-reset-url="{{ url_for('send_reset_employee', emp_id=emp.id) }}"
+                          data-username="{{ emp.username }}" data-email="{{ emp.email }}"
+                          data-admin="{{ emp.is_admin|tojson }}" data-manager="{{ emp.is_manager|tojson }}"
+                          data-self="true" data-project-ids="{{ emp.responsible_projects|map(attribute='id')|list|tojson }}"
                           aria-label="{{ _('Edit %(name)s', name=emp.username) }}"
                           title="{{ _('Edit') }}">
                     <i class="bi bi-pencil"></i>
@@ -182,8 +186,12 @@
                     {% set can_edit = false %}
                   {% endif %}
                   {% if can_edit %}
-                  <button type="button" class="btn btn-sm btn-outline-secondary ms-1"
-                          onclick="openEditUser('{{ url_for('edit_employee', emp_id=emp.id) }}', '{{ url_for('send_reset_employee', emp_id=emp.id) }}', {{ emp.username|js_attr }}, {{ emp.email|js_attr }}, {{ emp.is_admin|tojson }}, {{ emp.is_manager|tojson }}, false, {{ emp.responsible_projects|map(attribute='id')|list|tojson }})"
+                  <button type="button" class="btn btn-sm btn-outline-secondary ms-1 edit-employee-btn"
+                          data-action="{{ url_for('edit_employee', emp_id=emp.id) }}"
+                          data-reset-url="{{ url_for('send_reset_employee', emp_id=emp.id) }}"
+                          data-username="{{ emp.username }}" data-email="{{ emp.email }}"
+                          data-admin="{{ emp.is_admin|tojson }}" data-manager="{{ emp.is_manager|tojson }}"
+                          data-self="false" data-project-ids="{{ emp.responsible_projects|map(attribute='id')|list|tojson }}"
                           aria-label="{{ _('Edit %(name)s', name=emp.username) }}"
                           title="{{ _('Edit') }}">
                     <i class="bi bi-pencil"></i>
@@ -192,7 +200,7 @@
                   {% if current_user.is_admin %}
                   <form method="post" action="{{ url_for('toggle_employee', emp_id=emp.id) }}"
                         class="d-inline"
-                        onsubmit="return confirm({{ (_('Deactivate %(name)s? They will not be able to log in.', name=emp.username) if emp.is_active else _('Activate %(name)s? This will restore their login access.', name=emp.username))|js_attr }})">
+                        data-confirm-submit="{{ (_('Deactivate %(name)s? They will not be able to log in.', name=emp.username) if emp.is_active else _('Activate %(name)s? This will restore their login access.', name=emp.username))|plain }}">
                     <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if emp.is_active else 'btn-outline-success' }} ms-1"
                             aria-label="{{ _('Deactivate') if emp.is_active else _('Activate') }}"
                             data-bs-toggle="tooltip"
@@ -203,7 +211,7 @@
                   {% if not emp.is_active %}
                   <form method="post" action="{{ url_for('delete_employee', emp_id=emp.id) }}"
                         class="d-inline"
-                        onsubmit="return confirm({{ (_('Permanently delete %(name)s? This cannot be undone.', name=emp.username))|js_attr }})">
+                        data-confirm-submit="{{ (_('Permanently delete %(name)s? This cannot be undone.', name=emp.username))|plain }}">
                     <button type="submit" class="btn btn-sm btn-outline-danger ms-1"
                             aria-label="{{ _('Delete') }}"
                             data-bs-toggle="tooltip" data-bs-title="{{ _('Permanently delete this employee. Cannot be undone.') }}">
@@ -318,11 +326,10 @@
           {% endif %}
         </div>
       </form>
-      <form id="resetPwForm" method="post"></form>
+      <form id="resetPwForm" method="post" data-confirm-submit="{{ (_('Send a password reset link to this employee?'))|plain }}"></form>
       <div class="modal-footer py-2">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
-        <button type="submit" form="resetPwForm" class="btn btn-outline-secondary btn-sm"
-                onclick="return confirm({{ (_('Send a password reset link to this employee?'))|js_attr }})">
+        <button type="submit" form="resetPwForm" class="btn btn-outline-secondary btn-sm">
           <i class="bi bi-envelope me-1"></i>{{ _('Send Reset Link') }}
         </button>
         <button type="submit" form="editUserForm" class="btn btn-primary btn-sm">{{ _('Save') }}</button>
@@ -333,60 +340,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-function toggleAll(cls, checked) {
-  document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = checked; });
-  updateBulkBtn(cls, cls === 'chkEmployee' ? 'btnDeleteEmployees' : 'btnDeleteContacts');
-}
-
-function updateBulkBtn(cls, btnId) {
-  var any = !!document.querySelector('.' + cls + ':checked');
-  var btn = document.getElementById(btnId);
-  if (btn) btn.disabled = !any;
-  var all  = document.querySelectorAll('.' + cls);
-  var chkd = document.querySelectorAll('.' + cls + ':checked');
-  var hdr  = document.getElementById(cls === 'chkEmployee' ? 'chkAllEmployees' : 'chkAllContacts');
-  if (hdr) { hdr.checked = all.length && chkd.length === all.length; hdr.indeterminate = chkd.length && chkd.length < all.length; }
-}
-
-document.getElementById('bulkDeleteEmployeeModal').addEventListener('show.bs.modal', function() {
-  var list   = document.getElementById('bulkEmployeeList');
-  var inputs = document.getElementById('bulkEmployeeInputs');
-  list.innerHTML = '';
-  inputs.innerHTML = '';
-  document.querySelectorAll('.chkEmployee:checked').forEach(function(cb) {
-    var row  = cb.closest('tr');
-    var name = row.querySelector('.emp-name').textContent.trim();
-    var li   = document.createElement('li'); li.textContent = name; list.appendChild(li);
-    var inp  = document.createElement('input');
-    inp.type = 'hidden'; inp.name = 'ids'; inp.value = cb.value;
-    inputs.appendChild(inp);
-  });
-});
-
-function openEditUser(action, resetAction, username, email, isAdmin, isManager, isSelf, projectIds) {
-  document.querySelectorAll('#editProjects option').forEach(function (o) {
-    o.selected = projectIds.indexOf(Number(o.value)) !== -1;
-  });
-  var modalEl = document.getElementById('editUserModal');
-  document.getElementById('editUserForm').action = action;
-  document.getElementById('resetPwForm').action = resetAction;
-  document.getElementById('editUserModalTitle').innerHTML =
-    '<i class="bi bi-pencil me-1"></i>';
-  document.getElementById('editUserModalTitle').append(username);
-  document.getElementById('editUsername').value = username;
-  document.getElementById('editEmail').value = email;
-  var roleSection = document.getElementById('editRoleSection');
-  if (roleSection) {
-    roleSection.style.display = isSelf ? 'none' : '';
-    document.getElementById('editIsAdmin').checked   = isAdmin;
-    document.getElementById('editIsManager').checked = isManager;
-  }
-  var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
-  modalEl.addEventListener('shown.bs.modal', function () {
-    document.getElementById('editUsername').focus();
-  }, { once: true });
-  modal.show();
-}
-</script>
+<script src="{{ url_for('static', filename='employees.js') }}"></script>
 {% endblock %}

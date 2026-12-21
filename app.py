@@ -489,6 +489,14 @@ def js_attr(value):
     return escape(json.dumps(text))
 
 
+@app.template_filter('plain')
+def plain(value):
+    """``value`` as plain text, so that an attribute (``data-confirm-submit="{{ text|plain }}"``) escapes it once.
+    Template gettext leaves its own text unescaped and escapes only the variables; without this
+    a double quote in the text would end the attribute early."""
+    return value.unescape() if isinstance(value, Markup) else str(value)
+
+
 def _html_to_text(value):
     """Convert a rich-text body to readable plain text (for e-mails and GitHub)."""
     text = re.sub(r'<br\s*/?>|</(p|div|li|h[1-6]|blockquote|pre)>', '\n', value or '')

@@ -642,7 +642,7 @@ class SeparationTest(unittest.TestCase):
     STATIC = Path(__file__).resolve().parent.parent / 'static'
     # Mail programs ignore external style sheets: these stay inline
     KEEP_INLINE = {'mail/layout.html'}
-    PENDING = {'admin/employees.html', 'admin/mantis_sync.html', 'manager/contacts.html'}
+    PENDING = set()
     SCRIPT = re.compile(r'<script\b(?![^>]*\bsrc=)(?![^>]*type="application/json")[^>]*>', re.I)
     OTHER = (re.compile(r'<style\b', re.I), re.compile(r'\sstyle\s*=\s*["\']', re.I),
              re.compile(r'\son[a-z]{3,}\s*=\s*["\']', re.I), re.compile(r'javascript:', re.I))
@@ -774,6 +774,69 @@ class SeparationTest(unittest.TestCase):
             app.config['AI_ENABLED'] = True
             with app.app_context():
                 taskify._hard_delete_ticket(ticket_id)
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
+
+    def test_contacts_page_hands_its_data_to_the_script(self):
+        """The contacts page: mail domain suggestions and the invite question arrive in #pageData."""
+        with app.app_context():
+            admin = Employee(username='sep-admin3', email='sep-admin3@example.invalid', is_admin=True)
+            admin.set_password('x' * 12)
+            db.session.add(admin)
+            db.session.commit()
+            admin_id = admin.id
+        try:
+            c = app.test_client()
+            with c.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            data = self.json_blocks(c.get('/manager/contacts').get_data(as_text=True))['pageData']
+            self.assertEqual(set(data), {'domainProjects', 'inviteQuestion'})
+            self.assertIsInstance(data['domainProjects'], dict)
+            self.assertTrue(data['inviteQuestion'])
+        finally:
+            with app.app_context():
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
+
+    def test_confirm_texts_survive_quotes_in_attributes(self):
+        """A confirmation text with a double quote ends up whole in its data attribute (not cut off)."""
+        from html.parser import HTMLParser
+        from markupsafe import Markup
+
+        class Attrs(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.found = []
+
+            def handle_starttag(self, tag, attrs):
+                self.found += [v for k, v in attrs if k.startswith('data-confirm')]
+
+        # what Jinja's gettext hands over: literal text unescaped, variables escaped
+        html = app.jinja_env.from_string('<form data-confirm-submit="{{ text|plain }}"></form>').render(
+            text=Markup('Delete project "%(name)s"?') % {'name': 'O\'Neil "Q" & Co'})
+        parser = Attrs()
+        parser.feed(html)
+        self.assertEqual(parser.found, ['Delete project "O\'Neil "Q" & Co"?'])
+        with app.app_context():
+            admin = Employee(username='sep-admin4', email='sep-admin4@example.invalid', is_admin=True)
+            admin.set_password('x' * 12)
+            project = Project(name='Quote "Q" Project')
+            db.session.add_all([admin, project])
+            db.session.commit()
+            admin_id, project_id = admin.id, project.id
+        try:
+            c = app.test_client()
+            with c.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            parser = Attrs()
+            parser.feed(c.get('/manager/contacts').get_data(as_text=True))
+            self.assertTrue([t for t in parser.found if 'Quote "Q" Project' in t and t.startswith('Delete project')],
+                            parser.found)
+            self.assertTrue([t for t in parser.found if t.startswith('Contacts of "Quote "Q" Project"')
+                             or t.startswith('All contacts of "Quote "Q" Project"')], parser.found)
+        finally:
+            with app.app_context():
+                db.session.delete(db.session.get(Project, project_id))
                 db.session.delete(db.session.get(Employee, admin_id))
                 db.session.commit()
 

@@ -1634,3 +1634,12 @@ tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 }
 /* GitHub search results; ticket.js shows and hides it */
 #ghDropdown { display: none; max-height: 320px; overflow-y: auto; }
+.w-36px   { width: 36px; }
+.maxw-220 { max-width: 220px; }
+.minw-140 { min-width: 140px; }
+.h-18px   { height: 18px; }
+.w-60px   { width: 60px; }
+/* Mantis sync: log time column and the scrolling log */
+.log-time { width: 70px; white-space: nowrap; }
+#logWrap  { max-height: 360px; overflow-y: auto; }
+#progressBar { width: 0%; }

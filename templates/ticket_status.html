@@ -174,7 +174,7 @@
     <div class="mt-2 text-end">
             {% if current_contact and current_contact.owns(ticket.submitter_email) %}
             <form method="post" action="{{ url_for('contact_resolve', token=ticket.token) }}"
-                  data-confirm-submit="{{ _('Mark this ticket as resolved?') }}">
+                  data-confirm-submit="{{ (_('Mark this ticket as resolved?'))|plain }}">
               <button type="submit" class="btn btn-outline-success btn-sm">
                 <i class="bi bi-check-circle me-1"></i>{{ _('Mark as Resolved') }}
               </button>

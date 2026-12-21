@@ -120,6 +120,14 @@ document.addEventListener('click', function (e) {
   button.closest('form').submit();
 });
 
+// A checkbox or button with data-confirm-click asks first; "OK" sends its form, otherwise nothing changes
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-confirm-click]');
+  if (!el) return;
+  if (confirm(el.getAttribute('data-confirm-click'))) el.form.submit();
+  else e.preventDefault();
+});
+
 // A form with data-confirm-submit asks first and is only sent on "OK"
 document.addEventListener('submit', function (e) {
   var form = e.target.closest('form[data-confirm-submit]');

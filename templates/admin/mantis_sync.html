@@ -21,19 +21,17 @@
            data-bs-title="Im Testlauf werden alle Änderungen berechnet, aber nicht gespeichert. Keine E-Mails werden verschickt."></i>
       </label>
     </div>
-    <button type="button" class="btn btn-sm" id="btnSync" onclick="submitSync()" disabled
-            style="min-width:140px">
+    <button type="button" class="btn btn-sm minw-140" id="btnSync" disabled>
     </button>
   </div>
 </div>
 
 {# Progress panel – shown while sync is running #}
-<div id="progressPanel" class="row mb-4" style="display:none">
+<div id="progressPanel" class="row mb-4 d-none">
   <div class="col-12">
     <div class="card shadow-sm">
-      <div class="card-header d-flex align-items-center justify-content-between"
-           role="button" data-bs-toggle="collapse" data-bs-target="#logCollapse"
-           style="cursor:pointer">
+      <div class="card-header d-flex align-items-center justify-content-between cursor-pointer"
+           role="button" data-bs-toggle="collapse" data-bs-target="#logCollapse">
         <h6 class="mb-0"><i class="bi bi-gear-wide-connected me-1"></i>Synchronisation</h6>
         <div class="d-flex align-items-center gap-2">
           <span id="progressStatus" class="badge bg-secondary">Läuft…</span>
@@ -41,21 +39,21 @@
         </div>
       </div>
       <div class="card-body p-0">
-        <div id="progressBarWrap" class="px-3 pt-3 pb-1" style="display:none">
-          <div class="progress" style="height:18px">
+        <div id="progressBarWrap" class="px-3 pt-3 pb-1 d-none">
+          <div class="progress h-18px">
             <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated"
-                 role="progressbar" style="width:0%">0 / 0</div>
+                 role="progressbar">0 / 0</div>
           </div>
         </div>
         <div class="collapse show" id="logCollapse">
-          <div style="max-height:360px;overflow-y:auto" id="logWrap">
+          <div id="logWrap">
             <table class="table table-sm table-hover mb-0 small" id="logTable">
               <tbody id="logBody"></tbody>
             </table>
           </div>
         </div>
       </div>
-      <div class="card-footer py-2" id="statsPanel" style="display:none">
+      <div class="card-footer py-2 d-none" id="statsPanel">
         <table class="table table-sm mb-0 small" id="statsTable"></table>
       </div>
     </div>
@@ -128,7 +126,7 @@
   </div>
 
   {# ── Preview panel ─────────────────────────────────────────────────── #}
-  <div class="col-lg-8" id="previewCol" style="display:none">
+  <div class="col-lg-8 d-none" id="previewCol">
 
     <div class="card shadow-sm">
       <div class="card-header d-flex justify-content-between align-items-center">
@@ -170,18 +168,18 @@
           {# Projects tab #}
           <div class="tab-pane fade show active" id="tab-projects" role="tabpanel">
             <div class="d-flex gap-2 mb-2 align-items-center">
-              <input type="text" class="form-control form-control-sm" style="max-width:220px"
+              <input type="text" class="form-control form-control-sm maxw-220"
                      placeholder="Filter…" id="filterProjects"
-                     oninput="filterTab('projects', this.value)">
-              <button class="btn btn-outline-secondary btn-sm" onclick="selectPage('projects', true)">Alle</button>
-              <button class="btn btn-outline-secondary btn-sm" onclick="selectPage('projects', false)">Keine</button>
+                     data-filter-tab="projects">
+              <button class="btn btn-outline-secondary btn-sm" data-select-page="projects:true">Alle</button>
+              <button class="btn btn-outline-secondary btn-sm" data-select-page="projects:false">Keine</button>
               <span class="text-muted small ms-auto" id="selProjects">0 ausgewählt</span>
             </div>
             <div class="table-responsive">
               <table class="table table-hover table-sm align-middle mb-0" id="tableProjects">
                 <thead class="table-light">
                   <tr>
-                    <th style="width:36px"></th>
+                    <th class="w-36px"></th>
                     <th>Projektname</th>
                     <th class="text-muted small">MantisBT-ID</th>
                   </tr>
@@ -195,18 +193,18 @@
           {# Users tab #}
           <div class="tab-pane fade" id="tab-users" role="tabpanel">
             <div class="d-flex gap-2 mb-2 align-items-center flex-wrap">
-              <input type="text" class="form-control form-control-sm" style="max-width:220px"
+              <input type="text" class="form-control form-control-sm maxw-220"
                      placeholder="Filter…" id="filterUsers"
-                     oninput="filterTab('users', this.value)">
-              <button class="btn btn-outline-secondary btn-sm" onclick="selectPage('users', true)">Alle</button>
-              <button class="btn btn-outline-secondary btn-sm" onclick="selectPage('users', false)">Keine</button>
+                     data-filter-tab="users">
+              <button class="btn btn-outline-secondary btn-sm" data-select-page="users:true">Alle</button>
+              <button class="btn btn-outline-secondary btn-sm" data-select-page="users:false">Keine</button>
               <span class="text-muted small ms-auto" id="selUsers">0 ausgewählt</span>
             </div>
             <div class="table-responsive">
               <table class="table table-hover table-sm align-middle mb-0" id="tableUsers">
                 <thead class="table-light">
                   <tr>
-                    <th style="width:36px"></th>
+                    <th class="w-36px"></th>
                     <th>Benutzername</th>
                     <th>E-Mail</th>
                     <th>Rolle (MantisBT)</th>
@@ -224,20 +222,20 @@
           {# Tickets tab #}
           <div class="tab-pane fade" id="tab-tickets" role="tabpanel">
             <div class="d-flex gap-2 mb-2 align-items-center flex-wrap">
-              <input type="text" class="form-control form-control-sm" style="max-width:220px"
+              <input type="text" class="form-control form-control-sm maxw-220"
                      placeholder="Filter…" id="filterTickets"
-                     oninput="filterTab('bugs', this.value)">
-              <button class="btn btn-outline-secondary btn-sm" onclick="selectPage('bugs', true)">Alle</button>
-              <button class="btn btn-outline-secondary btn-sm" onclick="selectPage('bugs', false)">Keine</button>
-              <button class="btn btn-outline-primary btn-sm" onclick="selectAllRemaining()">Alle verbleibenden</button>
+                     data-filter-tab="bugs">
+              <button class="btn btn-outline-secondary btn-sm" data-select-page="bugs:true">Alle</button>
+              <button class="btn btn-outline-secondary btn-sm" data-select-page="bugs:false">Keine</button>
+              <button class="btn btn-outline-primary btn-sm" id="btnSelectRemaining">Alle verbleibenden</button>
               <span class="text-muted small ms-auto" id="selTickets">0 ausgewählt</span>
             </div>
             <div class="table-responsive">
               <table class="table table-hover table-sm align-middle mb-0" id="tableTickets">
                 <thead class="table-light">
                   <tr>
-                    <th style="width:36px"></th>
-                    <th style="width:60px">#ID</th>
+                    <th class="w-36px"></th>
+                    <th class="w-60px">#ID</th>
                     <th>Zusammenfassung</th>
                     <th>Projekt</th>
                     <th>Status</th>
@@ -289,7 +287,7 @@
             {% if revert_counts.tickets %}
             <div class="form-check">
               <input class="form-check-input" type="checkbox" name="revert_tickets" value="1"
-                     id="chkRevTickets" checked onchange="updateRevertBtn()">
+                     id="chkRevTickets" checked>
               <label class="form-check-label" for="chkRevTickets">
                 <span class="fw-semibold">{{ revert_counts.tickets }}</span> Ticket(s)
               </label>
@@ -298,7 +296,7 @@
             {% if revert_counts.contacts %}
             <div class="form-check">
               <input class="form-check-input" type="checkbox" name="revert_contacts" value="1"
-                     id="chkRevContacts" onchange="updateRevertBtn()">
+                     id="chkRevContacts">
               <label class="form-check-label" for="chkRevContacts">
                 <span class="fw-semibold">{{ revert_counts.contacts }}</span> Kunde(n)
               </label>
@@ -307,7 +305,7 @@
             {% if revert_counts.employees %}
             <div class="form-check">
               <input class="form-check-input" type="checkbox" name="revert_employees" value="1"
-                     id="chkRevEmployees" onchange="updateRevertBtn()">
+                     id="chkRevEmployees">
               <label class="form-check-label" for="chkRevEmployees">
                 <span class="fw-semibold">{{ revert_counts.employees }}</span> Mitarbeiter
               </label>
@@ -340,8 +338,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
-        <button type="button" class="btn btn-danger"
-                onclick="document.getElementById('revertForm').submit()">
+        <button type="button" class="btn btn-danger" id="btnRevertConfirm">
           <i class="bi bi-trash me-1"></i>Jetzt löschen
         </button>
       </div>
@@ -361,7 +358,7 @@
           <p class="mb-0 small text-muted">{{ _('Reassigns ticket IDs consecutively (1, 2, 3, …) removing any gaps. Cannot be undone.') }}</p>
         </div>
         <form method="post" action="{{ url_for('admin_renumber_tickets') }}"
-              onsubmit="return confirm({{ (_('Renumber all tickets consecutively? Existing ticket IDs will change. This cannot be undone.'))|js_attr }})">
+              data-confirm-submit="{{ (_('Renumber all tickets consecutively? Existing ticket IDs will change. This cannot be undone.'))|plain }}">
           <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">
             <i class="bi bi-sort-numeric-down me-1"></i>{{ _('Renumber Tickets') }}
           </button>
@@ -373,492 +370,9 @@
 
 {% endblock %}
 
+{% block page_data %}{{ {'urls': {'preview': url_for('admin_mantis_preview'), 'execute': url_for('admin_mantis_execute'),
+                         'taskStatus': url_for('admin_mantis_task_status', task_id='TASK_ID')}}|tojson }}{% endblock %}
+
 {% block scripts %}
-<script>
-(function () {
-
-var PAGE_SIZE = 500;
-
-// ── Lookup maps ─────────────────────────────────────────────────────────────
-var ACCESS_LABELS = {
-  10: { label: 'Betrachter',      cls: 'secondary' },
-  25: { label: 'Melder',          cls: 'secondary' },
-  40: { label: 'Aktualisierer',   cls: 'info'      },
-  55: { label: 'Entwickler',      cls: 'primary'   },
-  70: { label: 'Projektleiter',   cls: 'warning'   },
-};
-var ROLE_MAP = {
-  10: { label: 'Kunde',       cls: 'secondary', icon: 'bi-person'       },
-  25: { label: 'Kunde',       cls: 'secondary', icon: 'bi-person'       },
-  40: { label: 'Kunde',       cls: 'secondary', icon: 'bi-person'       },
-  55: { label: 'Mitarbeiter', cls: 'info',      icon: 'bi-person-badge' },
-  70: { label: 'Manager',     cls: 'warning',   icon: 'bi-person-gear'  },
-};
-var BUG_STATUS = {
-  10: { label: 'Offen',          cls: 'secondary' },
-  20: { label: 'Offen',          cls: 'secondary' },
-  30: { label: 'Offen',          cls: 'secondary' },
-  40: { label: 'Offen',          cls: 'secondary' },
-  50: { label: 'In Bearbeitung', cls: 'primary'   },
-  80: { label: 'Gelöst',         cls: 'success'   },
-  90: { label: 'Geschlossen',    cls: 'dark'      },
-};
-
-// ── State ────────────────────────────────────────────────────────────────────
-var _allData   = { projects: [], users: [], bugs: [] };
-var _curPage   = { projects: 1,  users: 1,  bugs: 1  };
-var _filter    = { projects: '', users: '', bugs: ''  };
-var _checked   = { projects: new Set(), users: new Set(), bugs: new Set() };
-var _projectMap = {};
-
-var TAB_CFG = {
-  projects: { bodyId: 'bodyProjects', paginationId: 'paginationProjects', colCount: 3, selId: 'selProjects' },
-  users:    { bodyId: 'bodyUsers',    paginationId: 'paginationUsers',    colCount: 7, selId: 'selUsers'    },
-  bugs:     { bodyId: 'bodyTickets',  paginationId: 'paginationBugs',     colCount: 7, selId: 'selTickets'  },
-};
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-function esc(str) {
-  return String(str || '')
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function badge(cls, label) {
-  return '<span class="badge bg-' + cls + '">' + esc(label) + '</span>';
-}
-
-// ── Data helpers ─────────────────────────────────────────────────────────────
-function getFiltered(tab) {
-  var term    = _filter[tab].toLowerCase();
-  var newOnly = document.getElementById('chkNewOnly').checked;
-  return _allData[tab].filter(function (item) {
-    if (newOnly && item.exists_in_taskify) return false;
-    if (!term) return true;
-    return JSON.stringify(item).toLowerCase().includes(term);
-  });
-}
-
-function getPage(tab) {
-  var data       = getFiltered(tab);
-  var totalPages = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
-  var page       = Math.max(1, Math.min(_curPage[tab], totalPages));
-  _curPage[tab]  = page;
-  return { data: data, page: page, totalPages: totalPages,
-           pageData: data.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
-}
-
-// ── Render ───────────────────────────────────────────────────────────────────
-function renderTab(tab) {
-  var cfg   = TAB_CFG[tab];
-  var state = getPage(tab);
-  var html  = '';
-  state.pageData.forEach(function (item) { html += rowHtml(tab, item); });
-  document.getElementById(cfg.bodyId).innerHTML =
-    html || '<tr><td colspan="' + cfg.colCount + '" class="text-center text-muted py-3">Keine Einträge.</td></tr>';
-  renderPagination(tab, state.page, state.totalPages, state.data.length);
-  updateCounters();
-}
-
-function rowHtml(tab, item) {
-  var id      = item.id;
-  var chk     = _checked[tab].has(id) ? ' checked' : '';
-  var onChange = ' onchange="onCheck(this,\'' + tab + '\',' + id + ')"';
-  var cb      = '<input class="form-check-input" type="checkbox"' + chk + onChange + '>';
-  if (tab === 'projects') {
-    var existsBadge = (item.existing ? ' <span class="badge bg-secondary ms-1">Bereits vorhanden</span>' : '') +
-      (item.disabled ? ' <span class="badge bg-light text-dark border ms-1">In MantisBT deaktiviert</span>' : '');
-    return '<tr><td>' + cb + '</td>' +
-      '<td class="fw-semibold">' + esc(item.name) + existsBadge + '</td>' +
-      '<td class="text-muted small">' + id + '</td></tr>';
-  }
-  if (tab === 'users') {
-    var acc  = ACCESS_LABELS[item.access_level] || { label: 'Level ' + item.access_level, cls: 'secondary' };
-    var role = ROLE_MAP[item.access_level]       || { label: 'Kunde', cls: 'secondary', icon: 'bi-person' };
-    var projBadges = (item.project_ids || []).map(function (pid) {
-      return badge('light text-dark border', _projectMap[pid] || 'Projekt ' + pid);
-    }).join(' ');
-    var existsBadge = item.exists_in_taskify ? ' <span class="badge bg-secondary ms-1">Bereits importiert</span>' : '';
-    return '<tr><td>' + cb + '</td>' +
-      '<td><span class="fw-semibold">' + esc(item.username) + '</span>' +
-      (item.realname ? '<br><span class="text-muted small">' + esc(item.realname) + '</span>' : '') +
-      existsBadge + '</td>' +
-      '<td class="small">' + esc(item.email) + '</td>' +
-      '<td>' + badge(acc.cls, acc.label) + '</td>' +
-      '<td><span class="badge bg-' + role.cls + '"><i class="bi ' + role.icon + ' me-1"></i>' + esc(role.label) + '</span></td>' +
-      '<td class="small">' + (projBadges || '<span class="text-muted">–</span>') + '</td>' +
-      '<td class="small text-nowrap">' + (item.last_login ? esc(item.last_login) : '<span class="text-muted">nie</span>') +
-      (item.enabled ? '' : ' ' + badge('secondary', 'Gesperrt')) + '</td></tr>';
-  }
-  // bugs
-  var st = BUG_STATUS[item.status] || { label: 'Status ' + item.status, cls: 'secondary' };
-  var reporter = item.reporter_username
-    ? esc(item.reporter_username) + (item.reporter_email ? '<br><span class="text-muted">' + esc(item.reporter_email) + '</span>' : '')
-    : esc(item.reporter_email || '–');
-  var handler = item.handler_username
-    ? '<span class="fw-semibold">' + esc(item.handler_realname || item.handler_username) + '</span>' +
-      '<br><span class="text-muted">' + esc(item.handler_username) + '</span>'
-    : '<span class="text-muted">–</span>';
-  var existsBadge = item.exists_in_taskify ? ' <span class="badge bg-secondary ms-1">Bereits importiert</span>' : '';
-  return '<tr><td>' + cb + '</td>' +
-    '<td class="text-muted small">#' + id + '</td>' +
-    '<td>' + esc(item.summary) + existsBadge + '</td>' +
-    '<td class="small text-nowrap">' + esc(item.project_name) + '</td>' +
-    '<td>' + badge(st.cls, st.label) + '</td>' +
-    '<td class="small">' + reporter + '</td>' +
-    '<td class="small">' + handler + '</td></tr>';
-}
-
-function renderPagination(tab, page, totalPages, total) {
-  var el = document.getElementById(TAB_CFG[tab].paginationId);
-  if (!el || totalPages <= 1) { if (el) el.innerHTML = ''; return; }
-  var start = (page - 1) * PAGE_SIZE + 1;
-  var end   = Math.min(page * PAGE_SIZE, total);
-  var html  = '<nav class="d-flex align-items-center gap-2 mt-2 flex-wrap">' +
-    '<ul class="pagination pagination-sm mb-0">' +
-    '<li class="page-item' + (page === 1 ? ' disabled' : '') + '">' +
-    '<button class="page-link" onclick="goPage(\'' + tab + '\',' + (page - 1) + ')">‹</button></li>';
-  for (var i = 1; i <= totalPages; i++) {
-    var show = (i === 1 || i === totalPages || Math.abs(i - page) <= 2);
-    var ellipsisBefore = (i === 2 && page > 4);
-    var ellipsisAfter  = (i === totalPages - 1 && page < totalPages - 3);
-    if (ellipsisBefore || ellipsisAfter) {
-      html += '<li class="page-item disabled"><span class="page-link">…</span></li>';
-    } else if (show) {
-      html += '<li class="page-item' + (i === page ? ' active' : '') + '">' +
-        '<button class="page-link" onclick="goPage(\'' + tab + '\',' + i + ')">' + i + '</button></li>';
-    }
-  }
-  html += '<li class="page-item' + (page === totalPages ? ' disabled' : '') + '">' +
-    '<button class="page-link" onclick="goPage(\'' + tab + '\',' + (page + 1) + ')">›</button></li>' +
-    '</ul>' +
-    '<span class="text-muted small">' + start + '–' + end + ' von ' + total + '</span>' +
-    '</nav>';
-  el.innerHTML = html;
-}
-
-window.goPage = function (tab, page) { _curPage[tab] = page; renderTab(tab); };
-
-// ── Selection ────────────────────────────────────────────────────────────────
-window.onCheck = function (cb, tab, id) {
-  if (cb.checked) _checked[tab].add(id); else _checked[tab].delete(id);
-  updateCounters();
-};
-
-window.selectPage = function (tab, checked) {
-  getPage(tab).pageData.forEach(function (item) {
-    // "Alle" leaves blocked accounts out; they can still be ticked one by one
-    if (checked && item.enabled === false) return;
-    if (checked) _checked[tab].add(item.id); else _checked[tab].delete(item.id);
-  });
-  renderTab(tab);
-};
-
-// ── Filter ───────────────────────────────────────────────────────────────────
-window.filterTab = function (tab, q) {
-  _filter[tab]   = q;
-  _curPage[tab]  = 1;
-  renderTab(tab);
-};
-
-// ── Counters ─────────────────────────────────────────────────────────────────
-function updateCounters() {
-  var pc = _checked.projects.size;
-  var uc = _checked.users.size;
-  var bc = _checked.bugs.size;
-  document.getElementById('selProjects').textContent = pc + ' ausgewählt';
-  document.getElementById('selUsers').textContent    = uc + ' ausgewählt';
-  document.getElementById('selTickets').textContent  = bc + ' ausgewählt';
-  var total = pc + uc + bc;
-  document.getElementById('syncNote').textContent = total > 0
-    ? total + ' Einträge zur Synchronisation ausgewählt'
-    : 'Keine Einträge ausgewählt';
-  updateSyncButton();
-}
-
-function updateSyncButton() {
-  var isDry = document.getElementById('chkDryRun').checked;
-  var btn   = document.getElementById('btnSync');
-  if (isDry) {
-    btn.className = 'btn btn-outline-primary btn-sm';
-    btn.innerHTML = '<i class="bi bi-search me-1"></i>Testlauf starten';
-  } else {
-    btn.className = 'btn btn-success btn-sm';
-    btn.innerHTML = '<i class="bi bi-cloud-upload me-1"></i>Sync starten';
-  }
-}
-document.getElementById('chkDryRun').addEventListener('change', updateSyncButton);
-
-// ── "Nur neue" ───────────────────────────────────────────────────────────────
-function applyNewOnly() {
-  // Remove existing items from checked sets when filter is on
-  if (document.getElementById('chkNewOnly').checked) {
-    ['projects', 'users', 'bugs'].forEach(function (tab) {
-      _allData[tab].forEach(function (item) {
-        if (item.exists_in_taskify) _checked[tab].delete(item.id);
-      });
-    });
-  }
-  ['projects', 'users', 'bugs'].forEach(function (tab) { _curPage[tab] = 1; renderTab(tab); });
-}
-document.getElementById('chkNewOnly').addEventListener('change', applyNewOnly);
-
-// ── Log accordion chevron ─────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', function () {
-  var logEl = document.getElementById('logCollapse');
-  logEl.addEventListener('hide.bs.collapse', function () {
-    document.getElementById('logChevron').className = 'bi bi-chevron-down small text-muted';
-  });
-  logEl.addEventListener('show.bs.collapse', function () {
-    document.getElementById('logChevron').className = 'bi bi-chevron-up small text-muted';
-  });
-});
-
-// Initialise sync button label on page load
-updateSyncButton();
-
-// ── Load preview ─────────────────────────────────────────────────────────────
-document.getElementById('btnPreview').addEventListener('click', function () {
-  var form = document.getElementById('connForm');
-  if (!form.checkValidity()) { form.reportValidity(); return; }
-  var btn     = document.getElementById('btnPreview');
-  var btnText = document.getElementById('previewBtnText');
-  var btnIcon = document.getElementById('previewBtnIcon');
-  var errEl   = document.getElementById('connError');
-  btn.disabled = true;
-  btnIcon.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>';
-  btnText.textContent = 'Lade…';
-  errEl.classList.add('d-none');
-  fetch('{{ url_for("admin_mantis_preview") }}', { method: 'POST', body: new FormData(form) })
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      btn.disabled = false;
-      btnIcon.innerHTML = '<i class="bi bi-search me-1"></i>';
-      btnText.textContent = 'Vorschau laden';
-      if (data.error) { errEl.textContent = data.error; errEl.classList.remove('d-none'); return; }
-      loadPreview(data);
-    })
-    .catch(function (e) {
-      btn.disabled = false;
-      btnIcon.innerHTML = '<i class="bi bi-search me-1"></i>';
-      btnText.textContent = 'Vorschau laden';
-      errEl.textContent = 'Netzwerkfehler: ' + e.message;
-      errEl.classList.remove('d-none');
-    });
-});
-
-function loadPreview(data) {
-  _allData.projects = data.projects || [];
-  _allData.users    = data.users    || [];
-  _allData.bugs     = data.bugs     || [];
-
-  // Normalize: projects use 'existing', align to exists_in_taskify
-  _allData.projects.forEach(function (p) { p.exists_in_taskify = !!p.existing; });
-
-  // Build project lookup
-  _projectMap = {};
-  _allData.projects.forEach(function (p) { _projectMap[p.id] = p.name; });
-
-  // Start with nothing selected
-  _checked = { projects: new Set(), users: new Set(), bugs: new Set() };
-
-  // Summary badges
-  document.getElementById('previewSummary').textContent =
-    _allData.projects.length + ' Projekte · ' + _allData.users.length + ' Nutzer · ' + _allData.bugs.length + ' Tickets';
-  document.getElementById('badge-projects').textContent = _allData.projects.length;
-  document.getElementById('badge-users').textContent    = _allData.users.length;
-  document.getElementById('badge-tickets').textContent  = _allData.bugs.length;
-
-  // Reset pages and render
-  _curPage = { projects: 1, users: 1, bugs: 1 };
-  _filter  = { projects: '', users: '', bugs: '' };
-  ['projects', 'users', 'bugs'].forEach(renderTab);
-
-  document.getElementById('previewCol').style.display = '';
-  document.getElementById('btnSync').disabled = false;
-  updateSyncButton();
-}
-
-// ── Select all remaining (unimported) bugs across all pages ──────────────────
-window.selectAllRemaining = function () {
-  _allData.bugs.forEach(function (b) {
-    if (!b.exists_in_taskify) _checked.bugs.add(b.id);
-  });
-  renderTab('bugs');
-};
-
-// ── Update preview after sync ─────────────────────────────────────────────────
-function markSyncedAsImported() {
-  ['projects', 'users', 'bugs'].forEach(function (tab) {
-    _allData[tab].forEach(function (item) {
-      if (_checked[tab].has(item.id)) {
-        item.exists_in_taskify = true;
-        item.existing = true;  // for projects
-      }
-    });
-    _checked[tab].clear();
-    _curPage[tab] = 1;
-    renderTab(tab);
-  });
-}
-
-// ── Submit & poll ─────────────────────────────────────────────────────────────
-var _pollTimer = null;
-var _logShown  = 0;
-
-window.submitSync = function () {
-  var conn = document.getElementById('connForm');
-  var fd   = new FormData();
-  fd.append('host',        conn.elements['host'].value);
-  fd.append('port',        conn.elements['port'].value);
-  fd.append('dbname',      conn.elements['dbname'].value);
-  fd.append('user',        conn.elements['user'].value);
-  fd.append('password',    conn.elements['password'].value);
-  fd.append('prefix',      conn.elements['prefix'].value);
-  fd.append('upload_path', conn.elements['upload_path'].value);
-  fd.append('dry_run',     document.getElementById('chkDryRun').checked ? '1' : '0');
-  fd.append('send_invites', document.getElementById('chkSendInvites').checked ? '1' : '0');
-
-  [
-    { set: _checked.projects, field: 'project_ids' },
-    { set: _checked.users,    field: 'user_ids'    },
-    { set: _checked.bugs,     field: 'bug_ids'     },
-  ].forEach(function (mapping) {
-    mapping.set.forEach(function (id) { fd.append(mapping.field, id); });
-  });
-
-  // Disable button, reset progress panel
-  var btn = document.getElementById('btnSync');
-  btn.disabled = true;
-  _logShown = 0;
-  document.getElementById('logBody').innerHTML   = '';
-  document.getElementById('statsPanel').style.display = 'none';
-  document.getElementById('progressBarWrap').style.display = 'none';
-  document.getElementById('progressStatus').textContent    = 'Läuft…';
-  document.getElementById('progressStatus').className      = 'badge bg-secondary';
-  document.getElementById('progressPanel').style.display   = '';
-
-  fetch('{{ url_for("admin_mantis_execute") }}', { method: 'POST', body: fd })
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      if (data.error) {
-        appendLog({ level: 'error', msg: data.error, time: '' });
-        setProgressDone('error');
-        return;
-      }
-      startPolling(data.task_id);
-    })
-    .catch(function (e) {
-      appendLog({ level: 'error', msg: 'Netzwerkfehler: ' + e.message, time: '' });
-      setProgressDone('error');
-    });
-};
-
-function startPolling(taskId) {
-  _pollTimer = setInterval(function () {
-    fetch('{{ url_for("admin_mantis_task_status", task_id="TASK_ID") }}'.replace('TASK_ID', taskId))
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        // Append new log lines
-        var newLines = data.log.slice(_logShown);
-        newLines.forEach(function (entry) { appendLog(entry); });
-        _logShown = data.log.length;
-
-        // Update progress bar
-        if (data.total_bugs > 0) {
-          var pct = Math.round(data.bugs_done / data.total_bugs * 100);
-          var bar = document.getElementById('progressBar');
-          document.getElementById('progressBarWrap').style.display = '';
-          bar.style.width = pct + '%';
-          bar.textContent = data.bugs_done + ' / ' + data.total_bugs;
-        }
-
-        if (data.status === 'done' || data.status === 'error') {
-          clearInterval(_pollTimer);
-          setProgressDone(data.status, data.dry_run);
-          renderStats(data.stats, data.dry_run);
-          if (data.status === 'done' && !data.dry_run) {
-            markSyncedAsImported();
-          }
-          document.getElementById('btnSync').disabled = false;
-          updateSyncButton();
-          setTimeout(function () {
-            var el = document.getElementById('logCollapse');
-            if (el.classList.contains('show')) {
-              bootstrap.Collapse.getOrCreateInstance(el).hide();
-            }
-          }, 3000);
-        }
-      })
-      .catch(function () { /* ignore transient network errors */ });
-  }, 1500);
-}
-
-function appendLog(entry) {
-  var cls = entry.level === 'error'   ? 'text-danger'
-           : entry.level === 'warning' ? 'text-warning'
-           : 'text-muted';
-  var tr = document.createElement('tr');
-  tr.innerHTML = '<td class="text-muted ps-3" style="width:70px;white-space:nowrap">' + entry.time + '</td>' +
-                 '<td class="' + cls + ' pe-3">' + entry.msg.replace(/</g,'&lt;') + '</td>';
-  var tbody = document.getElementById('logBody');
-  tbody.appendChild(tr);
-  var wrap = document.getElementById('logWrap');
-  wrap.scrollTop = wrap.scrollHeight;
-}
-
-function setProgressDone(status, dryRun) {
-  var badge = document.getElementById('progressStatus');
-  if (status === 'error') {
-    badge.textContent = 'Fehler'; badge.className = 'badge bg-danger';
-  } else if (dryRun) {
-    badge.textContent = 'Testlauf abgeschlossen'; badge.className = 'badge bg-info';
-  } else {
-    badge.textContent = 'Fertig'; badge.className = 'badge bg-success';
-  }
-  var bar = document.getElementById('progressBar');
-  bar.classList.remove('progress-bar-animated', 'progress-bar-striped');
-  if (status === 'error') bar.classList.add('bg-danger');
-}
-
-function renderStats(stats, dryRun) {
-  var rows = [
-    ['Projekte erstellt',           stats.projects],
-    ['Kunden importiert',           stats.contacts],
-    ['Kunden übersprungen',         stats.contacts_skipped],
-    ['Mitarbeiter importiert',      stats.employees],
-    ['Mitarbeiter übersprungen',    stats.employees_skipped],
-    ['Tickets importiert',          stats.tickets],
-    ['Tickets übersprungen',        stats.tickets_skipped],
-    ['Notizen importiert',          stats.notes],
-    ['Anhänge importiert',          stats.attachments],
-    ['Anhänge nicht gefunden',      stats.attachments_skipped],
-    ['Tickets mit Fehler',          stats.tickets_failed || 0],
-    ['Historieneinträge',           stats.history],
-    ['Beobachter importiert',       stats.watches],
-  ].filter(function (r) { return r[1] > 0; });
-
-  if (!rows.length) return;
-  var html = '<thead class="table-light"><tr><th>Ergebnis</th><th class="text-end">Anzahl</th></tr></thead><tbody>';
-  rows.forEach(function (r) {
-    html += '<tr><td>' + r[0] + '</td><td class="text-end fw-semibold">' + r[1] + '</td></tr>';
-  });
-  if (dryRun) {
-    html += '<tr><td colspan="2" class="text-info fst-italic">Testlauf – keine Änderungen gespeichert</td></tr>';
-  }
-  html += '</tbody>';
-  document.getElementById('statsTable').innerHTML = html;
-  document.getElementById('statsPanel').style.display = '';
-}
-
-})();
-
-// Revert button: disable if nothing checked
-window.updateRevertBtn = function () {
-  var anyChecked = ['chkRevTickets', 'chkRevContacts', 'chkRevEmployees'].some(function (id) {
-    var el = document.getElementById(id);
-    return el && el.checked;
-  });
-  var btn = document.getElementById('btnRevert');
-  if (btn) btn.disabled = !anyChecked;
-};
-</script>
+<script src="{{ url_for('static', filename='mantis-sync.js') }}"></script>
 {% endblock %}

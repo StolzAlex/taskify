@@ -38,7 +38,7 @@
             {% set question = _('Hide this ticket from contacts?') ~ ('\n\n' ~ _('Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them.', names=sight|join(', ')) if sight else '') %}
           {% endif %}
           <form method="post" action="{{ url_for('set_ticket_internal', ticket_id=ticket.id) }}"
-                data-confirm-submit="{{ question }}">
+                data-confirm-submit="{{ (question)|plain }}">
             <input type="hidden" name="internal" value="{{ '0' if ticket.is_internal else '1' }}">
             <button type="submit" class="btn btn-sm text-nowrap {{ 'btn-warning' if ticket.is_internal else '' }}"
                     title="{{ _('Internal ticket: contacts neither see it nor get e-mails about it') if ticket.is_internal else _('Make internal') }}">
@@ -189,7 +189,7 @@
               <form method="post"
                     action="{{ url_for('delete_message', ticket_id=ticket.id, message_id=msg.id) }}"
                     class="d-inline"
-                    data-confirm-submit="{{ _('Delete this message?') }}">
+                    data-confirm-submit="{{ (_('Delete this message?'))|plain }}">
                 <button type="submit" class="btn btn-link btn-sm p-0 text-danger"
                         title="{{ _('Delete') }}">
                   <i class="bi bi-trash"></i>
@@ -549,7 +549,7 @@
               {% for w in emp_watchers %}
               <li class="d-flex align-items-center justify-content-between py-1 border-bottom">
                 <span class="small"><i class="bi bi-person me-1 text-primary opacity-75"></i>{{ w.employee.username }}</span>
-                <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline" data-confirm-submit="{{ _('Remove this watcher?') }}">
+                <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline" data-confirm-submit="{{ (_('Remove this watcher?'))|plain }}">
                   <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-2"
                           title="{{ _('Remove watcher') }}">
                     <i class="bi bi-x-lg fsz-07"></i>
@@ -565,7 +565,7 @@
               {% for w in cust_watchers %}
               <li class="d-flex align-items-center justify-content-between py-1 border-bottom">
                 <span class="small"><i class="bi bi-person-heart me-1 text-success opacity-75"></i>{{ w.contact.name }}</span>
-                <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline" data-confirm-submit="{{ _('Remove this watcher?') }}">
+                <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline" data-confirm-submit="{{ (_('Remove this watcher?'))|plain }}">
                   <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-2"
                           title="{{ _('Remove watcher') }}">
                     <i class="bi bi-x-lg fsz-07"></i>
@@ -776,7 +776,7 @@
         </p>
         {% if current_user.is_admin %}
         <form method="post" action="{{ url_for('delete_ticket', ticket_id=ticket.id) }}"
-              data-confirm-submit="{{ _('Permanently delete ticket #%(id)s and all its messages and attachments? This cannot be undone.', id=ticket.id) }}">
+              data-confirm-submit="{{ (_('Permanently delete ticket #%(id)s and all its messages and attachments? This cannot be undone.', id=ticket.id))|plain }}">
           <button type="submit" class="btn btn-link btn-sm text-danger p-0">
             <i class="bi bi-trash me-1"></i>{{ _('Delete Ticket') }}
           </button>
