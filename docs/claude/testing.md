@@ -11,6 +11,20 @@ Importing `app` creates tables, runs startup migrations and writes to `uploads/`
 - Do not use the `.env` in the project folder for tests; it holds the real settings. `tests/test_app.py` removes all `AI_`, `MAIL_`, `GRAPH_`, … variables, blocks sockets and disables `dotenv`; copy that pattern for ad-hoc scripts.
 - For database work also try MariaDB with a table prefix if the change touches SQL or models (see `database-deploy.md`), not only SQLite.
 
+## Running the tests against MariaDB
+
+`python -m unittest` uses SQLite. For anything that touches models or SQL, run the same, unchanged tests against a throwaway MariaDB with a table prefix:
+
+```bash
+docker run -d --rm --name taskify-test-mariadb -e MARIADB_ROOT_PASSWORD=testonly \
+  -e MARIADB_DATABASE=taskify_test -p 127.0.0.1::3306 mariadb:11.8
+docker port taskify-test-mariadb 3306        # the free port, e.g. 32768
+python tests/run_mariadb.py 32768 tkt_       # whole suite; add tests.test_app.IsolationTest for one class
+docker stop taskify-test-mariadb             # --rm removes it
+```
+
+The wrapper sets the URL and prefix after the tests have wiped their settings and lets only that one address through the network block. Use a fresh database for each run (`drop database taskify_test; create database taskify_test character set utf8mb4`), and an empty prefix (`''`) as a second run. Stop only the container you started; other MariaDB containers on the machine are not yours. Without Docker, say in the report that MariaDB was not tested. PostgreSQL works the same way with a `postgresql+psycopg2` URL (the wrapper would need that URL; not yet done).
+
 ## Test first, tests are frozen
 
 The rule is in `CLAUDE.md`; in practice:
