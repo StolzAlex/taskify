@@ -393,7 +393,7 @@ def _run_admin_tests():
             return 'warn', 'No VERSION file: the version cannot be shown'
         if not info['commit']:
             return 'info', f'Version {info["number"]} (no BUILD file: not deployed with deploy.sh)'
-        return 'pass', f'Version {info["number"]}, build {info["commit"]} {info["built"]}'.strip()
+        return 'info', f'Version {info["number"]}, build {info["commit"]} {info["built"]}'.strip()
     check('Configuration', 'Version', cfg_version)
 
     def mail_configured():
@@ -2836,6 +2836,39 @@ def _run_admin_tests():
             return 'pass', 'The "Reply pending" filter lists the right tickets', steps
         return _with_ticket('Reply pending self-test', body)
     check('Tickets: Overview', 'Reply pending filter', reply_pending_filter)
+
+    def dashboard_live_check():
+        def body(t, steps):
+            c = app.test_client()
+            with c.session_transaction() as sess:
+                sess['_user_id'] = str(_admin_emp.id)
+                sess['_fresh']   = True
+            def stamp():
+                with app.app_context():
+                    answer = c.get('/dashboard/changes', query_string={'view': 'all'})
+                assert answer.status_code == 200, f'HTTP {answer.status_code}'
+                assert set(answer.get_json()) == {'stamp'}, 'The answer holds more than the stamp'
+                return answer.get_json()['stamp']
+            first = stamp()
+            assert stamp() == first
+            steps.add('Stamp stays the same while nothing happens ✓')
+            t.status = 'in_progress'
+            db.session.commit()
+            second = stamp()
+            assert second != first
+            steps.add('Stamp changes when a ticket changes ✓')
+            db.session.add(Message(ticket_id=t.id, body='x', is_contact_reply=True))
+            db.session.commit()
+            assert stamp() != second
+            steps.add('Stamp changes when a message arrives ✓')
+            with app.app_context():
+                page = c.get('/dashboard', query_string={'view': 'all'}).get_data(as_text=True)
+            assert page.count('data-live-region=') == 3 + (1 if 'data-live-region="projects"' in page else 0), \
+                'The parts the page may replace are not marked'
+            steps.add('The dashboard marks the parts it replaces by itself ✓')
+            return 'pass', 'The dashboard can tell whether its list is out of date', steps
+        return _with_ticket('Dashboard live check self-test', body)
+    check('Tickets: Overview', 'Dashboard live check', dashboard_live_check)
 
     def inbound_files():
         steps = Steps()

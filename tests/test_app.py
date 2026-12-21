@@ -48,7 +48,7 @@ app, db = taskify.app, taskify.db
 
 from flask import template_rendered                      # noqa: E402
 from flask_mail import email_dispatched                  # noqa: E402
-from models import (Attachment, Contact, Employee, InlineImage, Message, Project, Ticket,  # noqa: E402
+from models import (Assignment, Attachment, Contact, Employee, InlineImage, Message, Project, Ticket,  # noqa: E402
                     TicketEvent, TicketWatch)
 
 
@@ -913,6 +913,159 @@ class VersionTest(unittest.TestCase):
                                    (Contact, 'contact')):
                     db.session.delete(db.session.get(model, ids[key]))
                 db.session.commit()
+
+
+class LiveUpdateTest(unittest.TestCase):
+    """The dashboard asks the server from time to time whether anything changed (a stamp, no ticket data)."""
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(PUBLIC_TICKETS=True, AI_ENABLED=True)
+        with app.app_context():
+            me = Employee(username='live-me', email='live-me@example.invalid', is_admin=True)
+            other = Employee(username='live-other', email='live-other@example.invalid')
+            for e in (me, other):
+                e.set_password('x' * 12)
+            contact = Contact(name='Live Contact', email='live-contact@example.invalid')
+            contact.set_password('x' * 12)
+            db.session.add_all([me, other, contact])
+            db.session.commit()
+            cls.ids = dict(me=me.id, other=other.id, contact=contact.id)
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            for model, key in ((Employee, 'me'), (Employee, 'other'), (Contact, 'contact')):
+                db.session.delete(db.session.get(model, cls.ids[key]))
+            db.session.commit()
+
+    def setUp(self):
+        self.made = []
+
+    def tearDown(self):
+        with app.app_context():
+            for ticket_id in self.made:
+                taskify._hard_delete_ticket(ticket_id)
+
+    def _drop_project(self, project_id):
+        with app.app_context():
+            for ticket_id in list(self.made):
+                taskify._hard_delete_ticket(ticket_id)
+            self.made.clear()
+            db.session.delete(db.session.get(Project, project_id))
+            db.session.commit()
+
+    def client(self, who):
+        c = app.test_client()
+        with c.session_transaction() as session:
+            if who in ('me', 'other'):
+                session.update(_user_id=str(self.ids[who]), _fresh=True)
+            elif who == 'contact':
+                session['contact_id'] = self.ids['contact']
+        return c
+
+    def stamp(self, view='all', who='me'):
+        return self.client(who).get(f'/dashboard/changes?view={view}').get_json()['stamp']
+
+    def add_ticket(self, **fields):
+        with app.app_context():
+            ticket = Ticket(submitter_email='live@example.invalid', subject='Live', body='<p>x</p>', **fields)
+            db.session.add(ticket)
+            db.session.commit()
+            self.made.append(ticket.id)
+            return ticket.id
+
+    def test_stamp_changes_with_new_changed_and_removed_tickets_only(self):
+        first = self.stamp()
+        self.assertEqual(first, self.stamp())                       # nothing happened
+        ticket_id = self.add_ticket()
+        second = self.stamp()
+        self.assertNotEqual(first, second)                          # a new ticket
+        self.assertEqual(second, self.stamp())
+        with app.app_context():
+            db.session.get(Ticket, ticket_id).status = 'in_progress'
+            db.session.commit()
+        third = self.stamp()
+        self.assertNotEqual(second, third)                          # a changed ticket
+        with app.app_context():
+            db.session.add(TicketEvent(ticket_id=ticket_id, employee_id=self.ids['other'],
+                                       event_type='assignment', to_value='x'))
+            db.session.commit()
+        fourth = self.stamp()
+        self.assertNotEqual(third, fourth)                          # an event (assignment, reply ...)
+        with app.app_context():
+            taskify._hard_delete_ticket(ticket_id)
+        self.made.remove(ticket_id)
+        self.assertNotEqual(fourth, self.stamp())                   # a removed ticket
+
+    def test_stamp_follows_the_view(self):
+        mine_before = self.stamp('mine')
+        self.add_ticket()                                            # not assigned to me
+        self.assertEqual(mine_before, self.stamp('mine'))
+        with app.app_context():                                      # now it is assigned to me
+            ticket_id = self.made[-1]
+            db.session.add(Assignment(ticket_id=ticket_id, employee_id=self.ids['me']))
+            db.session.commit()
+        self.assertNotEqual(mine_before, self.stamp('mine'))
+
+    def test_answer_holds_nothing_but_the_stamp(self):
+        self.add_ticket()
+        answer = self.client('me').get('/dashboard/changes?view=all')
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(set(answer.get_json()), {'stamp'})
+        self.assertNotIn(b'Live', answer.data)                       # no subject, no address
+
+    def test_contacts_and_visitors_get_nothing(self):
+        self.add_ticket()
+        for who in ('contact', 'anonymous'):
+            with self.subTest(who=who):
+                answer = self.client(who).get('/dashboard/changes?view=all')
+                self.assertIn(answer.status_code, (301, 302, 303, 401, 403))
+                self.assertNotIn(b'stamp', answer.data)
+
+    def test_dashboard_hands_over_what_the_script_needs(self):
+        data = SeparationTest.json_blocks(SeparationTest(),self.client('me').get('/dashboard?view=all').get_data(as_text=True))['pageData']
+        live = data['live']
+        self.assertEqual(set(live), {'url', 'view', 'stamp', 'interval', 'texts'})
+        self.assertEqual(live['view'], 'all')
+        self.assertEqual(live['stamp'], self.stamp('all'))
+        self.assertGreaterEqual(live['interval'], 15)
+        self.assertEqual(set(live['texts']), {'updated', 'offline', 'paused', 'changes', 'refresh', 'seconds', 'minutes'})
+
+    def test_dashboard_marks_the_parts_the_script_may_replace(self):
+        with app.app_context():
+            project = Project(name='Live Project')
+            db.session.add(project)
+            db.session.commit()
+            project_id = project.id
+        self.add_ticket(project_id=project_id)
+        html = self.client('me').get('/dashboard?view=all').get_data(as_text=True)
+        for region in ('stats', 'projects', 'tickets', 'feed'):
+            with self.subTest(region=region):
+                self.assertEqual(html.count(f'data-live-region="{region}"'), 1)
+        with app.app_context():
+            self.addCleanup(lambda: self._drop_project(project_id))
+        # what is typed or opened must survive a replacement: the filter form is not among the parts
+        form_at = html.index('id="dashForm"')
+        for region in ('tickets', 'feed', 'stats'):
+            marker = html.index(f'data-live-region="{region}"')
+            self.assertFalse(marker < form_at < html.index('</form>', form_at) < marker,
+                             f'{region} must not contain the filter form')
+
+    def test_interval_is_one_minute(self):
+        data = SeparationTest.json_blocks(SeparationTest(), self.client('me').get('/dashboard').get_data(as_text=True))
+        self.assertEqual(data['pageData']['live']['interval'], 60)
+
+    def test_background_fetch_leaves_flash_messages_alone(self):
+        c = self.client('me')
+        with c.session_transaction() as session:
+            session['_flashes'] = [('info', 'Unread message from another tab')]
+        quiet = c.get('/dashboard', headers={'X-Live-Update': '1'}).get_data(as_text=True)
+        self.assertNotIn('Unread message from another tab', quiet)
+        with c.session_transaction() as session:
+            self.assertTrue(session.get('_flashes'))                  # still waiting for its page
+        shown = c.get('/dashboard').get_data(as_text=True)
+        self.assertIn('Unread message from another tab', shown)
 
 
 if __name__ == '__main__':
