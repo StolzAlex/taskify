@@ -75,7 +75,7 @@ def main():
         if touches_data and not readonly and not re.search(r'\bDATABASE_URL=', part):
             block('command touches instance/ or uploads/ (real database and files). '
                   'Use a throwaway database and upload folder, see docs/claude/testing.md.')
-        runs_app = re.search(r'(\bpython3?\s+(\S+/)?app\.py\b|\bflask\s|\bimport\s+app\b|\bpython3?\s+(\S+/)?(inbound|dbtool|mantis)\.py\b)', part)
+        runs_app = re.search(r'(\bpython3?\s+(\S+/)?app\.py\b|^flask\s|\bimport\s+app\b|\bpython3?\s+(\S+/)?(inbound|dbtool|mantis)\.py\b)', head)
         if runs_app and not re.search(r'\bDATABASE_URL=', part):
             block('running the app or its commands without DATABASE_URL=<temporary sqlite file>. '
                   'The app creates tables and writes files on import. See docs/claude/testing.md.')
