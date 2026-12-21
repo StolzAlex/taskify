@@ -729,6 +729,7 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
         elif notify_customers and (author or customer_extra_message or _customer_auto_mails()) \
                 and w.customer_id is not None \
                 and w.customer_id not in excluded_cust and w.customer.is_active \
+                and core._customer_may_access(w.customer, ticket) \
                 and not skipped.intersection(w.customer.all_emails):
             ticket_url = core.external_url('ticket_status', token=ticket.token)
             locale = getattr(ticket, 'locale', None) or 'en'

@@ -176,7 +176,7 @@ Betreff und Beschreibung selbst eingereichter Tickets (auch für andere angelegt
 
 Klicken Sie in der Seitenleiste auf **Beobachten**, um E-Mail-Updates für Tickets zu erhalten, die Ihnen nicht zugewiesen sind. Klicken Sie auf **Nicht mehr beobachten**, um diese zu stoppen. Die Schaltfläche wird ausgeblendet, wenn Sie bereits der Bearbeiter sind, da Sie automatisch alle Benachrichtigungen erhalten.
 
-Kontakte können Tickets ihrer Projekte im Portal auch selbst beobachten. Beobachtende Kontakte erhalten jede sichtbare Nachricht per E-Mail, interne Notizen nie.
+Kontakte können Tickets ihrer Projekte im Portal auch selbst beobachten. Beobachtende Kontakte erhalten jede sichtbare Nachricht per E-Mail, interne Notizen nie. Kontakte sehen nie Tickets anderer Kunden: Beobachter können nur der Einreicher und, wenn das Projekt seine Tickets teilt, die Kontakte dieses Projekts sein; andere werden nicht eingetragen, mit einem Hinweis.
 
 ---
 

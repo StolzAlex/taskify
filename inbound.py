@@ -280,7 +280,8 @@ def _watcher_replied_ticket(from_addr, subject, headers=()):
     customer = mails._customer_by_email(from_addr)
     watching = customer and customer.is_active and TicketWatch.query.filter_by(
         ticket_id=ticket.id, customer_id=customer.id).first()
-    return ticket if watching else None
+    # the watch of a contact who may not see the ticket counts for nothing
+    return ticket if watching and core._customer_may_access(customer, ticket) else None
 
 
 def _replied_ticket(from_addr, subject, headers=()):

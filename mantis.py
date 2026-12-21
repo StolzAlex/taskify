@@ -783,7 +783,9 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                         stats['watches'] += 1
                                 else:
                                     w_cust = mails._customer_by_email(w_email)
-                                    if w_cust and not TicketWatch.query.filter_by(
+                                    # no watch for who may not see the ticket
+                                    if w_cust and core._customer_may_access(w_cust, ticket) \
+                                            and not TicketWatch.query.filter_by(
                                             ticket_id=ticket.id, customer_id=w_cust.id).first():
                                         db.session.add(TicketWatch(
                                             ticket_id=ticket.id, customer_id=w_cust.id))

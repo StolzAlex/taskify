@@ -989,7 +989,7 @@ def _apply_new_ticket_people(ticket):
         log_event(ticket, 'assignment', to_value=emp.username, actor_id=current_user.id)
     else:
         emp = None
-    left_out = []
+    left_out, no_access = [], []
     for value in dict.fromkeys(request.form.getlist('watchers')):
         kind, _sep, number = value.partition(':')
         if kind not in ('e', 'c') or not number.isdecimal():
@@ -1003,12 +1003,17 @@ def _apply_new_ticket_people(ticket):
             continue
         if kind == 'c' and person.owns(ticket.submitter_email):
             continue                    # the submitter hears of everything anyway
+        if kind == 'c' and not _customer_may_access(person, ticket):
+            no_access.append(name)      # would see a ticket of another customer
+            continue
         column = 'employee_id' if kind == 'e' else 'customer_id'
         db.session.add(TicketWatch(ticket_id=ticket.id, **{column: person.id}))
         log_event(ticket, 'watcher', to_value=name, actor_id=current_user.id)
     db.session.commit()
     if left_out:
         flash(_('Customers cannot watch an internal ticket: %(names)s', names=', '.join(left_out)), 'warning')
+    if no_access:
+        flash(_('Not added as watchers, they may not see this ticket: %(names)s', names=', '.join(no_access)), 'warning')
     if emp and emp.id != current_user.id:
         mails.notify_assignee_assigned(ticket, emp)
 
@@ -1115,12 +1120,12 @@ def submit():
 
 
 def _customer_may_access(customer, ticket):
-    """A customer sees tickets they submitted, tickets they watch and, where a
-    project shares them, the tickets of that project."""
+    """A contact sees the tickets they submitted and, where a project shares its
+    tickets, the tickets of that project: never those of other customers. A watch
+    alone gives no access, so that no mistaken or old watch can open a ticket."""
     return not ticket.is_internal and bool(
         customer.owns(ticket.submitter_email)
-        or any(g.id == ticket.group_id for g in customer.shared_groups)
-        or TicketWatch.query.filter_by(ticket_id=ticket.id, customer_id=customer.id).first())
+        or (ticket.group_id and any(g.id == ticket.group_id for g in customer.shared_groups)))
 
 
 def _require_ticket_access(customer, ticket):
@@ -1609,9 +1614,7 @@ def customer_dashboard():
 def serve_attachment_customer(ticket_id, filename):
     customer = get_current_customer()
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
-    own = customer.owns(ticket.submitter_email)
-    if ticket.is_internal or not own and not TicketWatch.query.filter_by(
-            ticket_id=ticket_id, customer_id=customer.id).first():
+    if not _customer_may_access(customer, ticket):
         abort(403)
     att = Attachment.query.filter_by(ticket_id=ticket_id, filename=filename).first_or_404()
     # Customers get what the conversation shows, not the files of internal notes
@@ -2838,6 +2841,9 @@ def add_watcher(ticket_id):
             flash(_('Invalid customer.'), 'danger')
         elif TicketWatch.query.filter_by(ticket_id=ticket_id, customer_id=cust_id).first():
             flash(_('%(name)s is already watching this ticket.', name=cust.name), 'info')
+        elif not _customer_may_access(cust, ticket):
+            flash(_('%(name)s may not watch this ticket: only the submitter and the contacts of a project that shares its tickets can see it.',
+                    name=cust.name), 'danger')
         else:
             db.session.add(TicketWatch(ticket_id=ticket_id, customer_id=cust_id))
             log_event(ticket, 'watcher', to_value=cust.name, actor_id=current_user.id)

@@ -2950,3 +2950,11 @@ msgstr "Der Einreicher bekommt dazu keine E-Mail."
 #, python-format
 msgid "Change the status of ticket #%(id)s to “%(status)s”? Watchers are notified."
 msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Beobachter werden benachrichtigt."
+
+#, python-format
+msgid "%(name)s may not watch this ticket: only the submitter and the contacts of a project that shares its tickets can see it."
+msgstr "%(name)s darf dieses Ticket nicht beobachten: Nur der Einreicher und die Kontakte eines Projekts, das seine Tickets teilt, können es sehen."
+
+#, python-format
+msgid "Not added as watchers, they may not see this ticket: %(names)s"
+msgstr "Nicht als Beobachter eingetragen, sie dürfen dieses Ticket nicht sehen: %(names)s"

@@ -176,7 +176,7 @@ You can change subject and description of tickets you submitted yourself (also o
 
 Click **Watch** in the sidebar to receive email updates for tickets not assigned to you. Click **Unwatch** to stop receiving them. The button is hidden when you are already the assignee, since you receive all notifications automatically.
 
-Contacts can also watch tickets of their projects in the portal. Watching contacts receive every visible message by e-mail, never internal notes.
+Contacts can also watch tickets of their projects in the portal. Watching contacts receive every visible message by e-mail, never internal notes. A contact never sees tickets of other customers: only the submitter and, if the project shares its tickets, the contacts of that project can be watchers; others are not added, with a notice.
 
 ---
 

@@ -619,6 +619,13 @@ def _run_admin_tests():
         def body(cust, steps):
             me = current_user.id
             subject = f'Sentinel people {uuid.uuid4().hex[:8]}'
+            group = Group(name=f'Sentinel people {uuid.uuid4().hex[:8]}', shared_tickets=True)
+            stranger = Customer(name='Sentinel stranger', created_by_id=me,
+                                email=f'sentinel-people-stranger{SENTINEL_SUFFIX}')
+            stranger.set_password(SENTINEL_PASSWORD)
+            db.session.add_all([group, stranger])
+            cust.groups = [group]
+            db.session.commit()
             c = app.test_client()
             with c.session_transaction() as sess:
                 sess['_user_id'] = str(me)
@@ -627,7 +634,9 @@ def _run_admin_tests():
                 for internal in ('', '1'):
                     with app.app_context(), patch('mails.send_email'):
                         c.post('/', data={'subject': subject, 'body': '<p>x</p>', 'internal': internal,
-                                          'assignee_id': me, 'watchers': [f'e:{me}', f'c:{cust.id}', 'x:1']})
+                                          'assignee_id': me, 'group_id': group.id,
+                                          'watchers': [f'e:{me}', f'c:{cust.id}',
+                                                       f'c:{stranger.id}', 'x:1']})
                     db.session.expire_all()
                     t = Ticket.query.filter_by(subject=subject).order_by(Ticket.id.desc()).first()
                     assert t.assignee.id == me
@@ -635,10 +644,16 @@ def _run_admin_tests():
                     wanted = {(me, None)} if internal else {(me, None), (None, cust.id)}
                     assert watching == wanted, (internal, watching)
                 steps.add('Assignee and watchers set; no customer watches an internal ticket ✓')
+                steps.add('A contact outside the project is not made a watcher ✓')
                 return 'pass', 'Staff choose assignee and watchers with a new ticket', steps
             finally:
                 for t in Ticket.query.filter_by(subject=subject).all():
                     core._hard_delete_ticket(t.id)
+                cust.groups = []
+                db.session.delete(stranger)
+                db.session.commit()
+                db.session.delete(group)
+                db.session.commit()
         return _with_customer('people', body)
     check('Functional: Accounts', 'Assignee and watchers of a new ticket', new_ticket_people)
 
@@ -3177,12 +3192,55 @@ def _run_admin_tests():
         return _with_customer('watching', body)
     check('Email: Watcher notifications', 'Customers watching tickets', customer_watching)
 
+    def contacts_isolated():
+        """The hard rule: a contact never sees a ticket of another customer, not
+        even through a watch that staff or an import put there."""
+        from unittest.mock import patch
+
+        def body_outsider(stranger, steps):
+            def body_owner(owner, _steps):
+                def ticket_body(t, _steps):
+                    t.submitter_email = owner.email
+                    db.session.add(TicketWatch(ticket_id=t.id, customer_id=stranger.id))
+                    db.session.commit()
+                    assert core._customer_may_access(owner, t)
+                    assert not core._customer_may_access(stranger, t)
+                    steps.add('Owner sees the ticket, a stranger with a watch does not ✓')
+                    c = app.test_client()
+                    with c.session_transaction() as session:
+                        session['customer_id'] = stranger.id
+                    for url in (f'/status/{t.token}', f'/customer/uploads/{t.id}/x'):
+                        code = c.get(url).status_code
+                        steps.add(f'GET {url[:12]}… as the stranger → {code}')
+                        assert code == 403, f'{url} gave a stranger {code}'
+                    dashboard = c.get('/customer/dashboard?view=groups').get_data(as_text=True)
+                    assert t.subject not in dashboard
+                    steps.add('Not on the stranger\'s dashboard ✓')
+                    with app.test_request_context(), patch('mails.send_email') as mock_send:
+                        mails.notify_watchers(t, 'x', 'x', silent=True, customer_extra_message='secret')
+                        assert not any(stranger.email in (call.kwargs.get('recipients') or [])
+                                       for call in mock_send.call_args_list)
+                    steps.add('The stranger is not mailed about it ✓')
+                    return 'pass', 'Contacts never see tickets of other customers', steps
+                try:
+                    return _with_ticket('Isolation self-test', ticket_body)
+                finally:
+                    db.session.rollback()
+            return _with_customer('isolation owner', body_owner)
+        return _with_customer('isolation stranger', body_outsider)
+    check('Functional: Accounts', 'Contacts never see tickets of other customers', contacts_isolated)
+
     def watcher_answers():
         from unittest.mock import patch
         key = inbound._inbound_key('selftest', uuid.uuid4().hex)
 
         def body(cust, steps):
             def ticket_body(t, _steps):
+                group = Group(name=f'Sentinel answers {uuid.uuid4().hex[:8]}', shared_tickets=True)
+                db.session.add(group)
+                cust.groups = [group]
+                db.session.commit()
+                t.group_id = group.id
                 db.session.add(TicketWatch(ticket_id=t.id, customer_id=cust.id))
                 db.session.commit()
                 try:
@@ -3202,6 +3260,10 @@ def _run_admin_tests():
                 finally:
                     InboundMail.query.filter_by(key=key).delete()
                     TicketWatch.query.filter_by(ticket_id=t.id).delete()
+                    t.group_id = None
+                    cust.groups = []
+                    db.session.commit()
+                    db.session.delete(group)
                     db.session.commit()
             return _with_ticket('Watcher answer self-test', ticket_body)
         return _with_customer('watcher-answer', body)
@@ -3524,12 +3586,13 @@ def _run_admin_tests():
                 watch = TicketWatch(ticket_id=t.id, customer_id=cust.id)
                 db.session.add(watch)
                 db.session.commit()
-                assert core._customer_may_access(cust, t)
+                assert not core._customer_may_access(cust, t)
+                steps.add('A watch alone gives no access ✓')
                 db.session.delete(watch)
                 t.submitter_email = cust.email.upper()
                 db.session.commit()
                 assert core._customer_may_access(cust, t)
-                steps.add('Watcher and submitter → access ✓')
+                steps.add('Submitter → access ✓')
 
                 nobody = f'sentinel-noaccount{SENTINEL_SUFFIX}'
                 with patch.dict(app.config, PUBLIC_TICKETS=False):
