@@ -642,10 +642,8 @@ class SeparationTest(unittest.TestCase):
     STATIC = Path(__file__).resolve().parent.parent / 'static'
     # Mail programs ignore external style sheets: these stay inline
     KEEP_INLINE = {'mail/layout.html'}
-    PENDING = {'_ai_script.html', 'admin/employees.html', 'admin/mantis_sync.html',
-               'contact/dashboard.html',
-               'dashboard.html', 'manager/contacts.html', 'submit.html', 'ticket.html',
-               'ticket_status.html'}
+    PENDING = {'admin/employees.html', 'admin/mantis_sync.html', 'manager/contacts.html',
+               'ticket.html'}
     SCRIPT = re.compile(r'<script\b(?![^>]*\bsrc=)(?![^>]*type="application/json")[^>]*>', re.I)
     OTHER = (re.compile(r'<style\b', re.I), re.compile(r'\sstyle\s*=\s*["\']', re.I),
              re.compile(r'\son[a-z]{3,}\s*=\s*["\']', re.I), re.compile(r'javascript:', re.I))
@@ -710,6 +708,40 @@ class SeparationTest(unittest.TestCase):
         data = self.json_blocks(client.get('/login').get_data(as_text=True))
         self.assertEqual(data['baseData']['passwordMessages']['length'],
                          'Das Passwort muss mindestens 12 Zeichen lang sein.')
+
+    def test_busy_pages_hand_their_data_to_the_scripts(self):
+        """Dashboard, new ticket and status page: what their scripts need arrives in #pageData."""
+        app.config.update(AI_ENABLED=True, PUBLIC_TICKETS=True)
+        with app.app_context():
+            admin = Employee(username='sep-admin', email='sep-admin@example.invalid',
+                             is_admin=True, ai_enabled=True)
+            admin.set_password('x' * 12)
+            ticket = Ticket(submitter_email='sep@example.invalid', subject='Sep', body='<p>x</p>')
+            db.session.add_all([admin, ticket])
+            db.session.commit()
+            admin_id, token = admin.id, ticket.token
+        try:
+            c = app.test_client()
+            with c.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            dash = self.json_blocks(c.get('/dashboard').get_data(as_text=True))['pageData']
+            self.assertEqual(set(dash['overdue']), {'url', 'view', 'project', 'texts'})
+            self.assertTrue(dash['overdue']['texts']['unassigned'])
+            new = self.json_blocks(c.get('/').get_data(as_text=True))['pageData']
+            self.assertEqual(set(new), {'placeholder', 'draftKey', 'domainProjects', 'ai', 'aiTexts'})
+            self.assertEqual(set(new['ai']), {'description', 'subject'})
+            status = self.json_blocks(c.get(f'/status/{token}').get_data(as_text=True))['pageData']
+            self.assertEqual(set(status), {'placeholder', 'draftKey', 'ai', 'aiTexts'})
+            self.assertEqual(set(status['aiTexts']), {'stop', 'thinking', 'error', 'close'})
+            app.config['AI_ENABLED'] = False
+            self.assertIsNone(self.json_blocks(c.get('/dashboard').get_data(as_text=True))['pageData']['overdue'])
+            self.assertIsNone(self.json_blocks(c.get('/').get_data(as_text=True))['pageData']['ai'])
+        finally:
+            app.config['AI_ENABLED'] = True
+            with app.app_context():
+                taskify._hard_delete_ticket(db.session.query(Ticket).filter_by(token=token).one().id)
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
 
 
 if __name__ == '__main__':

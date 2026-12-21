@@ -42,13 +42,13 @@
   <div class="card-header d-flex align-items-center gap-2">
     <div class="d-flex align-items-center gap-2 flex-grow-1"
          role="button" data-bs-toggle="collapse" data-bs-target="#heatmapPanel"
-         aria-expanded="true" style="cursor:pointer;">
+         aria-expanded="true">
       <h6 class="mb-0"><i class="bi bi-calendar3 me-1"></i>{{ _('Ticket Activity – Past 12 Months') }}</h6>
       <i class="bi bi-chevron-up small text-muted"></i>
     </div>
     {% if stats.team_avg_rating %}
     <span class="small text-muted flex-shrink-0">
-      <i class="bi bi-star-fill text-warning me-1" style="font-size:.75rem;"></i>
+      <i class="bi bi-star-fill text-warning me-1 fsz-075"></i>
       {% if stats.avg_rating %}{{ '%.1f'|format(stats.avg_rating) }} ({{ stats.rating_count }}){% if stats.avg_rating != stats.team_avg_rating %} &middot; {{ _('Team') }}: {{ '%.1f'|format(stats.team_avg_rating) }} ({{ stats.team_rating_count }}){% endif %}
       {% else %}{{ _('Team') }}: {{ '%.1f'|format(stats.team_avg_rating) }} ({{ stats.team_rating_count }}){% endif %}
     </span>
@@ -69,7 +69,7 @@
 
           <!-- Day-of-week labels -->
           <div class="heatmap-ylabels">
-            <div style="height:16px"></div>
+            <div class="heatmap-ylabels-head"></div>
             <div>{{ _('Mon') }}</div><div></div>
             <div>{{ _('Wed') }}</div><div></div>
             <div>{{ _('Fri') }}</div><div></div>
@@ -301,7 +301,7 @@
           <input type="hidden" name="view" value="{{ view }}">
           <input type="hidden" name="date" value="{{ date_filter }}">
           {% if awaiting_filter %}<input type="hidden" name="awaiting" value="1">{% endif %}
-          <div class="input-group input-group-sm" style="max-width:260px;">
+          <div class="input-group input-group-sm maxw-260">
             <span class="input-group-text border-end-0 bg-transparent">
               <i class="bi bi-search text-muted"></i>
             </span>
@@ -310,7 +310,7 @@
                    title="{{ _('Press / to search') }}" aria-keyshortcuts="/" autocomplete="off">
             {% if q %}
             <button type="button" class="btn btn-outline-secondary"
-                    onclick="document.querySelector('[name=q]').value=''; this.closest('form').submit();">
+                    data-clear-search>
               <i class="bi bi-x-lg"></i>
             </button>
             {% endif %}
@@ -318,7 +318,7 @@
 
           <input type="hidden" name="remember" value="">
           <select name="status" class="form-select form-select-sm w-auto" aria-label="{{ _('Status') }}"
-                  onchange="this.form.elements.remember.value = '1'; this.form.submit()">
+                  data-autosubmit="remember">
             <option value="active" {{ 'selected' if not status_filter and hide_closed }}>{{ _('Open & In Progress') }}</option>
             <option value="all" {{ 'selected' if not status_filter and not hide_closed }}>{{ _('All Statuses') }}</option>
             {% for s in status_choices %}
@@ -329,7 +329,7 @@
           <input type="hidden" name="project" value="{{ project_filter }}">
 
           {% if assignable_employees and view != 'mine' %}
-          <select name="assignee" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+          <select name="assignee" class="form-select form-select-sm w-auto" data-autosubmit>
             <option value="">{{ _('All Assignees') }}</option>
             {% for emp in assignable_employees %}
             <option value="{{ emp.id }}" {{ 'selected' if assignee_filter == emp.id }}>{{ emp.username }}</option>
@@ -342,7 +342,7 @@
             <i class="bi bi-calendar3"></i>{{ date_filter }}
             <a href="{{ url_for('dashboard', view=view, q=q or None, status=status_filter or None, project=project_filter or None) }}"
                class="text-white text-decoration-none ms-1"
-               aria-label="{{ _('Remove date filter') }}"><i class="bi bi-x-lg" style="font-size:.7rem"></i></a>
+               aria-label="{{ _('Remove date filter') }}"><i class="bi bi-x-lg fsz-07"></i></a>
           </span>
           {% endif %}
 
@@ -362,7 +362,7 @@
         <table class="table table-hover table-sm align-middle mb-0 ticket-table ticket-table-staff">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:3rem">#</th>
+              <th class="text-center w-3rem">#</th>
               <th>{{ _('Subject') }}</th>
               {% if show_project %}<th class="col-project">{{ _('Project') }}</th>{% endif %}
               <th class="col-submitter">{{ _('Submitter') }}</th>
@@ -671,156 +671,21 @@
       </div>
       {% endif %}
     </div>
-    <script>
-      // the whole entry for one which is cut off
-      document.querySelectorAll('.dash-feed .feed-text').forEach(e => { e.title = e.dataset.title || e.textContent.replace(/\s+/g, ' ').trim(); });
-    </script>
   </div><!-- /dash-feed -->
 
 </div><!-- /dash-grid -->
 
 {% include '_confirm.html' %}
-{% if ai_available %}
-<script>
-(() => {
-  const button = document.getElementById('aiOverdueBtn');
-  const panel = document.getElementById('aiOverduePanel');
-  const content = document.getElementById('aiOverdueContent');
-  const scope = document.getElementById('aiOverdueScope');
-  let controller = null;
-  // Ticket texts and AI answers only ever go in as text
-  const el = (tag, className, text) => {
-    const node = document.createElement(tag);
-    node.className = className;
-    if (text) node.textContent = text;
-    return node;
-  };
-  function show(data) {
-    content.replaceChildren(...data.tickets.map(t => {
-      // One line per ticket; the details are in the tooltip
-      const entry = el('div', 'ai-result d-flex align-items-baseline gap-2 mb-1');
-      const link = el('a', 'fw-semibold text-truncate flex-shrink-0', '#' + t.id + ' ' + t.title);
-      link.style.maxWidth = '45%';
-      link.href = t.url;
-      link.title = t.title + ' · ' + (t.assignee || {{ _('Unassigned')|tojson }});
-      const waiting = t.waiting !== null;
-      const days = el('span', 'badge flex-shrink-0 ' + (waiting ? 'text-bg-warning' : 'text-bg-secondary'),
-                      (waiting ? t.waiting : t.idle) + ' ' + {{ _('d')|tojson }});
-      days.title = (waiting ? {{ _('contact waiting, days:')|tojson }} : {{ _('days without a new message:')|tojson }})
-        + ' ' + (waiting ? t.waiting : t.idle);
-      const reason = el('span', 'text-truncate', t.reason);
-      reason.title = t.reason;
-      entry.append(link, days, reason);
-      return entry;
-    }));
-    if (!data.tickets.length) content.append(el('p', 'mb-2', {{ _('No overdue tickets found.')|tojson }}));
-    scope.textContent = {{ _('Tickets checked:')|tojson }} + ' ' + data.checked
-      + (data.candidates > data.checked ? ' / ' + data.candidates + ' (' + {{ _('only those waiting longest')|tojson }} + ')' : '');
-  }
-  button.addEventListener('click', async () => {
-    if (controller) { controller.abort(); return; }
-    const original = button.innerHTML;
-    controller = new AbortController();
-    button.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' + {{ _('AI is thinking…')|tojson }} + '</span><span class="ai-tag"><i class="bi bi-stop-fill"></i> ' + {{ _('Stop')|tojson }} + '</span>';
-    panel.classList.remove('d-none');
-    content.replaceChildren();
-    scope.textContent = '';
-    try {
-      const response = await fetch({{ url_for('ai_overdue_tickets')|tojson }}, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ view: {{ view|tojson }}, project: {{ project_filter|tojson }} }),
-      });
-      const data = await response.json().catch(() => ({ error: response.statusText }));
-      if (!response.ok || data.error) throw new Error(data.error || response.statusText);
-      show(data);
-    } catch (e) {
-      if (e.name === 'AbortError') panel.classList.add('d-none');
-      else content.replaceChildren(el('div', 'alert alert-danger small py-2', {{ _('AI error')|tojson }} + ': ' + e.message));
-    } finally { controller = null; button.innerHTML = original; }
-  });
-  document.getElementById('aiOverdueClose').addEventListener('click', () => {
-    if (controller) controller.abort();
-    panel.classList.add('d-none');
-  });
-})();
-</script>
-{% endif %}
-<script>
-  // base.html loads Bootstrap after the page content, so wait until it is there
-  document.addEventListener('DOMContentLoaded', () => {
-    // "/" jumps to the search, unless something is being typed
-    document.addEventListener('keydown', e => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey
-          || e.target.closest('input, textarea, select, [contenteditable="true"], .modal')) return;
-      e.preventDefault();
-      document.getElementById('ticketSearch').select();
-    });
-    // The chosen project stays in sight after the page has loaded again
-    const chosen = document.querySelector('.dash-projects > .project-list .active');
-    const showChosen = () => {
-      if (!chosen) return;
-      const list = chosen.parentElement;
-      const item = chosen.getBoundingClientRect(), box = list.getBoundingClientRect();
-      list.scrollTop  += item.top - box.top - (box.height - item.height) / 2;
-      list.scrollLeft += item.left - box.left - (box.width - item.width) / 2;
-    };
-    showChosen();
-    document.getElementById('projectMenu')?.addEventListener('change', e => { location.href = e.target.value; });
-    const projectSearch = document.getElementById('projectSearch');
-    if (projectSearch) {
-      const quiet = document.querySelector('.project-quiet');
-      // the first entry, "All Projects", is always there
-      const entries = Array.from(document.querySelectorAll('.dash-projects .project-list a')).slice(1);
-      let wasOpen = null;
-      const matching = () => {
-        const wanted = projectSearch.value.trim().toLocaleLowerCase();
-        let found = [];
-        entries.forEach(a => {
-          const hit = a.firstElementChild.textContent.toLocaleLowerCase().includes(wanted);
-          a.classList.toggle('d-none', !hit);
-          if (hit) found.push(a);
-        });
-        document.getElementById('projectSearchNone').classList.toggle('d-none', found.length > 0);
-        if (quiet) {                              // search them too, then as before
-          if (wanted) { wasOpen ??= quiet.open; quiet.open = true; }
-          else if (wasOpen !== null) { quiet.open = wasOpen; wasOpen = null; }
-        }
-        if (!wanted) showChosen();
-        return wanted ? found : [];
-      };
-      projectSearch.addEventListener('input', matching);
-      projectSearch.addEventListener('keydown', e => {
-        if (e.key === 'Enter') matching()[0]?.click();
-      });
-    }
-    // On narrow screens the heatmap starts at the newest weeks
-    const heatmap = document.querySelector('.heatmap-wrapper');
-    if (heatmap) heatmap.scrollLeft = heatmap.scrollWidth;
+{% endblock %}
 
-    // Changing the status from the list sends e-mails, so ask first
-    document.querySelectorAll('.status-change').forEach(form => {
-      // fixed positioning keeps the menu from being clipped by the scrolling table
-      new bootstrap.Dropdown(form.querySelector('.status-toggle'), { popperConfig: { strategy: 'fixed' } });
-      form.querySelectorAll('[data-status]').forEach(item => item.addEventListener('click', async () => {
-        if (!await askConfirm(form.dataset.confirm.replace('__STATUS__', item.textContent.trim()), form)) return;
-        form.elements.status.value = item.dataset.status;
-        form.submit();
-      }));
-    });
+{% block page_data %}{% from '_ai.html' import ai_texts with context %}{{ {'overdue': {
+  'url': url_for('ai_overdue_tickets'), 'view': view, 'project': project_filter,
+  'texts': {'unassigned': _('Unassigned'), 'days': _('d'),
+            'waitingTitle': _('contact waiting, days:'), 'idleTitle': _('days without a new message:'),
+            'none': _('No overdue tickets found.'), 'checked': _('Tickets checked:'),
+            'onlyLongest': _('only those waiting longest'), 'thinking': _('AI is thinking…'),
+            'stop': _('Stop'), 'error': _('AI error')}} if ai_available else None}|tojson }}{% endblock %}
 
-    // Same for the assignee: ask before anything is changed
-    document.querySelectorAll('.assign-change').forEach(form => {
-      new bootstrap.Dropdown(form.querySelector('.assign-toggle'), { popperConfig: { strategy: 'fixed' } });
-      form.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', async () => {
-        let msg;
-        if (item.dataset.take) { msg = form.dataset.confirmTake; form.action = form.dataset.takeUrl; }
-        else if (item.dataset.employee === '') msg = form.dataset.confirmRemove;
-        else msg = form.dataset.confirmAssign.replace('__NAME__', item.textContent.trim());
-        if (!await askConfirm(msg)) return;
-        form.elements.employee_id.value = item.dataset.employee || '';
-        form.submit();
-      }));
-    });
-  });
-</script>
+{% block scripts %}
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
 {% endblock %}

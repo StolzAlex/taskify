@@ -806,10 +806,13 @@
 {% include '_confirm.html' %}
 {% endblock %}
 
+{% block page_data %}{% from '_ai.html' import ai_texts with context %}{{ {'aiTexts': ai_texts}|tojson }}{% endblock %}
+
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
 <script src="{{ url_for('static', filename='ticket-edit.js') }}"></script>
 <script src="{{ url_for('static', filename='paste.js') }}"></script>
+{% if ai_available %}<script src="{{ url_for('static', filename='ai.js') }}"></script>{% endif %}
 <script>
   // ── Mention blot (must be registered before any Quill instance is created) ─
   // Stores the canonical username in data-mention so the backend can extract it
@@ -849,7 +852,6 @@
   });
 
   {% if ai_available %}
-  {% include '_ai_script.html' %}
   aiReplyAssistant(quill, '{{ url_for("ai_suggest_reply", ticket_id=ticket.id) }}');
 
   // Thread briefing

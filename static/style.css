@@ -710,6 +710,8 @@ body {
   text-align: right;
   white-space: nowrap;
 }
+/* the empty first row, as high as the month row beside it */
+.heatmap-ylabels > .heatmap-ylabels-head { height: 16px; }
 
 .heatmap-months {
   display: flex;
@@ -1614,3 +1616,10 @@ tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 .minh-160 { min-height: 160px; }
 .pre-wrap { white-space: pre-wrap; }
 .pre-detail { white-space: pre-wrap; word-break: break-word; background: transparent; }
+.fsz-07  { font-size: .7rem; }
+.fsz-075 { font-size: .75rem; }
+.cursor-pointer { cursor: pointer; }
+.maxw-260 { max-width: 260px; }
+.w-3rem   { width: 3rem; }
+.minh-120 { min-height: 120px; }
+.minh-180 { min-height: 180px; }

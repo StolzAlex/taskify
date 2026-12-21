@@ -102,8 +102,26 @@ document.addEventListener('DOMContentLoaded', function () {
 // Drafts the server has accepted are no longer needed
 BASE_DATA.draftsAccepted.forEach(Drafts.remove);
 
-// A drop-down or box with data-autosubmit sends its form as soon as it changes
+// A drop-down or box with data-autosubmit sends its form as soon as it changes.
+// data-autosubmit="remember" first sets the form field of that name to 1.
 document.addEventListener('change', function (e) {
   var el = e.target.closest('[data-autosubmit]');
-  if (el && el.form) el.form.submit();
+  if (!el || !el.form) return;
+  var flag = el.getAttribute('data-autosubmit');
+  if (flag) el.form.elements[flag].value = '1';
+  el.form.submit();
+});
+
+// The cross beside a search box: empty the search, show the list again
+document.addEventListener('click', function (e) {
+  var button = e.target.closest('[data-clear-search]');
+  if (!button) return;
+  document.querySelector('[name=q]').value = '';
+  button.closest('form').submit();
+});
+
+// A form with data-confirm-submit asks first and is only sent on "OK"
+document.addEventListener('submit', function (e) {
+  var form = e.target.closest('form[data-confirm-submit]');
+  if (form && !confirm(form.getAttribute('data-confirm-submit'))) e.preventDefault();
 });
