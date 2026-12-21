@@ -219,3 +219,7 @@ The sidebar shows "Visible to all contacts in **ProjectName**" when a project is
 ## Creating a ticket
 
 **New Ticket** opens the form. Under **On behalf of** choose a contact or type an e-mail address; empty means yourself. **Internal** hides the ticket from contacts. For a ticket on somebody's behalf, **Tell the contact by e-mail** decides whether a confirmation is sent.
+
+## Which version is running
+
+At the bottom of every page, employees, managers and admins see the version of the installation, for example "Version 1.0.0 (4488eb3, 2026-12-21 14:05)": the release number, the build and the time it was put on the server. Contacts do not see it. Mention it when you report a problem.

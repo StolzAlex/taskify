@@ -181,7 +181,7 @@ Gehen Sie zu **Admin → Systemtests**, um eine vollständige Zustandsprüfung d
 
 Tests sind in zwei Kategorien unterteilt:
 
-**Infrastrukturprüfungen** — schreibgeschützt, jederzeit sicher durchführbar:
+**Infrastrukturprüfungen** — schreibgeschützt, jederzeit sicher durchführbar (die Kategorie *Konfiguration* enthält die installierte **Version**; die Versionsnummer steht in der Datei `VERSION`, die Build-Angaben schreibt `deploy.sh`):
 - Datenbankverbindung
 - Konfigurationsvollständigkeit (geheimer Schlüssel, Upload-Ordner, App-Name, öffentlicher Ticket-Modus)
 - E-Mail-Konfiguration und SMTP-Verbindung

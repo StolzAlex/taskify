@@ -387,6 +387,15 @@ def _run_admin_tests():
         ]
     check('Configuration', 'App name', cfg_app_name)
 
+    def cfg_version():
+        info = core._VERSION_INFO
+        if not info:
+            return 'warn', 'No VERSION file: the version cannot be shown'
+        if not info['commit']:
+            return 'info', f'Version {info["number"]} (no BUILD file: not deployed with deploy.sh)'
+        return 'pass', f'Version {info["number"]}, build {info["commit"]} {info["built"]}'.strip()
+    check('Configuration', 'Version', cfg_version)
+
     def mail_configured():
         cfg    = app.config
         server = cfg.get('MAIL_SERVER')

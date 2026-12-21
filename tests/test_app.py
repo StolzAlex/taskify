@@ -841,5 +841,79 @@ class SeparationTest(unittest.TestCase):
                 db.session.commit()
 
 
+class VersionTest(unittest.TestCase):
+    """The deployed version is shown to staff (employees, managers, admins) and to nobody else."""
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def write(self, folder, **files):
+        for name, text in files.items():
+            (Path(folder) / name).write_text(text)
+
+    def test_reads_number_and_build_details(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.write(folder, VERSION='2.3.4\n', BUILD='abc1234 2026-12-21 14:05\n')
+            info = taskify._read_version(folder)
+        self.assertEqual(info, {'number': '2.3.4', 'commit': 'abc1234', 'built': '2026-12-21 14:05'})
+
+    def test_build_file_is_optional_and_no_file_means_no_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIsNone(taskify._read_version(folder))
+            self.write(folder, VERSION='1.0.0')
+            self.assertEqual(taskify._read_version(folder), {'number': '1.0.0', 'commit': '', 'built': ''})
+            self.write(folder, BUILD='\n')                      # an empty build file is no problem either
+            self.assertEqual(taskify._read_version(folder)['commit'], '')
+
+    def test_repository_has_a_version_number(self):
+        number = (self.ROOT / 'VERSION').read_text().strip()
+        self.assertRegex(number, r'^\d+\.\d+\.\d+$')
+
+    def test_only_staff_see_the_version(self):
+        number = (self.ROOT / 'VERSION').read_text().strip()
+        with app.app_context():
+            staff = Employee(username='ver-staff', email='ver-staff@example.invalid')
+            admin = Employee(username='ver-admin', email='ver-admin@example.invalid', is_admin=True)
+            manager = Employee(username='ver-mgr', email='ver-mgr@example.invalid', is_manager=True)
+            contact = Contact(name='Ver Contact', email='ver-contact@example.invalid')
+            for person in (staff, admin, manager, contact):
+                if isinstance(person, Employee):
+                    person.set_password('x' * 12)
+            contact.set_password('x' * 12)
+            db.session.add_all([staff, admin, manager, contact])
+            db.session.commit()
+            ids = dict(staff=staff.id, admin=admin.id, manager=manager.id, contact=contact.id)
+
+        def page(who, url='/dashboard', **extra):
+            c = app.test_client()
+            with c.session_transaction() as session:
+                if who in ('staff', 'admin', 'manager'):
+                    session.update(_user_id=str(ids[who]), _fresh=True)
+                elif who == 'contact':
+                    session['contact_id'] = ids['contact']
+                session.update(extra)
+            return c.get(url, follow_redirects=True).get_data(as_text=True)
+
+        try:
+            for who in ('staff', 'manager', 'admin'):
+                with self.subTest(who=who):
+                    html = page(who)
+                    self.assertIn('id="appVersion"', html)
+                    self.assertIn(f'Version {number}', html)
+            for label, html in [('anonymous', page('anonymous', '/login')),
+                                ('contact', page('contact', '/contact/dashboard')),
+                                ('contact new ticket', page('contact', '/')),
+                                ('admin seen as contact',
+                                 page('admin', '/contact/dashboard', view_as_contact_id=ids['contact']))]:
+                with self.subTest(who=label):
+                    self.assertNotIn('appVersion', html)
+                    self.assertNotIn(f'Version {number}', html)
+        finally:
+            with app.app_context():
+                for model, key in ((Employee, 'staff'), (Employee, 'admin'), (Employee, 'manager'),
+                                   (Contact, 'contact')):
+                    db.session.delete(db.session.get(model, ids[key]))
+                db.session.commit()
+
+
 if __name__ == '__main__':
     unittest.main()

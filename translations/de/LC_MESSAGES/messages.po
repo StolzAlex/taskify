@@ -2825,3 +2825,11 @@ msgstr "Setzen Sie diese Seite als Lesezeichen, um den Status jederzeit zu prüf
 msgid "Write your reply…"
 msgstr "Ihre Antwort schreiben…"
 
+
+#: templates/base.html
+msgid "Version"
+msgstr "Version"
+
+#: templates/base.html
+msgid "Version running on this server"
+msgstr "Auf diesem Server laufende Version"

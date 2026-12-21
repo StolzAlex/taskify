@@ -219,3 +219,7 @@ Die Seitenleiste zeigt „Sichtbar für alle Kontakte in **Projektname**", wenn 
 ## Ticket anlegen
 
 **Neues Ticket** führt zum Formular. Unter **Im Namen von** wählen Sie einen Kontakt oder tippen eine E-Mail-Adresse ein; leer heißt für Sie selbst. **Intern** verbirgt das Ticket vor Kontakten. Bei einem Ticket für jemand anderen entscheidet das Häkchen **Kontakt per E-Mail benachrichtigen**, ob eine Bestätigung verschickt wird.
+
+## Welche Version läuft
+
+Am Ende jeder Seite sehen Mitarbeiter, Manager und Admins die Version der Installation, zum Beispiel „Version 1.0.0 (4488eb3, 2026-12-21 14:05)“: die Release-Nummer, den Build und den Zeitpunkt, an dem sie auf den Server kam. Kontakte sehen sie nicht. Nennen Sie sie, wenn Sie ein Problem melden.

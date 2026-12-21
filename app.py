@@ -813,6 +813,26 @@ def inject_ai_available():
     return {'ai_available': _ai_available()}
 
 
+def _read_version(folder):
+    """The version of this installation: ``VERSION`` (number, in the repository) and, if present,
+    ``BUILD`` (commit and time, written by ``deploy.sh``). None if there is no ``VERSION``."""
+    root = os.fspath(folder)
+    def first_line(name):
+        try:
+            with open(os.path.join(root, name), encoding='utf-8') as handle:
+                return handle.readline().strip()
+        except OSError:
+            return ''
+    number = first_line('VERSION')
+    if not number:
+        return None
+    commit, _, built = first_line('BUILD').partition(' ')
+    return {'number': number, 'commit': commit, 'built': built.strip()}
+
+
+_VERSION_INFO = _read_version(os.path.dirname(os.path.abspath(__file__)))
+
+
 @app.context_processor
 def inject_globals():
     view_as_role = session.get('view_as_role') if current_user.is_authenticated else None
@@ -836,6 +856,8 @@ def inject_globals():
         'view_as_role': view_as_role,
         'view_as_contact_id': view_as_contact_id,
         'view_as_contacts': view_as_contacts,
+        # Only staff see which version is running (contacts never do, not even when an admin views as one)
+        'app_version': _VERSION_INFO if current_user.is_authenticated and not view_as_contact_id else None,
     }
     # Override current_user in templates with a role proxy so UI reflects the
     # simulated role.  Actual route guards still use the real current_user so
