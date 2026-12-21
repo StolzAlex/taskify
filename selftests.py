@@ -3230,6 +3230,125 @@ def _run_admin_tests():
         return _with_contact('isolation stranger', body_outsider)
     check('Functional: Accounts', 'Contacts never see tickets of other contacts', contacts_isolated)
 
+    def contact_routes_isolated():
+        """Every route of a ticket refuses a contact who has nothing to do with it:
+        the status page and its forms, files, the old Mantis link and all staff
+        pages of the ticket. Nothing is changed or mailed on the way."""
+        from unittest.mock import patch
+        from flask import url_for
+        external = ('github_', 'ai_')      # these would call out if a guard were missing
+        contact_routes = {'ticket_status', 'contact_edit', 'rate_ticket', 'contact_reply',
+                          'contact_resolve', 'contact_watch', 'serve_attachment_contact'}
+        form = {'body': '<p>Sentinel</p>', 'watch': '1', 'rating': '5', 'status': 'closed',
+                'is_contact_visible': 'on', 'subject': 'Sentinel'}
+        refused = (301, 302, 303, 307, 308, 400, 401, 403, 404, 405)
+
+        class client_of:
+            """A browser of a contact or a visitor. Self-tests run inside the request of
+            the admin and a nested request would share its login through ``g``, so each
+            request gets an application context of its own."""
+            def __init__(self, contact=None):
+                self.client = app.test_client()
+                if contact:
+                    with self.client.session_transaction() as session:
+                        session['contact_id'] = contact.id
+
+            def open(self, url, method='GET', **kwargs):
+                with app.app_context():
+                    response = self.client.open(url, method=method, **kwargs)
+                    response.get_data()
+                    return response
+
+            def get(self, url):
+                return self.open(url)
+
+        def body_stranger(stranger, steps):
+            def body_owner(owner, _steps):
+                def ticket_body(t, _steps):
+                    t.submitter_email = owner.email
+                    note = Message(ticket_id=t.id, body='<p>Sentinel internal note</p>',
+                                   is_contact_visible=False)
+                    db.session.add(note)
+                    db.session.flush()
+                    db.session.add(Attachment(ticket_id=t.id, message_id=note.id,
+                                              filename='sentinel-note.txt',
+                                              original_filename='sentinel-note.txt', size=1))
+                    watch = TicketWatch(ticket_id=t.id, contact_id=stranger.id)
+                    db.session.add(watch)
+                    db.session.commit()
+                    tid, token = t.id, t.token
+                    values = {'ticket_id': tid, 'token': token, 'message_id': note.id,
+                              'filename': 'sentinel-note.txt', 'watch_id': watch.id}
+
+                    def walk(who, contact_urls, staff_urls):
+                        client = client_of(who)
+                        count = 0
+                        for rule in app.url_map.iter_rules():
+                            if rule.endpoint == 'static' or getattr(rule, 'redirect_to', None):
+                                continue
+                            args = set(rule.arguments)
+                            is_contact = rule.endpoint in contact_routes
+                            if is_contact and not contact_urls:
+                                continue
+                            if not is_contact and (not staff_urls or 'ticket_id' not in args
+                                                   or args - set(values)
+                                                   or rule.endpoint.startswith(external)):
+                                continue
+                            if is_contact and args - set(values):
+                                continue
+                            with app.test_request_context():
+                                url = url_for(rule.endpoint,
+                                                   **{k: values[k] for k in args})
+                            for method in sorted((rule.methods or set()) - {'HEAD', 'OPTIONS'}):
+                                response = client.open(url, method=method, data=form)
+                                count += 1
+                                assert response.status_code in refused, \
+                                    f'{method} {url[:40]} gave {response.status_code}'
+                                text = response.get_data(as_text=True)
+                                assert 'Sentinel internal note' not in text and t.subject not in text, \
+                                    f'{method} {url[:40]} shows the ticket'
+                        return count
+
+                    def state():
+                        db.session.expire_all()
+                        ticket = db.session.get(Ticket, tid)
+                        return (ticket.status, ticket.subject, ticket.body, ticket.project_id,
+                                Message.query.filter_by(ticket_id=tid).count(),
+                                TicketWatch.query.filter_by(ticket_id=tid).count(),
+                                Attachment.query.filter_by(ticket_id=tid).count(),
+                                TicketEvent.query.filter_by(ticket_id=tid).count())
+                    before = state()
+                    with patch('mails.send_email') as mock_send:
+                        n = walk(stranger, True, True)
+                        steps.add(f'{n} requests of a stranger to the ticket: all refused ✓')
+                        n = walk(owner, False, True)
+                        steps.add(f'{n} requests of the owner to staff pages: all refused ✓')
+                        n = walk(None, False, True)
+                        steps.add(f'{n} requests of a visitor to staff pages: all refused ✓')
+                        assert not mock_send.called, 'a refused request sent mail'
+                    steps.add('Nothing was mailed ✓')
+                    assert state() == before, f'a refused request changed the ticket: {before} -> {state()}'
+                    steps.add('No ticket data was changed ✓')
+                    code = client_of(owner).get(f'/contact/uploads/{tid}/sentinel-note.txt').status_code
+                    assert code == 403, f'owner got the file of an internal note: {code}'
+                    steps.add('The owner is refused the file of an internal note ✓')
+                    t.is_internal = True
+                    db.session.commit()
+                    for who in (owner, None):
+                        got = client_of(who).get(f'/status/{token}').status_code
+                        assert got == 404, f'internal ticket status page gave {got}'
+                    steps.add('An internal ticket does not exist for its contact and for visitors (404) ✓')
+                    t.is_internal = False
+                    db.session.commit()
+                    return 'pass', 'Every ticket route refuses contacts without access', steps
+                try:
+                    return _with_ticket('Route isolation self-test', ticket_body)
+                finally:
+                    db.session.rollback()
+            return _with_contact('route owner', body_owner)
+        return _with_contact('route stranger', body_stranger)
+    check('Security', 'Contacts without access: all ticket routes', contact_routes_isolated)
+
     def watcher_answers():
         from unittest.mock import patch
         key = inbound._inbound_key('selftest', uuid.uuid4().hex)

@@ -105,7 +105,7 @@ This matches the default `MAIL_SERVER=localhost` / `MAIL_PORT=1025` in `.env.exa
 python -m unittest
 ```
 
-The tests use a temporary database, never read `.env` and have no network. They check routes, commands and the main pages and run the admin self-tests with and without AI. After an intended change, renew `tests/snapshot.json` with `UPDATE_SNAPSHOT=1 python -m unittest` and check its diff.
+The tests use a temporary database, never read `.env` and have no network. They check routes, commands and the main pages, that contacts cannot reach tickets of other contacts through any route, list, counter or mail, and run the admin self-tests with and without AI. After an intended change, renew `tests/snapshot.json` with `UPDATE_SNAPSHOT=1 python -m unittest` and check its diff.
 
 ## Configuration
 
