@@ -16,7 +16,7 @@
       <tbody>
         {% for key, val in info.items() %}
         <tr>
-          <td class="fw-semibold text-muted ps-3" style="width:220px;">{{ key }}</td>
+          <td class="fw-semibold text-muted ps-3 w-220px">{{ key }}</td>
           <td class="font-monospace">
             {% if val is none or val == '' %}
               <span class="text-muted fst-italic">{{ _('(not set)') }}</span>

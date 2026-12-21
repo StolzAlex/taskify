@@ -25,6 +25,15 @@ The compiled `.mo` files are committed and used in production. Check afterwards 
 
 Change the English and German manual together, in the same wording style: second person, short sections, features described from the user's side. A new feature that changes behaviour belongs in the manual of the role that uses it, and in `README.md` if it adds a setting or a command (also `.env.example`).
 
+## Script and style belong in `static/`
+
+No `<script>` with code, no `<style>`, no `style="…"` and no `onclick=…` in the templates (exception: `mail/layout.html`, mail programs need inline styles). `SeparationTest` enforces it; the pages still to move are listed in its `PENDING` set, which may only shrink.
+
+- Code goes to a file of `static/`: `common.js` (every page; classic script, its functions are global), `confirm.js`, and one file per page or topic. Style goes to `style.css`, as a class; the small helpers `fsz-*`, `size-275` and so on are at its end.
+- **Data from the server is never script text.** Every page has `<script type="application/json" id="baseData">` (password messages, accepted drafts). A page adds its own with `{% block page_data %}{{ {'key': _('Text')}|tojson }}{% endblock %}`; the script reads `PAGE_DATA.key`. `_()` stays in the template, so extraction and `.po` files work as before.
+- Instead of `onchange="this.form.submit()"` write `data-autosubmit`; for other handlers use `addEventListener` in the page's file.
+- Check a change in a browser, not only with the tests (they do not run JavaScript): Playwright with the Chromium in `~/.cache/ms-playwright` works (`executable_path`, `--no-sandbox`). Compare before and after: JSON of what the page does, computed styles and screenshots with `animations='disabled'`. Start the app only with a throwaway database.
+
 ## Look and feel
 
 - Top navigation bar black (`#2b2b2b`), card headers blue, buttons that save or confirm slate grey, other buttons light blue, AI elements flat light teal with the sparkles symbol and an **AI** tag. Do not restyle colours unasked.

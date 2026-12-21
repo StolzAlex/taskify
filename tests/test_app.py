@@ -630,5 +630,87 @@ class IsolationTest(unittest.TestCase):
             self.assertNotIn('Mail-Notiz-Intern', text, f'internal note mailed to {message.recipients}')
 
 
+class SeparationTest(unittest.TestCase):
+    """Script and style live in files of ``static/``, not in the pages.
+
+    The pages that are still to be moved are listed in ``PENDING``. The list is a
+    ratchet: it may only shrink. A page that is clean must leave it (second test),
+    a page that is not on it must be clean (first test). Data for the scripts goes
+    into ``<script type="application/json">`` blocks: they are data, not code."""
+
+    TEMPLATES = Path(__file__).resolve().parent.parent / 'templates'
+    STATIC = Path(__file__).resolve().parent.parent / 'static'
+    # Mail programs ignore external style sheets: these stay inline
+    KEEP_INLINE = {'mail/layout.html'}
+    PENDING = {'_ai_script.html', 'admin/employees.html', 'admin/mantis_sync.html',
+               'contact/dashboard.html',
+               'dashboard.html', 'manager/contacts.html', 'submit.html', 'ticket.html',
+               'ticket_status.html'}
+    SCRIPT = re.compile(r'<script\b(?![^>]*\bsrc=)(?![^>]*type="application/json")[^>]*>', re.I)
+    OTHER = (re.compile(r'<style\b', re.I), re.compile(r'\sstyle\s*=\s*["\']', re.I),
+             re.compile(r'\son[a-z]{3,}\s*=\s*["\']', re.I), re.compile(r'javascript:', re.I))
+
+    def inline_code(self, path):
+        text = (self.TEMPLATES / path).read_text()
+        found = [m.group(0) for m in self.SCRIPT.finditer(text)]
+        for pattern in self.OTHER:
+            found += [m.group(0) for m in pattern.finditer(text)]
+        return found
+
+    def pages(self):
+        return sorted(str(p.relative_to(self.TEMPLATES)) for p in self.TEMPLATES.rglob('*.html'))
+
+    def test_pages_hold_no_script_or_style(self):
+        for page in self.pages():
+            if page in self.PENDING or page in self.KEEP_INLINE:
+                continue
+            with self.subTest(page=page):
+                self.assertEqual(self.inline_code(page), [],
+                                 f'{page}: move it to static/ (data goes into a JSON block)')
+
+    def test_pending_list_only_holds_pages_that_still_need_work(self):
+        for page in sorted(self.PENDING):
+            with self.subTest(page=page):
+                self.assertTrue((self.TEMPLATES / page).exists(), f'{page} does not exist')
+                self.assertTrue(self.inline_code(page), f'{page} is clean: remove it from PENDING')
+
+    def test_static_files_named_in_pages_exist(self):
+        named = re.compile(r"""url_for\(\s*['"]static['"]\s*,\s*filename\s*=\s*['"]([^'"{}]+)['"]""")
+        seen = set()
+        for page in self.pages():
+            for name in named.findall((self.TEMPLATES / page).read_text()):
+                seen.add(name)
+                with self.subTest(page=page, file=name):
+                    self.assertTrue((self.STATIC / name).is_file(), f'static/{name} is missing')
+        self.assertIn('common.js', seen)
+
+    def json_blocks(self, html):
+        blocks = re.findall(r'<script type="application/json" id="(\w+)">(.*?)</script>', html, re.S)
+        return {name: json.loads(body) for name, body in blocks}
+
+    def test_data_blocks_are_valid_json(self):
+        from flask import render_template
+        client = app.test_client()
+        base = self.json_blocks(client.get('/login').get_data(as_text=True))
+        self.assertEqual(set(base['baseData']), {'passwordMessages', 'draftsAccepted'})
+        self.assertEqual(set(base['baseData']['passwordMessages']),
+                         {'length', 'upper', 'lower', 'digit', 'special'})
+        self.assertIsInstance(base['baseData']['draftsAccepted'], list)
+        with app.test_request_context('/setup-password/x'):
+            page = render_template('setup_password.html', user=Employee(username='x', email='x@x.invalid'))
+            data = self.json_blocks(page)
+            self.assertTrue(data['pageData']['mismatch'])
+            self.assertIn('baseData', data)
+        with app.test_request_context('/setup'):
+            self.assertIn('baseData', self.json_blocks(render_template('setup.html')))
+
+    def test_texts_in_data_blocks_follow_the_language(self):
+        client = app.test_client()
+        client.get('/set_language/de')
+        data = self.json_blocks(client.get('/login').get_data(as_text=True))
+        self.assertEqual(data['baseData']['passwordMessages']['length'],
+                         'Das Passwort muss mindestens 12 Zeichen lang sein.')
+
+
 if __name__ == '__main__':
     unittest.main()
