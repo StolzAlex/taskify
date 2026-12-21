@@ -14,9 +14,7 @@ Read this before changing outgoing mails, `inbound.py` or anything that decides 
 
 ## Loops and abuse
 
-- Never mail or accept mail from our own addresses (`own_addresses()`: `MAIL_DEFAULT_SENDER`, `IMAP_USER`, `GRAPH_MAILBOX`, `MAIL_OWN_ADDRESSES`). The one exception is `NEW_TICKET_NOTIFY`.
-- Outgoing mails carry `Auto-Submitted: auto-generated`; incoming automatic mails (auto-replies, bounces, bulk, anything marked `Auto-Submitted`) are ignored, marked read and logged (`_is_automatic_mail`).
-- More than `CONFIRMATION_LIMIT_PER_HOUR` tickets per sender and hour: no further confirmations. Anonymous form submissions are rate limited.
+The protections are listed in "Mail loops" in `README.md` (own addresses never mailed, `Auto-Submitted` on our mails and for incoming automatic mail, confirmation limit, submission rate limit). Never weaken them: a new mail path must use `own_addresses()` and `_is_automatic_mail`, and gets a self-test next to `Loop protection: own addresses`.
 
 ## Incoming (`inbound.py`)
 

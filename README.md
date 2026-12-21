@@ -430,56 +430,38 @@ pybabel compile -d translations
 
 ```
 taskify/
+├── CLAUDE.md                   # Rules for Claude Code; details in docs/claude/
 ├── app.py                      # Setup, routes and shared logic
 ├── mails.py                    # Outgoing mail and notifications
-├── inbound.py                  # Incoming mail (IMAP, Microsoft Graph)
+├── inbound.py                  # Incoming mail (IMAP, Microsoft Graph) and its commands
 ├── ai.py                       # AI functions
 ├── mantis.py                   # MantisBT synchronisation
 ├── selftests.py                # Mail test and admin self-tests
-├── tests/                      # python -m unittest
 ├── models.py                   # SQLAlchemy models
 ├── config.py                   # Environment-based configuration
+├── dbtool.py                   # Database settings for backup.sh and restore.sh
+├── tests/                      # python -m unittest, snapshot.json
 ├── requirements.txt
-├── backup.sh                   # Cron-ready backup script (DB + uploads)
+├── backup.sh                   # Cron-ready backup script (DB, uploads, application)
 ├── restore.sh                  # Interactive restore script with safety snapshot
+├── deploy.sh                   # Deploy to the production server (from main only)
 ├── .env                        # Local secrets — never commit (gitignored)
 ├── .env.example                # Template committed to version control
 ├── babel.cfg                   # pybabel extraction config
 ├── messages.pot                # Translation template (generated)
 ├── translations/
-│   └── de/LC_MESSAGES/
-│       ├── messages.po         # German translations (source)
-│       └── messages.mo         # German translations (compiled)
+│   ├── de/LC_MESSAGES/         # German catalogue (messages.po, compiled messages.mo)
+│   └── en/LC_MESSAGES/         # English catalogue
 ├── docs/
-│   ├── manual-employee.md      # In-app help: employee (EN)
-│   ├── manual-employee.de.md   # In-app help: employee (DE)
-│   ├── manual-manager.md       # In-app help: manager extras (EN)
-│   ├── manual-manager.de.md    # In-app help: manager extras (DE)
-│   ├── manual-admin.md         # In-app help: admin reference (EN)
-│   └── manual-admin.de.md      # In-app help: admin reference (DE)
-├── templates/
-│   ├── base.html               # Bootstrap layout, navbar, flash messages
-│   ├── submit.html             # Public: submit ticket
-│   ├── ticket_status.html      # Public: track ticket + customer replies
-│   ├── ticket_closed.html      # 410 page for closed/resolved tickets
-│   ├── login.html              # Unified login for employees and customers
-│   ├── setup.html              # First-run admin setup
-│   ├── dashboard.html          # Employee: ticket list with My/All toggle
-│   ├── ticket.html             # Employee: ticket detail, messages, GitHub sidebar
-│   ├── help.html               # Role-based in-app manual viewer
-│   ├── error.html              # 403 / 404 error page
-│   ├── admin/
-│   │   ├── employees.html      # Admin: manage employees + GitHub linking
-│   │   ├── mantis_sync.html    # Admin: MantisBT import with dry-run preview
-│   │   ├── mail_test.html      # Admin: live SMTP config check + test send
-│   │   └── tests.html          # Admin: infrastructure + functional system tests
-│   ├── customer/
-│   │   └── dashboard.html      # Customer: ticket list
-│   └── manager/
-│       └── customers.html      # Manager: create and manage customer accounts
+│   ├── manual-employee.md      # In-app help: employee (EN; .de.md for German)
+│   ├── manual-manager.md       # In-app help: manager extras
+│   ├── manual-admin.md         # In-app help: admin reference
+│   ├── manual-customers.md     # In-app help: contacts (the portal users)
+│   └── claude/                 # Notes for Claude Code, read when needed
+├── templates/                  # Jinja2: base layout, ticket pages, admin/, customer/,
+│                               #   manager/, mail/ (e-mail layout)
 ├── static/
-│   ├── style.css
-│   ├── favicon.svg
+│   ├── style.css, *.js         # Own styles and small page scripts
 │   └── vendor/                 # Bootstrap, icons, Inter font, Quill (served locally)
 └── uploads/                    # Uploaded attachments (gitignored)
 ```
@@ -488,26 +470,29 @@ taskify/
 
 ## Data Model
 
+The full definitions are in `models.py`; table names carry `TASKIFY_TABLE_PREFIX` on a database server.
+
 ```
-Employee   — id, username, email, password_hash (nullable), is_admin, is_manager,
-             is_active, github_id (unique), github_login, preferences (JSON),
-             created_at
-Group      — id, name (unique), created_at           [called "Project" in the UI]
-Customer   — id, email (unique), name, password_hash, is_active,
-             created_by_id FK → employees, created_at
-             ↔ groups  (many-to-many via customer_groups)
-Ticket     — id, token (UUID), submitter_email, subject, body, status,
-             internal_title, group_id FK → groups (nullable),
-             github_pr_url, github_pr_title, created_at, updated_at
-Assignment — ticket_id FK, employee_id FK          [one per ticket]
-Message    — ticket_id FK, employee_id FK (null = customer reply),
-             body (HTML), is_customer_visible, is_customer_reply,
-             created_at, edited_at
-TicketEvent  — ticket_id FK, employee_id FK (nullable), event_type, from_value,
-               to_value, created_at
-TicketWatch  — ticket_id FK, employee_id FK            [unique per pair]
-Attachment   — ticket_id FK, message_id FK (nullable), filename (UUID on disk),
-               original_filename, size, created_at
+Employee     — username, email, password_hash (nullable), is_admin, is_manager, is_active,
+               ai_enabled, github_id/github_login, preferences (JSON), last_seen_at,
+               setup token, mantis_imported
+Group        — name (unique), shared_tickets                [called "Project" in the UI]
+Customer     — email (unique), name, password_hash, is_active, created_by → Employee,
+               last_seen_at, invited_at, setup token, mantis_imported   [called "Contact"]
+               ↔ groups (many-to-many)
+CustomerEmail — customer, email: further addresses of a contact
+Ticket       — token (UUID, status link), submitter_email, subject, body, status, locale,
+               internal_title, is_internal, group → Group (nullable), mantis_id,
+               github_pr_url/github_pr_title/github_sync, satisfaction_*, created/updated_at
+Assignment   — ticket (unique), employee                      [one per ticket]
+Message      — ticket, employee (null = contact reply), body (HTML), is_customer_visible,
+               is_customer_reply, sender_email, author_name, from_mailbox, created/edited_at
+TicketEvent  — ticket, employee (nullable), event_type, from_value, to_value   [activity log]
+TicketWatch  — ticket, employee or customer (one of the two)
+Attachment   — ticket, message (nullable), filename (UUID on disk), original_filename, size
+InlineImage  — id (unguessable), ticket, ext                   [images within texts]
+InboundMail  — key, ticket, conversation, attempts, processed_at   [mails already handled]
+MailDomain   — domain, group → Group                           [Admin → Mail Domains]
 ```
 
 **Ticket statuses:** `open` → `in_progress` → `resolved` → `closed`
@@ -522,8 +507,11 @@ Attachment   — ticket_id FK, message_id FK (nullable), filename (UUID on disk)
 | Status changed | Submitter — new status; all watchers (except the employee who changed it) |
 | Employee adds any message | All watchers (except the author) |
 | Employee adds customer-visible message | Submitter — message content |
-| Customer replies on status page | Assignee (or all active employees if unassigned); all watchers |
-| Manager creates customer account | Customer — welcome email with credentials |
+| Contact replies on status page or by mail | Assignee (or all active employees if unassigned); all watchers |
+| New ticket created | Responsible employees of its project (all active employees without project); `NEW_TICKET_NOTIFY` for web-form tickets |
+| Ticket assigned | The new assignee |
+| Employee mentioned in a message | The employee |
+| Manager creates a contact account, or invites contacts | Contact — link to set a password |
 
 ---
 
@@ -554,14 +542,16 @@ Cron only sends mail when the script exits with a non-zero code, so failures are
 |------|---------|-------------|
 | `-d DIR` | `./backups` | Destination directory |
 | `-k DAYS` | `14` | Days of backups to keep |
+| `-r D,W,M` | off | Staggered rotation instead of `-k`, e.g. `7,4,6` |
 | `-v` | off | Verbose output |
 
 ### What gets backed up
 
 | File | Description |
 |------|-------------|
-| `taskify-db-<timestamp>.sqlite3` | Hot copy of the database — safe to create while the app is running |
-| `taskify-uploads-<timestamp>.tar.gz` | All ticket attachments |
+| `taskify-db-<timestamp>.sqlite3` | Hot copy of the database, safe to create while the app is running |
+| `taskify-uploads-<timestamp>/` | Snapshot of all ticket attachments (hard links) |
+| `taskify-app-<timestamp>.tar.gz` | What is needed to run the application, including `.env` |
 
 The database is taken from the app's configuration (environment and `.env`, read through `dbtool.py`); the default is `instance/taskify.db`. A database server is saved into an SQLite file holding only Taskify's tables. The uploads path is read from `UPLOAD_FOLDER`, defaulting to `uploads/`.
 
@@ -628,7 +618,7 @@ Before overwriting anything, the script saves a **safety snapshot** of the curre
 
 ## Migrating an existing database
 
-The app creates missing tables and adds the newest columns itself on startup. Only a very old `instance/taskify.db` needs statements from the following list; run just those whose columns or tables are still missing. A fresh install needs none of them.
+The app creates missing tables and adds the newest columns itself on startup. Only a database from the first months of Taskify (before the satisfaction rating of tickets existed) lacks columns that the app does not add on its own: for such a database run those statements of the following list whose columns or tables are still missing, **before** the first start of a new version. A fresh install or any more recent database needs none of them. The statements are written for SQLite; on a database server adapt the types.
 
 ```sql
 -- Added in the initial multi-feature release
