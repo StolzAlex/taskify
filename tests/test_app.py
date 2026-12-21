@@ -46,7 +46,7 @@ app, db = taskify.app, taskify.db
 
 from flask import template_rendered                      # noqa: E402
 from flask_mail import email_dispatched                  # noqa: E402
-from models import Customer, Employee, Group, Ticket     # noqa: E402
+from models import Attachment, Customer, Employee, Group, Message, Ticket, TicketWatch  # noqa: E402
 
 
 def tearDownModule():
@@ -120,6 +120,85 @@ class AppTest(unittest.TestCase):
             for url in urls:
                 with self.subTest(who=who, url=url):
                     self.assertEqual(client.get(url).status_code, 200)
+
+    def test_contacts_never_see_tickets_of_other_customers(self):
+        """The hard rule: a contact sees their own tickets and, if the project
+        shares its tickets, those of that project; nothing else, not even through
+        a watch that staff or an import put there."""
+        subject = 'Geheimes-Ticket-XYZ'
+        with app.app_context():
+            project = db.session.get(Ticket, self.ticket_id).group
+            owner = Customer(name='Eigner', email='eigner@example.invalid',
+                             created_by_id=self.admin_id)
+            owner.set_password('x' * 12)
+            outsider = Customer(name='Fremder', email='fremder@other.invalid',
+                                created_by_id=self.admin_id)
+            outsider.set_password('x' * 12)
+            mate = Customer(name='Kollege', email='kollege@example.invalid',
+                            created_by_id=self.admin_id)
+            mate.set_password('x' * 12)
+            other_project = Group(name='Anderes Projekt', shared_tickets=True)
+            owner.groups.append(project)
+            mate.groups.append(project)
+            outsider.groups.append(other_project)
+            db.session.add_all([owner, outsider, mate, other_project])
+            db.session.commit()
+            ticket = Ticket(submitter_email=owner.email, subject=subject, body='<p>x</p>',
+                            group_id=project.id)
+            db.session.add(ticket)
+            db.session.commit()
+            visible = Message(ticket_id=ticket.id, body='<p>sichtbar</p>', is_customer_visible=True)
+            attachment = Attachment(ticket_id=ticket.id, filename='nothing.txt',
+                                    original_filename='nothing.txt', size=1)
+            db.session.add_all([visible, attachment])
+            db.session.commit()
+            ids = dict(owner=owner.id, outsider=outsider.id, mate=mate.id)
+            ticket_id, token = ticket.id, ticket.token
+            project_id, other_id = project.id, other_project.id
+
+        def sees(who, **checks):
+            client = self.client(customer_id=ids[who])
+            status = client.get(f'/status/{token}').status_code
+            dashboard = client.get('/customer/dashboard?view=groups').get_data(as_text=True)
+            dashboard += client.get('/customer/dashboard?q=Geheimes').get_data(as_text=True)
+            files = client.get(f'/customer/uploads/{ticket_id}/nothing.txt').status_code
+            reply = client.post(f'/status/{token}/reply', data={'body': '<p>hi</p>'}).status_code
+            return status, subject in dashboard, files, reply
+
+        try:
+            with app.app_context():
+                # staff puts the outsider on as watcher, as an import could do
+                self.admin().post(f'/tickets/{ticket_id}/watchers/add',
+                                  data={'customer_id': ids['outsider']})
+                self.assertIsNone(TicketWatch.query.filter_by(
+                    ticket_id=ticket_id, customer_id=ids['outsider']).first(),
+                    'staff must not make a stranger a watcher')
+                db.session.add(TicketWatch(ticket_id=ticket_id, customer_id=ids['outsider']))
+                db.session.commit()
+            self.assertEqual(sees('owner')[:2], (200, True))
+            status, listed, files, reply = sees('outsider')
+            self.assertEqual((status, listed, reply), (403, False, 403), 'stranger with a watch')
+            self.assertEqual(files, 403)
+            # same project, but it does not share: the colleague sees nothing either
+            status, listed, files, reply = sees('mate')
+            self.assertEqual((status, listed, files, reply), (403, False, 403, 403), 'colleague')
+            # the project shares its tickets: now, and only now, the colleague sees it
+            with app.app_context():
+                db.session.get(Group, project_id).shared_tickets = True
+                db.session.commit()
+            status, listed, files, reply = sees('mate')
+            self.assertEqual((status, listed), (200, True), 'colleague of a sharing project')
+            self.assertEqual(sees('outsider')[:3], (403, False, 403), 'stranger of another project')
+        finally:
+            with app.app_context():
+                taskify._hard_delete_ticket(ticket_id)
+                db.session.get(Group, project_id).shared_tickets = False
+                for who in ids.values():
+                    c = db.session.get(Customer, who)
+                    c.groups.clear()
+                    db.session.delete(c)
+                db.session.delete(db.session.get(Group, other_id))
+                db.session.commit()
 
     def run_self_tests(self, ai, lang=None):
         app.config['AI_ENABLED'] = ai

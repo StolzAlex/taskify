@@ -248,3 +248,11 @@ msgstr "released to contacts"
 #, python-format
 msgid "Customers cannot watch an internal ticket: %(names)s"
 msgstr "Contacts cannot watch an internal ticket: %(names)s"
+
+#, python-format
+msgid "%(name)s may not watch this ticket: only the submitter and the contacts of a project that shares its tickets can see it."
+msgstr "%(name)s may not watch this ticket: only the submitter and the contacts of a project that shares its tickets can see it."
+
+#, python-format
+msgid "Not added as watchers, they may not see this ticket: %(names)s"
+msgstr "Not added as watchers, they may not see this ticket: %(names)s"
