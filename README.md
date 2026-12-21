@@ -10,7 +10,7 @@ A lightweight support ticket web app. Customers submit tickets via a public (or 
 |---|---|
 | Backend | Python 3, Flask, Flask-SQLAlchemy, Flask-Login, Flask-Mail, Flask-Babel, Authlib |
 | Database | SQLite (single file, zero config) — or MariaDB/MySQL, also shared with another application via a table prefix; PostgreSQL |
-| UI | Bootstrap 5 + Bootstrap Icons, Quill.js rich-text editor (all CDN) |
+| UI | Bootstrap 5 + Bootstrap Icons, Quill.js rich-text editor (served locally from `static/vendor`) |
 | Templates | Jinja2 (server-side, no build step) |
 | i18n | gettext/pybabel — English and German included |
 | Auth | Password-based (employees + customers) + GitHub OAuth SSO (employees) |

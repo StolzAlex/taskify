@@ -1,0 +1,39 @@
+# Tests and self-tests
+
+Read this before running the app, writing a test or finishing a change.
+
+## Never touch real data
+
+Importing `app` creates tables, runs startup migrations and writes to `uploads/`. So any run of the app or of your own scripts uses a throwaway database and upload folder:
+
+- Set `DATABASE_URL` to a temporary SQLite file **before** `import app`, and set `app.config['UPLOAD_FOLDER']` to a temporary folder afterwards (`UPLOAD_FOLDER` is not read from the environment). Use the scratchpad directory for both.
+- There is no virtualenv in the project. Create one in the scratchpad with `virtualenv <scratchpad>/venv` (`python3 -m venv` fails here: no `ensurepip`) and `pip install -r requirements.txt`. The full `python -m unittest` takes about 20 seconds.
+- Do not use the `.env` in the project folder for tests; it holds the real settings. `tests/test_app.py` removes all `AI_`, `MAIL_`, `GRAPH_`, … variables, blocks sockets and disables `dotenv`; copy that pattern for ad-hoc scripts.
+- For database work also try MariaDB with a table prefix if the change touches SQL or models (see `database-deploy.md`), not only SQLite.
+
+## Unit tests
+
+```bash
+python -m unittest
+```
+
+- `tests/test_app.py` checks routes, commands, before-request functions and template names against `tests/snapshot.json`, renders the main pages for anonymous, contact and admin, and runs the admin self-tests with AI, without AI and in German.
+- The only failure that is expected is `('Email', 'SMTP connectivity')`; there is no mail server.
+- After an intended change (new route, command, self-test, mail): `UPDATE_SNAPSHOT=1 python -m unittest`, then read the diff of `tests/snapshot.json`. Never renew it to silence a failure you do not understand.
+
+## Admin self-tests (`selftests.py`)
+
+Admins run them on `/admin/tests` in production, so they must be safe there: they work on **sentinel records** (e-mail ending in `@taskify-test.invalid`) and delete them again, even on failure.
+
+- Register with `check('Category', 'Name', function)` inside `_run_admin_tests()`, next to similar checks. A function returns `('pass'|'info'|'warn'|'fail', message[, detail])`.
+- Fixtures `_with_ticket`, `_with_employee`, `_with_customer` create one sentinel record, call your body with a `steps` log, and clean up in `finally`. Use `steps.add(...)` for every action. Clean up everything else you create (messages, uploads, watches) in a `finally` of your own.
+- Test doubles name the module that defines the function (`mails.send_email`, not `core.send_email`), otherwise a test sends real mail.
+- Compare texts in the language of the page; the German run fails checks that depend on English wording.
+- Every new feature gets a check, including new access restrictions (`roles-access.md`) and mail texts.
+
+## Before reporting a change done
+
+1. `python -m unittest` is green apart from the expected SMTP failure.
+2. The changed function was run once for real against the throwaway database (a request with the test client is enough for a route).
+3. UI changes: look at the page in a browser or screenshot, at about 1000 CSS pixels for tables.
+4. State what was run and what its result was; say so if something was not checked.
