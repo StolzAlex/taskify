@@ -11,6 +11,16 @@ Importing `app` creates tables, runs startup migrations and writes to `uploads/`
 - Do not use the `.env` in the project folder for tests; it holds the real settings. `tests/test_app.py` removes all `AI_`, `MAIL_`, `GRAPH_`, … variables, blocks sockets and disables `dotenv`; copy that pattern for ad-hoc scripts.
 - For database work also try MariaDB with a table prefix if the change touches SQL or models (see `database-deploy.md`), not only SQLite.
 
+## Test first, tests are frozen
+
+The rule is in `CLAUDE.md`; in practice:
+
+1. Write the test before the code and run it: it must fail, and for the reason you expect (not an import error or a typo).
+2. Build the feature until the test and the whole suite pass.
+3. From then on the test is **frozen**: no edits to its assertions, expected values, fixtures, helper classes (such as the lists in `IsolationTest`) or snapshot entries, no `skipTest`, no deleting, unless the user explicitly agrees in this conversation. A failing old test means the new code is wrong or the user must decide; say so and stop.
+4. What is allowed without asking: new tests, new cases, new snapshot entries for new routes, commands or self-tests (`UPDATE_SNAPSHOT=1`, then read the diff: it may only add lines).
+5. When the user does agree to change a frozen test, name the test and the reason in the commit message.
+
 ## Unit tests
 
 ```bash

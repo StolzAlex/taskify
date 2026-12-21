@@ -10,7 +10,7 @@ Follow `CLAUDE.md`; this is the order of work.
 1. **Plan first.** Read the code the change touches and the matching file in `docs/claude/` (`roles-access.md` for anything with tickets, `database-deploy.md` for models). Say what could break and how you will check it. For anything big (schema, many files, deleting a feature) stop and put the plan to the user before changing code.
 2. **Branch.** `git branch --show-current` must not be `main`. Otherwise `git checkout -b <short-name>`.
 3. **Throwaway environment.** Follow `docs/claude/testing.md`: virtualenv in the scratchpad, temporary `DATABASE_URL` and upload folder. Never the real `instance/` or `uploads/` (a hook blocks this).
-4. **Implement small.** Use *Contact* and *Project*, never customer or group.
+4. **Test first.** Write the test for the new behaviour and run it: it must fail for the expected reason. Then implement small until it passes. Tests that already passed are frozen: never change them without the user's explicit agreement (see `CLAUDE.md`). Use *Contact* and *Project*, never customer or group.
 5. **Checklist before reporting done:**
    - Route or query with tickets: server-side access check (`_require_ticket_access`, `_contact_may_access`) and a test with two unrelated contacts.
    - New route, command or self-test: renew the snapshot only for the intended change (`UPDATE_SNAPSHOT=1 python -m unittest`) and read the diff.
