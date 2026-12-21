@@ -25,6 +25,8 @@ Employees and contacts are separate accounts and separate sessions. A deactivate
 
 ## Which tickets a viewer sees
 
+**Hard rule: a contact never sees a ticket of another customer.** The single, deliberate exception is a project with `shared_tickets` switched on: its own contacts see each other's tickets (and may watch them), nobody outside the project does. Everything below serves this rule; a change that could weaken it needs the user's explicit approval.
+
 - **Employees** may open every ticket. Dashboard views: *Mine* (assigned to me, plus unassigned tickets of projects I am responsible for), *Watched*, *All*. The default view is *Mine* for staff, *All* for managers and admins; the choice is stored in `preferences`.
 - **Contacts** see a ticket if `customer.owns(ticket.submitter_email)` (main or further address), or the ticket's project has `shared_tickets` and the contact belongs to it, or they watch it. See `_customer_may_access` in `app.py`. `_require_ticket_access` is the guard to call.
 - **Internal tickets** (`Ticket.is_internal`) are invisible to contacts and anonymous visitors (404): not listed, no mail, no watching, no attachments. Warn before hiding a ticket.
@@ -46,3 +48,4 @@ Admins can preview the app as manager, staff or as a given contact (`/admin/view
 - Use `_customer_may_access` and `_require_ticket_access` for anything per ticket; do not re-implement them.
 - For files, check the message the attachment belongs to, not only the ticket.
 - Add a check for new restrictions to the self-tests (see `testing.md`).
+- Test isolation explicitly: two contacts of different projects (and one of a project with `shared_tickets`); the second must get 403 or no entry on the ticket page, attachments, dashboard, search, counters, mails and AI requests of the first. Counts and search hits leak too.
