@@ -11,6 +11,10 @@ step() { echo -e "\n${CYAN}${BOLD}→ $*${NC}"; }
 ok()   { echo -e "${GREEN}✓ $*${NC}"; }
 die()  { echo -e "${RED}✗ $*${NC}" >&2; exit 1; }
 
+# ── 0. Build details (the server has no .git; BUILD is ignored by git and shown to staff) ──
+HERE="$(cd "$(dirname "$0")" && pwd)"
+echo "$(git -C "$HERE" rev-parse --short HEAD) $(date '+%Y-%m-%d %H:%M')" > "$HERE/BUILD"
+
 # ── 1. Sync code ─────────────────────────────────────────────────────────────
 step "Syncing code to $HOST:$REMOTE_DIR …"
 rsync -az --delete \

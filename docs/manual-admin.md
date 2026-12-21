@@ -182,7 +182,7 @@ Go to **Admin → System Tests** to run a full health check of the application.
 
 Tests are grouped into two categories:
 
-**Infrastructure checks** — read-only, safe to run at any time:
+**Infrastructure checks** — read-only, safe to run at any time (the category *Configuration* includes the installed **Version**; the version number is the file `VERSION`, the build details are written by `deploy.sh`):
 - Database connectivity
 - Configuration completeness (secret key, upload folder, app name, public ticket mode)
 - Email configuration and SMTP connectivity
