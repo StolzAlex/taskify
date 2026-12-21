@@ -1,8 +1,10 @@
-"""Run the unchanged test suite against a throwaway MariaDB with a table prefix.
+"""Run the unchanged test suite against a throwaway MariaDB or PostgreSQL with a table prefix.
 
-usage: python tests/run_mariadb.py PORT PREFIX [unittest arguments]   (see docs/claude/testing.md)
+usage: python tests/run_db.py mariadb|postgresql PORT PREFIX [unittest arguments]
+(see docs/claude/testing.md)
+
 The tests wipe DATABASE_URL and block sockets while the app is imported; this
-wrapper puts the MariaDB settings back right after that and lets exactly one
+wrapper puts the database settings back right after that and lets exactly one
 address through. The repository's tests stay untouched.
 """
 import os
@@ -10,8 +12,10 @@ import socket
 import sys
 import unittest
 
-port, prefix, args = int(sys.argv[1]), sys.argv[2], sys.argv[3:]
-url = f'mysql+pymysql://root:testonly@127.0.0.1:{port}/taskify_test?charset=utf8mb4'
+kind, port, prefix, args = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
+urls = {'mariadb': f'mysql+pymysql://root:testonly@127.0.0.1:{port}/taskify_test?charset=utf8mb4',
+        'postgresql': f'postgresql://postgres:testonly@127.0.0.1:{port}/taskify_test'}
+url = urls[kind]
 real_connect = socket.socket.connect
 real_update = os.environ.update
 
