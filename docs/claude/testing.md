@@ -18,6 +18,7 @@ python -m unittest
 ```
 
 - `tests/test_app.py` checks routes, commands, before-request functions and template names against `tests/snapshot.json`, renders the main pages for anonymous, contact and admin, and runs the admin self-tests with AI, without AI and in German.
+- `IsolationTest` (same file) checks the hard rule of `roles-access.md` over every route, the portal's lists and counters, and the mails. After changing access, listing or mail code, run it on its own: `python -m unittest tests.test_app.IsolationTest` (a few seconds). A good way to trust such a test is to break the guard on purpose (remove `_require_ticket_access` from a route, `git checkout` afterwards) and see it fail.
 - The only failure that is expected is `('Email', 'SMTP connectivity')`; there is no mail server.
 - After an intended change (new route, command, self-test, mail): `UPDATE_SNAPSHOT=1 python -m unittest`, then read the diff of `tests/snapshot.json`. Never renew it to silence a failure you do not understand.
 
@@ -30,6 +31,7 @@ Admins run them on `/admin/tests` in production, so they must be safe there: the
 - Test doubles name the module that defines the function (`mails.send_email`, not `core.send_email`), otherwise a test sends real mail.
 - Compare texts in the language of the page; the German run fails checks that depend on English wording.
 - Every new feature gets a check, including new access restrictions (`roles-access.md`) and mail texts.
+- A request made inside a self-test shares the admin's login (`g` is bound to the application context). To act as a contact or visitor open the request inside `with app.app_context():`, as `contact_routes_isolated` does.
 
 ## Before reporting a change done
 

@@ -11,6 +11,7 @@ import shutil
 import socket
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 
 SNAPSHOT = Path(__file__).with_name('snapshot.json')
@@ -47,7 +48,8 @@ app, db = taskify.app, taskify.db
 
 from flask import template_rendered                      # noqa: E402
 from flask_mail import email_dispatched                  # noqa: E402
-from models import Attachment, Contact, Employee, Project, Message, Ticket, TicketWatch  # noqa: E402
+from models import (Attachment, Contact, Employee, InlineImage, Message, Project, Ticket,  # noqa: E402
+                    TicketEvent, TicketWatch)
 
 
 def tearDownModule():
@@ -237,6 +239,395 @@ class AppTest(unittest.TestCase):
 
     def test_self_tests_with_ai(self):
         self.run_self_tests(ai=True)
+
+
+class IsolationTest(unittest.TestCase):
+    """The hard rule, checked over every route instead of a hand-picked few: a
+    contact never sees, changes or is mailed about a ticket of another contact.
+
+    The three layers: ``test_every_route_*`` walk the whole URL map (a route that
+    is not classified below makes the test fail, so a new route cannot slip
+    through unchecked), ``test_ticket_routes_*`` hit all contact routes of a ticket
+    as everyone who must not reach it, and ``test_no_leak_*`` read what the
+    pages, counters and mails say."""
+
+    # Routes everybody may open, with or without a login: no ticket data
+    PUBLIC = {'submit', 'auth_github', 'auth_github_callback', 'healthz', 'robots_txt', 'login',
+              'setup', 'setup_password', 'set_language', 'contact_login', 'static',
+              'serve_inline_image'}
+    # Contact pages without a ticket in the address: own data only (see test_no_leak_*)
+    CONTACT_PAGES = {'contact_dashboard', 'contact_help', 'contact_logout'}
+    # Contact routes of one ticket, reached by token or number: the guard is the access check
+    TICKET_BOUND = {'ticket_status', 'contact_edit', 'rate_ticket', 'contact_reply',
+                    'contact_resolve', 'contact_watch', 'serve_attachment_contact', 'mantis_ticket'}
+    REDIRECTS = (301, 302, 303, 307, 308)
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(TESTING=True, PUBLIC_TICKETS=True, AI_ENABLED=True, AI_PROVIDER='ollama',
+                          AI_BASE_URL='http://127.0.0.1:9')
+        cls.ids = ids = {}
+        with app.app_context():
+            def employee(name, **flags):
+                e = Employee(username=f'iso-{name}', email=f'iso-{name}@example.invalid', **flags)
+                e.set_password('x' * 12)
+                db.session.add(e)
+                db.session.flush()
+                return e
+
+            admin = employee('admin', is_admin=True, ai_enabled=True)
+            staff = employee('staff', ai_enabled=True)
+            manager = employee('manager', is_manager=True)
+            p_own, p_other, p_shared = (Project(name=f'iso-{n}') for n in ('own', 'other', 'shared'))
+            p_shared.shared_tickets = True
+            db.session.add_all([p_own, p_other, p_shared])
+            db.session.flush()
+
+            def contact(name, project):
+                c = Contact(name=name, email=f'{name.lower()}@iso.invalid', created_by_id=admin.id)
+                c.set_password('x' * 12)
+                c.projects.append(project)
+                db.session.add(c)
+                db.session.flush()
+                return c
+
+            owner = contact('Eigner', p_own)
+            mate = contact('Kollege', p_own)          # same project, which does not share
+            stranger = contact('Fremder', p_other)
+            share1 = contact('Teiler', p_shared)      # the project shares its tickets
+            share2 = contact('Mitleser', p_shared)
+
+            def ticket(subject, who, project, **kw):
+                t = Ticket(submitter_email=who.email, subject=subject, project_id=project.id,
+                           body=f'<p>Text zu {subject}</p>', **kw)
+                db.session.add(t)
+                db.session.flush()
+                os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], str(t.id)), exist_ok=True)
+                return t
+
+            def attach(t, message, name):
+                db.session.add(Attachment(ticket_id=t.id, message_id=message.id if message else None,
+                                          filename=name, original_filename=name, size=3))
+                Path(app.config['UPLOAD_FOLDER'], str(t.id), name).write_text('abc')
+
+            t = ticket('Geheim-Betreff-Eigner', owner, p_own, mantis_id=4711)
+            hidden = ticket('Geheim-Betreff-Intern', owner, p_own, mantis_id=4712, is_internal=True)
+            shared = ticket('Geheim-Betreff-Geteilt', share1, p_shared)
+            done = ticket('Geheim-Betreff-Erledigt', owner, p_own, status='resolved')
+            hidden_shared = ticket('Geheim-Betreff-Intern-Geteilt', share1, p_shared,
+                                   is_internal=True)
+            own_stranger = ticket('Eigenes-Ticket-Fremder', stranger, p_other)
+            visible = Message(ticket_id=t.id, body='<p>Geheim-Antwort-Sichtbar</p>',
+                              is_contact_visible=True)
+            note = Message(ticket_id=t.id, body='<p>Geheim-Notiz-Intern</p>',
+                           is_contact_visible=False)
+            db.session.add_all([visible, note])
+            db.session.flush()
+            attach(t, None, 'ticket.txt')
+            attach(t, visible, 'visible.txt')
+            attach(t, note, 'internal.txt')
+            attach(hidden, None, 'hidden.txt')
+            watch = TicketWatch(ticket_id=t.id, contact_id=stranger.id)   # as an import could do
+            db.session.add(watch)
+            image = InlineImage(id=uuid.uuid4().hex, ticket_id=t.id, ext='png')
+            db.session.add(image)
+            Path(app.config['UPLOAD_FOLDER'], str(t.id), 'inline').mkdir(exist_ok=True)
+            Path(app.config['UPLOAD_FOLDER'], str(t.id), 'inline', f'{image.id}.png').write_bytes(b'x')
+            t.body += f'<p><img src="/inline/{image.id}.png"></p>'
+            db.session.commit()
+            ids.update(admin=admin.id, staff=staff.id, manager=manager.id, owner=owner.id,
+                       mate=mate.id, stranger=stranger.id, share1=share1.id, share2=share2.id,
+                       p_own=p_own.id, p_other=p_other.id, p_shared=p_shared.id, ticket=t.id,
+                       hidden=hidden.id, shared=shared.id, done=done.id, hidden_shared=hidden_shared.id, own_stranger=own_stranger.id,
+                       visible=visible.id, note=note.id, watch=watch.id, image=image.id)
+            cls.tokens = dict(ticket=t.token, hidden=hidden.token, shared=shared.token,
+                              done=done.token, hidden_shared=hidden_shared.token)
+        cls.secrets = ('Geheim-Betreff-Eigner', 'Geheim-Betreff-Intern', 'Geheim-Betreff-Geteilt',
+                       'Geheim-Betreff-Erledigt', 'Geheim-Betreff-Intern-Geteilt',
+                       'Geheim-Antwort-Sichtbar', 'Geheim-Notiz-Intern', image.id)
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            for key in ('ticket', 'hidden', 'shared', 'done', 'hidden_shared', 'own_stranger'):
+                taskify._hard_delete_ticket(cls.ids[key])
+            for key in ('owner', 'mate', 'stranger', 'share1', 'share2'):
+                c = db.session.get(Contact, cls.ids[key])
+                c.projects.clear()
+                db.session.delete(c)
+            for key in ('p_own', 'p_other', 'p_shared'):
+                db.session.delete(db.session.get(Project, cls.ids[key]))
+            for key in ('admin', 'staff', 'manager'):
+                db.session.delete(db.session.get(Employee, cls.ids[key]))
+            db.session.commit()
+
+    def setUp(self):
+        app.config.update(PUBLIC_TICKETS=True, AI_ENABLED=True)
+
+    def client(self, who):
+        c = app.test_client()
+        with c.session_transaction() as session:
+            if who in ('admin', 'staff', 'manager'):
+                session.update(_user_id=str(self.ids[who]), _fresh=True)
+            elif who != 'anonymous':
+                session['contact_id'] = self.ids[who]
+        return c
+
+    def state(self):
+        """Everything a request of a contact could have changed."""
+        with app.app_context():
+            return [sorted(rows) for rows in (
+                [(x.id, x.subject, x.body, x.status, x.project_id, x.is_internal, x.submitter_email,
+                  x.satisfaction_rating) for x in Ticket.query],
+                [(x.id, x.ticket_id, x.body, x.is_contact_visible) for x in Message.query],
+                [(x.id, x.ticket_id, x.employee_id, x.contact_id) for x in TicketWatch.query],
+                [(x.id, x.ticket_id, x.filename) for x in Attachment.query],
+                [(x.id, x.name, x.email, x.is_active, tuple(sorted(p.id for p in x.projects)))
+                 for x in Contact.query],
+                [(x.id, x.username, x.is_admin, x.is_manager, x.is_active) for x in Employee.query],
+                [(x.id, x.name, x.shared_tickets) for x in Project.query],
+                [(x.id,) for x in TicketEvent.query])]
+
+    # --- walking the URL map -------------------------------------------------------------
+
+    FORM = {'body': '<p>Eingeschleust</p>', 'watch': '1', 'rating': '5', 'status': 'closed',
+            'subject': 'Eingeschleust', 'is_contact_visible': 'on', 'internal': '1', 'q': 'Geheim'}
+
+    def routes(self):
+        for rule in app.url_map.iter_rules():
+            if rule.endpoint == 'static' or getattr(rule, 'redirect_to', None):
+                continue
+            yield rule, sorted(m for m in (rule.methods or ()) if m not in ('HEAD', 'OPTIONS'))
+
+    def url(self, rule, ticket='ticket'):
+        ids = self.ids
+        values = {'ticket_id': ids[ticket], 'token': self.tokens[ticket], 'message_id': ids['note'],
+                  'watch_id': ids['watch'], 'mantis_id': 4711 if ticket == 'ticket' else 4712,
+                  'filename': {'ticket': 'internal.txt', 'hidden': 'hidden.txt'}.get(ticket, 'x'),
+                  'lang': 'de', 'rest': 'x', 'task_id': 'x', 'cust_id': ids['owner'],
+                  'emp_id': ids['admin'], 'project_id': ids['p_own'],
+                  'image_id': ids['image'], 'ext': 'png'}
+        missing = set(rule.arguments) - set(values)
+        self.assertFalse(missing, f'{rule.rule}: give the isolation test values for {missing}')
+        with app.test_request_context():
+            from flask import url_for
+            return url_for(rule.endpoint, **{k: values[k] for k in rule.arguments})
+
+    def assert_no_secret(self, response, where):
+        text = response.get_data(as_text=True)
+        for secret in self.secrets:
+            self.assertNotIn(secret, text, f'{where} shows {secret}')
+
+    def test_every_route_is_classified_and_refuses_contacts(self):
+        """Every route that is not on the contact or public lists belongs to the staff.
+        Contacts and anonymous visitors must get nothing from it and change nothing. A new
+        route lands here by default: classify it at the top of this class if contacts
+        are meant to use it, and then test it like the ticket routes below."""
+        known = self.PUBLIC | self.CONTACT_PAGES | self.TICKET_BOUND
+        before = self.state()
+        walked = 0
+        for who in ('anonymous', 'stranger', 'owner', 'mate'):
+            client = self.client(who)
+            for rule, methods in self.routes():
+                if rule.endpoint in known:
+                    continue
+                for method in methods:
+                    url = self.url(rule)
+                    with self.subTest(who=who, method=method, url=url):
+                        r = client.open(url, method=method, data=self.FORM)
+                        walked += 1
+                        self.assertIn(r.status_code, (*self.REDIRECTS, 400, 401, 403, 404, 405),
+                                      'a contact got into a staff route')
+                        if r.status_code in self.REDIRECTS:
+                            self.assertRegex(r.location, r'^(https?://localhost)?/(login|contact/|$)',
+                                             'redirected somewhere else than to the login')
+                        self.assert_no_secret(r, url)
+        self.assertGreater(walked, 200)
+        self.assertEqual(self.state(), before, 'a request of a contact changed data')
+
+    def test_every_route_is_known(self):
+        """Names that no longer exist must leave the lists, so that they do not hide a route
+        which is later given the same name."""
+        endpoints = {rule.endpoint for rule, _ in self.routes()}
+        stale = (self.PUBLIC | self.CONTACT_PAGES | self.TICKET_BOUND) - endpoints - {'static'}
+        self.assertEqual(stale, set())
+
+    # --- the contact routes of a ticket --------------------------------------------------
+
+    def test_ticket_routes_refuse_everyone_without_access(self):
+        before = self.state()
+        cases = {   # ticket -> who must not get in (anonymous only where a token is no access)
+            'ticket': ('stranger', 'mate', 'share1', 'share2'),
+            'hidden': ('anonymous', 'owner', 'stranger', 'mate', 'share1', 'share2'),
+            'shared': ('anonymous-no-public', 'owner', 'mate', 'stranger'),
+            'hidden_shared': ('anonymous', 'owner', 'stranger', 'share1', 'share2'),
+            'done': ('stranger', 'mate', 'share1', 'share2'),    # no 400 here: it can be rated
+        }
+        for ticket, viewers in cases.items():
+            for who in viewers:
+                client = self.client(who.split('-')[0])
+                app.config['PUBLIC_TICKETS'] = not who.endswith('no-public')
+                for rule, methods in self.routes():
+                    if rule.endpoint not in self.TICKET_BOUND:
+                        continue
+                    for method in methods:
+                        url = self.url(rule, ticket)
+                        with self.subTest(ticket=ticket, who=who, method=method, url=url):
+                            r = client.open(url, method=method, data=self.FORM)
+                            if r.status_code in self.REDIRECTS:   # only to the login
+                                self.assertRegex(r.location, r'^(https?://localhost)?/login')
+                            else:
+                                self.assertIn(r.status_code, (403, 404) if ticket == 'done'
+                                              else (400, 403, 404))
+                            self.assert_no_secret(r, url)
+        app.config['PUBLIC_TICKETS'] = True
+        self.assertEqual(self.state(), before, 'a request without access changed data')
+
+    def test_ticket_routes_serve_those_with_access(self):
+        """The other side: the checks above must not simply refuse everything."""
+        def get(who, url):
+            return self.client(who).get(url).status_code
+        t, s = self.tokens['ticket'], self.tokens['shared']
+        tid, sid = self.ids['ticket'], self.ids['shared']
+        self.assertEqual(get('owner', f'/status/{t}'), 200)
+        self.assertEqual(get('anonymous', f'/status/{t}'), 200)    # the token is the access
+        self.assertEqual(get('owner', f'/contact/uploads/{tid}/ticket.txt'), 200)
+        self.assertEqual(get('owner', f'/contact/uploads/{tid}/visible.txt'), 200)
+        self.assertEqual(get('owner', f'/contact/uploads/{tid}/internal.txt'), 403,
+                         'file of an internal note')
+        self.assertEqual(get('share2', f'/status/{s}'), 200)       # the project shares
+        self.assertEqual(get('owner', f'/status/{s}'), 403)
+        self.assertEqual(get('owner', '/mantis-tickets/4711'), 302)
+        self.assertEqual(get('owner', '/mantis-tickets/4712'), 404, 'internal ticket')
+        page = self.client('owner').get(f'/status/{t}').get_data(as_text=True)
+        self.assertIn('Geheim-Antwort-Sichtbar', page)
+        self.assertNotIn('Geheim-Notiz-Intern', page, 'internal note on the status page')
+
+    # --- what pages, counters and mails say ----------------------------------------------
+
+    def test_no_leak_in_contact_pages_and_counters(self):
+        """Lists, filters, search words, pages and the counters of the portal show the
+        own tickets and, where a project shares, those of the project: nothing else."""
+        ids = self.ids
+        names = {'ticket': 'Geheim-Betreff-Eigner', 'done': 'Geheim-Betreff-Erledigt',
+                 'shared': 'Geheim-Betreff-Geteilt'}
+        # who -> (tickets they may list, tickets they may name, (open, closed) of the counters)
+        expected = {
+            'owner': ({'ticket', 'done'}, {'ticket', 'done'}, (1, 1)),
+            'mate': (set(), set(), (0, 0)),
+            'stranger': ({'own_stranger'}, set(), (1, 0)),
+            'share1': ({'shared'}, {'shared'}, (1, 0)),
+            'share2': ({'shared'}, {'shared'}, (0, 0)),
+        }
+        queries = ['', 'view=all', 'view=awaiting', 'view=closed', 'view=projects', 'status=all',
+                   'show_closed=1', 'status=open', 'status=resolved', 'q=Geheim', 'q=Notiz',
+                   'q=Geheim&view=projects&status=all', 'view=projects&project_id=%(p_own)s',
+                   'view=projects&project_id=%(p_shared)s', 'view=projects&project_id=%(p_other)s',
+                   'project_id=%(p_own)s', 'page=2', 'page=0', 'view=groups',
+                   'q=%(ticket)s', 'q=iso.invalid', 'q=Eigner@iso.invalid']
+        seen = []
+
+        def captured(sender, template, context, **extra):
+            if template.name == 'contact/dashboard.html':
+                seen.append(context)
+        template_rendered.connect(captured, app)
+        try:
+            for who, (listable, named, counters) in expected.items():
+                client = self.client(who)
+                allowed = {names[k] for k in named if k in names}
+                for query in queries:
+                    url = '/contact/dashboard?' + query % ids
+                    with self.subTest(who=who, url=url):
+                        seen.clear()
+                        r = client.get(url)
+                        if r.status_code in self.REDIRECTS:       # a page after the last one
+                            self.assertRegex(r.location, r'/contact/dashboard')
+                            continue
+                        self.assertEqual(r.status_code, 200)
+                        text = r.get_data(as_text=True)
+                        for secret in self.secrets:
+                            if secret not in allowed:
+                                self.assertNotIn(secret, text, f'{who} sees {secret}')
+                        shown = {t.id for t in seen[-1]['tickets']}
+                        self.assertLessEqual(shown, {ids[k] for k in listable})
+                        stats = seen[-1]['stats']
+                        self.assertEqual((stats['open'], stats['closed']), counters)
+                        self.assertLessEqual(stats['awaiting_reply'], stats['open'])
+                        self.assertLessEqual(seen[-1]['pagination'].total, len(listable))
+                for url in ('/contact/help', '/'):
+                    with self.subTest(who=who, url=url):
+                        text = client.get(url).get_data(as_text=True)
+                        for secret in self.secrets:
+                            self.assertNotIn(secret, text, f'{url} shows {secret} to {who}')
+        finally:
+            template_rendered.disconnect(captured, app)
+
+    def test_no_leak_when_a_project_stops_sharing(self):
+        ids = self.ids
+        with app.app_context():
+            db.session.get(Project, ids['p_shared']).shared_tickets = False
+            db.session.commit()
+        try:
+            url = f"/status/{self.tokens['shared']}"
+            self.assertEqual(self.client('share2').get(url).status_code, 403)
+            self.assertEqual(self.client('share1').get(url).status_code, 200, 'the submitter')
+            page = self.client('share2').get('/contact/dashboard?view=projects&status=all')
+            self.assertNotIn('Geheim-Betreff-Geteilt', page.get_data(as_text=True))
+            self.assertEqual(self.client('share2').get(
+                f"/contact/uploads/{ids['shared']}/x").status_code, 403)
+        finally:
+            with app.app_context():
+                db.session.get(Project, ids['p_shared']).shared_tickets = True
+                db.session.commit()
+
+    def test_no_leak_in_mails(self):
+        """Nobody without access is mailed about a ticket, however they came to be a
+        watcher, and no contact gets an internal note."""
+        ids, mails = self.ids, []
+
+        def dispatched(sender, message, **extra):
+            mails.append(message)
+        email_dispatched.connect(dispatched, app)
+        with app.app_context():
+            ticket = Ticket(submitter_email='eigner@iso.invalid', subject='Mail-Betreff-Eigner',
+                            body='<p>x</p>', project_id=ids['p_own'])
+            shared = Ticket(submitter_email='teiler@iso.invalid', subject='Mail-Betreff-Geteilt',
+                            body='<p>x</p>', project_id=ids['p_shared'])
+            db.session.add_all([ticket, shared])
+            db.session.flush()
+            for t, who in ((ticket, ('stranger', 'mate', 'share2')), (shared, ('share2', 'stranger'))):
+                for key in who:
+                    db.session.add(TicketWatch(ticket_id=t.id, contact_id=ids[key]))
+            db.session.commit()
+            tid, sid, token = ticket.id, shared.id, ticket.token
+        try:
+            admin = self.client('admin')
+            for ticket_id in (tid, sid):
+                admin.post(f'/tickets/{ticket_id}/message',
+                           data={'body': '<p>Mail-Antwort-Sichtbar</p>', 'is_contact_visible': 'on'})
+                admin.post(f'/tickets/{ticket_id}/message', data={'body': '<p>Mail-Notiz-Intern</p>'})
+                admin.post(f'/tickets/{ticket_id}/status', data={'status': 'in_progress'})
+            owner = self.client('owner')
+            owner.post(f'/status/{token}/reply', data={'body': '<p>Mail-Antwort-Kontakt</p>'})
+        finally:
+            email_dispatched.disconnect(dispatched, app)
+            with app.app_context():
+                taskify._hard_delete_ticket(tid)
+                taskify._hard_delete_ticket(sid)
+        to = lambda *keys: {m for m in mails                       # noqa: E731
+                            if {r.lower() for r in m.recipients} & {f'{k}@iso.invalid' for k in keys}}
+        self.assertTrue(to('eigner'), 'the submitter is told (else this test proves nothing)')
+        self.assertTrue(to('mitleser'), 'a project mate of a sharing project is told')
+        for message in to('fremder', 'kollege'):
+            self.fail(f'mail to someone without access: {message.recipients} {message.subject!r}')
+        for message in to('mitleser'):
+            self.assertNotIn('Mail-Betreff-Eigner', message.subject + (message.body or ''),
+                             'a mate of another project learns of a foreign ticket')
+        for message in to('eigner'):
+            self.assertNotIn('Mail-Betreff-Geteilt', message.subject + (message.body or ''))
+        for message in to('eigner', 'teiler', 'mitleser'):
+            text = (message.body or '') + (message.html or '')
+            self.assertNotIn('Mail-Notiz-Intern', text, f'internal note mailed to {message.recipients}')
 
 
 if __name__ == '__main__':
