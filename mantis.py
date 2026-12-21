@@ -10,7 +10,7 @@ import json
 from flask import render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
 from flask_babel import gettext as _
-from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InboundMail
+from models import db, Employee, Contact, Project, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InboundMail
 import app as core
 from app import app
 import inbound
@@ -57,11 +57,11 @@ _MANTIS_STATUS_MAP = {
 }
 
 # Maps MantisBT access_level → (target_type, is_manager)
-# target_type: 'customer' | 'employee'
+# target_type: 'contact' | 'employee'
 _MANTIS_ROLE_MAP = {
-    10: ('customer', False),   # Betrachter     → Kunde
-    25: ('customer', False),   # Melder         → Kunde
-    40: ('customer', False),   # Aktualisierer  → Kunde
+    10: ('contact', False),   # Betrachter     → Kunde
+    25: ('contact', False),   # Melder         → Kunde
+    40: ('contact', False),   # Aktualisierer  → Kunde
     55: ('employee', False),   # Entwickler     → Mitarbeiter
     70: ('employee', True),    # Projektleiter  → Manager
 }
@@ -303,7 +303,7 @@ def admin_mantis_sync():
     }
     revert_counts = {
         'tickets':   Ticket.query.filter(Ticket.mantis_id.isnot(None)).count(),
-        'customers': Customer.query.filter_by(mantis_imported=True).count(),
+        'contacts': Contact.query.filter_by(mantis_imported=True).count(),
         'employees': Employee.query.filter_by(mantis_imported=True).count(),
     }
     return render_template('admin/mantis_sync.html', conn=conn, revert_counts=revert_counts)
@@ -380,8 +380,8 @@ def admin_mantis_preview():
 
         # Mark projects that already exist in Taskify
         existing_names = {
-            g.name for g in Group.query.filter(
-                Group.name.in_([p['name'][:120] for p in projects])
+            g.name for g in Project.query.filter(
+                Project.name.in_([p['name'][:120] for p in projects])
             ).all()
         } if projects else set()
         for p in projects:
@@ -390,7 +390,7 @@ def admin_mantis_preview():
 
         # Mark users already in Taskify (by email)
         all_emp_emails  = {e.email.lower() for e in Employee.query.with_entities(Employee.email).all()}
-        all_cust_emails = {c.email.lower() for c in Customer.query.with_entities(Customer.email).all()}
+        all_cust_emails = {c.email.lower() for c in Contact.query.with_entities(Contact.email).all()}
         existing_emails = all_emp_emails | all_cust_emails
         for u in users:
             u['exists_in_taskify'] = (u.get('email') or '').lower() in existing_emails
@@ -474,7 +474,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                             f"SELECT DISTINCT project_id FROM {p}bug_table WHERE id IN ({id_list})"))}
 
                 # 1. Projects
-                group_map: dict = {}
+                project_map: dict = {}
                 new_project_ids: set = set()
                 if sel_project_ids:
                     log(f'Importiere {len(sel_project_ids)} Projekt(e)…')
@@ -482,14 +482,14 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                     for row in mcon.execute(_sa_text(
                         f"SELECT id, name FROM {p}project_table WHERE id IN ({id_list})"
                     )).fetchall():
-                        grp = Group.query.filter_by(name=row.name[:120]).first()
+                        grp = Project.query.filter_by(name=row.name[:120]).first()
                         if not grp:
-                            grp = Group(name=row.name[:120])
+                            grp = Project(name=row.name[:120])
                             db.session.add(grp)
                             db.session.flush()
-                            stats['groups'] += 1
+                            stats['projects'] += 1
                             new_project_ids.add(row.id)
-                        group_map[row.id] = grp
+                        project_map[row.id] = grp
 
                 # 2. Users
                 if sel_user_ids:
@@ -507,24 +507,24 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                     for m in memb_rows:
                         user_proj_map.setdefault(m.user_id, []).append(m.project_id)
 
-                    # Resolve project IDs not already in group_map against existing groups
+                    # Resolve project IDs not already in project_map against existing projects
                     all_user_pids = {pid for pids in user_proj_map.values() for pid in pids}
-                    unmapped_user_pids = all_user_pids - set(group_map.keys())
+                    unmapped_user_pids = all_user_pids - set(project_map.keys())
                     if unmapped_user_pids:
                         pid_csv = ','.join(str(i) for i in unmapped_user_pids)
                         for proj in mcon.execute(_sa_text(
                             f"SELECT id, name FROM {p}project_table WHERE id IN ({pid_csv})"
                         )).fetchall():
-                            existing_grp = Group.query.filter_by(name=proj.name).first()
+                            existing_grp = Project.query.filter_by(name=proj.name).first()
                             if existing_grp:
-                                group_map[proj.id] = existing_grp
+                                project_map[proj.id] = existing_grp
 
                     for row in user_rows:
                         if not (row.email or '').strip():
                             log(f'Ohne E-Mail-Adresse nicht importiert: {row.username}', 'warning')
                             continue
                         target_type, is_manager = _MANTIS_ROLE_MAP.get(
-                            row.access_level, ('customer', False)
+                            row.access_level, ('contact', False)
                         )
                         display_name = (row.realname or '').strip() or row.username
                         if target_type == 'employee':
@@ -546,12 +546,12 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                 stats['employees'] += 1
                                 log(f'Mitarbeiter importiert: {display_name}')
                         else:
-                            existing_cust = mails._customer_by_email(row.email)
+                            existing_cust = mails._contact_by_email(row.email)
                             if existing_cust:
                                 cust = existing_cust
-                                stats['customers_skipped'] += 1
+                                stats['contacts_skipped'] += 1
                             else:
-                                cust = Customer(
+                                cust = Contact(
                                     email=row.email, name=display_name,
                                     is_active=bool(row.enabled),
                                     created_by_id=creator_id, mantis_imported=True,
@@ -559,12 +559,12 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                 cust.set_password(secrets.token_hex(32))
                                 db.session.add(cust)
                                 db.session.flush()
-                                stats['customers'] += 1
+                                stats['contacts'] += 1
                                 log(f'Kunde importiert: {display_name}')
                             for pid in user_proj_map.get(row.id, []):
-                                if pid in group_map \
-                                        and group_map[pid] not in cust.groups:
-                                    cust.groups.append(group_map[pid])
+                                if pid in project_map \
+                                        and project_map[pid] not in cust.projects:
+                                    cust.projects.append(project_map[pid])
 
                 # 3. Tickets
                 if sel_bug_ids:
@@ -583,15 +583,15 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                         f"WHERE b.id IN ({id_list})"
                     )).fetchall()
 
-                    unmapped_pids = {r.project_id for r in bug_rows} - set(group_map.keys())
+                    unmapped_pids = {r.project_id for r in bug_rows} - set(project_map.keys())
                     if unmapped_pids:
                         pid_csv = ','.join(str(i) for i in unmapped_pids)
                         for proj in mcon.execute(_sa_text(
                             f"SELECT id, name FROM {p}project_table WHERE id IN ({pid_csv})"
                         )).fetchall():
-                            existing_grp = Group.query.filter_by(name=proj.name).first()
+                            existing_grp = Project.query.filter_by(name=proj.name).first()
                             if existing_grp:
-                                group_map[proj.id] = existing_grp
+                                project_map[proj.id] = existing_grp
 
                     # Pre-fetch all monitor (watchlist) entries for selected bugs
                     monitor_map: dict = {}  # bug_id → [email, …]
@@ -634,7 +634,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                 mantis_id=row.id,
                                 locale=inbound._ticket_locale(row.summary, row.description,
                                                       row.steps_to_reproduce, row.additional_information),
-                                group_id=group_map[row.project_id].id if row.project_id in group_map else None,
+                                project_id=project_map[row.project_id].id if row.project_id in project_map else None,
                             )
                             if row.date_submitted:
                                 ts = datetime.utcfromtimestamp(row.date_submitted)
@@ -695,7 +695,7 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                         Employee.email.ilike(note.reporter_email)
                                     ).first()
                                     if not emp:
-                                        cust_author = mails._customer_by_email(note.reporter_email)
+                                        cust_author = mails._contact_by_email(note.reporter_email)
                                 if not emp and not cust_author:
                                     author = mantis_names.get(note.reporter_id)
                                 msg = Message(
@@ -703,8 +703,8 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                     employee_id=emp.id if emp else None,
                                     body=note_body,
                                     author_name=author,
-                                    is_customer_visible=is_public,
-                                    is_customer_reply=is_public and bool(cust_author),
+                                    is_contact_visible=is_public,
+                                    is_contact_reply=is_public and bool(cust_author),
                                 )
                                 if note.date_submitted:
                                     msg.created_at = datetime.utcfromtimestamp(note.date_submitted)
@@ -782,13 +782,13 @@ def _do_mantis_sync(flask_app, task: dict, host_url: str) -> None:
                                             ticket_id=ticket.id, employee_id=w_emp.id))
                                         stats['watches'] += 1
                                 else:
-                                    w_cust = mails._customer_by_email(w_email)
+                                    w_cust = mails._contact_by_email(w_email)
                                     # no watch for who may not see the ticket
-                                    if w_cust and core._customer_may_access(w_cust, ticket) \
+                                    if w_cust and core._contact_may_access(w_cust, ticket) \
                                             and not TicketWatch.query.filter_by(
-                                            ticket_id=ticket.id, customer_id=w_cust.id).first():
+                                            ticket_id=ticket.id, contact_id=w_cust.id).first():
                                         db.session.add(TicketWatch(
-                                            ticket_id=ticket.id, customer_id=w_cust.id))
+                                            ticket_id=ticket.id, contact_id=w_cust.id))
                                         stats['watches'] += 1
                             if not dry_run:
                                 db.session.commit()
@@ -851,7 +851,7 @@ def admin_mantis_execute():
         'id': task_id,
         'status': 'running',
         'log': [],
-        'stats': dict(groups=0, customers=0, customers_skipped=0,
+        'stats': dict(projects=0, contacts=0, contacts_skipped=0,
                       employees=0, employees_skipped=0,
                       tickets=0, tickets_skipped=0,
                       notes=0, attachments=0, attachments_skipped=0,
@@ -906,10 +906,10 @@ def admin_mantis_task_status(task_id):
 @core.admin_required
 def admin_mantis_revert():
     revert_tickets   = request.form.get('revert_tickets')   == '1'
-    revert_customers = request.form.get('revert_customers') == '1'
+    revert_contacts = request.form.get('revert_contacts') == '1'
     revert_employees = request.form.get('revert_employees') == '1'
 
-    stats = dict(tickets=0, customers=0, employees=0)
+    stats = dict(tickets=0, contacts=0, employees=0)
 
     try:
         if revert_tickets:
@@ -944,10 +944,10 @@ def admin_mantis_revert():
                 except OSError:
                     pass
 
-        if revert_customers:
-            for cust in Customer.query.filter_by(mantis_imported=True).all():
-                core._delete_customer_record(cust)
-                stats['customers'] += 1
+        if revert_contacts:
+            for cust in Contact.query.filter_by(mantis_imported=True).all():
+                core._delete_contact_record(cust)
+                stats['contacts'] += 1
 
         if revert_employees:
             for emp in Employee.query.filter_by(mantis_imported=True).all():
@@ -958,7 +958,7 @@ def admin_mantis_revert():
 
         parts = []
         if stats['tickets']:   parts.append(_('%(n)d ticket(s) deleted',   n=stats['tickets']))
-        if stats['customers']: parts.append(_('%(n)d customer(s) deleted', n=stats['customers']))
+        if stats['contacts']: parts.append(_('%(n)d contact(s) deleted', n=stats['contacts']))
         if stats['employees']: parts.append(_('%(n)d employee(s) deleted', n=stats['employees']))
         flash(_('Revert complete: %(details)s.', details=', '.join(parts) or _('nothing to do')), 'success')
 

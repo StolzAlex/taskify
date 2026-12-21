@@ -39,19 +39,19 @@
                    {{ 'checked' if request.form.is_manager }}>
             <label class="form-check-label small" for="is_manager">{{ _('Manager privileges') }}
               <i class="bi bi-info-circle text-muted ms-1" data-bs-toggle="tooltip"
-                 data-bs-title="{{ _('Can manage customers (including creating projects inline), and edit staff employees. Cannot access system settings.') }}"></i>
+                 data-bs-title="{{ _('Can manage contacts (including creating projects inline), and edit staff employees. Cannot access system settings.') }}"></i>
             </label>
           </div>
           <div class="mb-3 form-check">
             <input type="checkbox" class="form-check-input" id="ai_enabled" name="ai_enabled" checked>
             <label class="form-check-label small" for="ai_enabled">{{ _('AI functions') }}</label>
           </div>
-          {% if all_groups %}
+          {% if all_projects %}
           <div class="mb-3">
-            <label for="group_ids" class="form-label small fw-semibold">{{ _('Responsible for projects') }}</label>
-            <select class="form-select form-select-sm" id="group_ids" name="group_ids" multiple
-                    size="{{ [all_groups|length, 6]|min if all_groups|length > 1 else 2 }}">
-              {% for g in all_groups %}
+            <label for="project_ids" class="form-label small fw-semibold">{{ _('Responsible for projects') }}</label>
+            <select class="form-select form-select-sm" id="project_ids" name="project_ids" multiple
+                    size="{{ [all_projects|length, 6]|min if all_projects|length > 1 else 2 }}">
+              {% for g in all_projects %}
               <option value="{{ g.id }}">{{ g.name }}</option>
               {% endfor %}
             </select>
@@ -298,18 +298,18 @@
               <input class="form-check-input" type="checkbox" name="is_manager" id="editIsManager" value="1">
               <label class="form-check-label small" for="editIsManager">{{ _('Manager privileges') }}
                 <i class="bi bi-info-circle text-muted ms-1" data-bs-toggle="tooltip"
-                   data-bs-title="{{ _('Can manage customers (including creating projects inline), and edit staff employees. Cannot access system settings.') }}"></i>
+                   data-bs-title="{{ _('Can manage contacts (including creating projects inline), and edit staff employees. Cannot access system settings.') }}"></i>
               </label>
             </div>
           </div>
           {% endif %}
-          {% if all_groups %}
+          {% if all_projects %}
           <div class="mt-3">
             <label for="editProjects" class="form-label small fw-semibold">{{ _('Responsible for projects') }}</label>
             <input type="hidden" name="projects_present" value="1">
-            <select class="form-select form-select-sm" id="editProjects" name="group_ids" multiple
-                    size="{{ [all_groups|length, 8]|min if all_groups|length > 1 else 2 }}">
-              {% for g in all_groups %}
+            <select class="form-select form-select-sm" id="editProjects" name="project_ids" multiple
+                    size="{{ [all_projects|length, 8]|min if all_projects|length > 1 else 2 }}">
+              {% for g in all_projects %}
               <option value="{{ g.id }}">{{ g.name }}</option>
               {% endfor %}
             </select>
@@ -336,7 +336,7 @@
 <script>
 function toggleAll(cls, checked) {
   document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = checked; });
-  updateBulkBtn(cls, cls === 'chkEmployee' ? 'btnDeleteEmployees' : 'btnDeleteCustomers');
+  updateBulkBtn(cls, cls === 'chkEmployee' ? 'btnDeleteEmployees' : 'btnDeleteContacts');
 }
 
 function updateBulkBtn(cls, btnId) {
@@ -345,7 +345,7 @@ function updateBulkBtn(cls, btnId) {
   if (btn) btn.disabled = !any;
   var all  = document.querySelectorAll('.' + cls);
   var chkd = document.querySelectorAll('.' + cls + ':checked');
-  var hdr  = document.getElementById(cls === 'chkEmployee' ? 'chkAllEmployees' : 'chkAllCustomers');
+  var hdr  = document.getElementById(cls === 'chkEmployee' ? 'chkAllEmployees' : 'chkAllContacts');
   if (hdr) { hdr.checked = all.length && chkd.length === all.length; hdr.indeterminate = chkd.length && chkd.length < all.length; }
 }
 

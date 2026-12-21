@@ -16,7 +16,7 @@ import mimetypes
 from markupsafe import escape
 from werkzeug.utils import secure_filename
 from sqlalchemy.orm.attributes import flag_modified
-from models import db, Employee, Customer, CustomerEmail, Ticket, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
+from models import db, Employee, Contact, ContactEmail, Ticket, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
 import app as core
 from app import app
 import ai
@@ -273,15 +273,15 @@ def _staff_replied_ticket(from_addr, subject, headers=()):
 
 
 def _watcher_replied_ticket(from_addr, subject, headers=()):
-    """The open ticket whose notification a watching customer answers."""
+    """The open ticket whose notification a watching contact answers."""
     ticket = _tagged_ticket(subject, headers)
     if not ticket or ticket.status == 'closed':
         return None
-    customer = mails._customer_by_email(from_addr)
-    watching = customer and customer.is_active and TicketWatch.query.filter_by(
-        ticket_id=ticket.id, customer_id=customer.id).first()
+    contact = mails._contact_by_email(from_addr)
+    watching = contact and contact.is_active and TicketWatch.query.filter_by(
+        ticket_id=ticket.id, contact_id=contact.id).first()
     # the watch of a contact who may not see the ticket counts for nothing
-    return ticket if watching and core._customer_may_access(customer, ticket) else None
+    return ticket if watching and core._contact_may_access(contact, ticket) else None
 
 
 def _replied_ticket(from_addr, subject, headers=()):
@@ -324,46 +324,46 @@ def _ignore_reason(from_addr, headers):
 def _add_inbound_reply(ticket, body_html, received=None, sender=None):
     """Attach a mailed-in reply to its ticket (the caller commits)."""
     message = Message(ticket_id=ticket.id, employee_id=None, body=body_html,
-                      is_customer_visible=False, is_customer_reply=True, sender_email=sender,
+                      is_contact_visible=False, is_contact_reply=True, sender_email=sender,
                       created_at=received or datetime.utcnow())
     db.session.add(message)
     if ticket.status == 'resolved':
         core.log_event(ticket, 'status', from_value='resolved', to_value='open')
         ticket.status = 'open'
     ticket.updated_at = max(filter(None, (ticket.updated_at, received or datetime.utcnow())))
-    core.log_event(ticket, 'customer_reply')
+    core.log_event(ticket, 'contact_reply')
     return message
 
 
-def _customer_copy(message):
-    """The arguments of ``notify_watchers`` which send watching customers the
+def _contact_copy(message):
+    """The arguments of ``notify_watchers`` which send watching contacts the
     text and files of a message they may see."""
-    return {'customer_extra_message': core._html_to_text(message.body).replace('\xa0', ' '),
-            'customer_extra_html': message.body, 'files': mails._message_mail_files(message),
-            'from_customer': bool(message.is_customer_reply)}
+    return {'contact_extra_message': core._html_to_text(message.body).replace('\xa0', ' '),
+            'contact_extra_html': message.body, 'files': mails._message_mail_files(message),
+            'from_contact': bool(message.is_contact_reply)}
 
 
 def _notify_mail_answer(ticket, message, addressed=()):
-    """Pass an answer to the customer, written in a mail program, on to the
-    watching customers. ``addressed`` got the mail itself. Employees are not told."""
+    """Pass an answer to the contact, written in a mail program, on to the
+    watching contacts. ``addressed`` got the mail itself. Employees are not told."""
     base_url = app.config.get('APP_BASE_URL') or 'http://localhost:5000'
     with app.test_request_context(base_url=base_url):
         mails.notify_watchers(ticket, '', '', silent=True, notify_employees=False,
-                        skip=addressed, **_customer_copy(message))
+                        skip=addressed, **_contact_copy(message))
 
 
 def _notify_inbound_reply(ticket, message, addressed=()):
-    """Notify staff and watching customers of a mailed-in reply, like a portal
+    """Notify staff and watching contacts of a mailed-in reply, like a portal
     reply. ``addressed`` wrote or got the mail already."""
     base_url = app.config.get('APP_BASE_URL') or 'http://localhost:5000'
     with app.test_request_context(base_url=base_url):
-        told = mails.notify_assignee_customer_reply(ticket, message)
+        told = mails.notify_assignee_contact_reply(ticket, message)
         mails.notify_watchers(
             ticket,
             **mails._watcher_mail(ticket, 'reply', message),
             silent=True,
             skip=[*(told or []), *addressed],
-            **_customer_copy(message),
+            **_contact_copy(message),
         )
         mails.notify_submitter_of_reply(ticket, message, skip=addressed)
 
@@ -380,13 +380,13 @@ def _inbound_done(key):
 
 
 def _sender_allowlist():
-    """Test whether an address may open a ticket while only customers may do so:
-    an active customer account, or a listed domain. A deactivated account stays
+    """Test whether an address may open a ticket while only contacts may do so:
+    an active contact account, or a listed domain. A deactivated account stays
     blocked even if its domain is listed."""
     accounts = {address.strip().lower(): active for address, active in
-                db.session.query(Customer.email, Customer.is_active)}
-    for address, active in db.session.query(CustomerEmail.email, Customer.is_active).join(
-            Customer, Customer.id == CustomerEmail.customer_id):
+                db.session.query(Contact.email, Contact.is_active)}
+    for address, active in db.session.query(ContactEmail.email, Contact.is_active).join(
+            Contact, Contact.id == ContactEmail.contact_id):
         accounts[address] = active
     domains = {row.domain for row in MailDomain.query}
 
@@ -441,8 +441,8 @@ def _conversation_ticket(from_addr, conversation, allowed=None):
 
 def _add_thread_mail(ticket, from_addr, body_html, received=None, recipients=()):
     """Add a mail to its ticket (the caller commits) and return the message.
-    A mail from staff is an answer visible to the customer if the submitter is
-    among ``recipients``, else an internal note; any other is a customer reply.
+    A mail from staff is an answer visible to the contact if the submitter is
+    among ``recipients``, else an internal note; any other is a contact reply.
     Pass ``recipients`` only for mails whose sender is proven: the sender of a
     mail can be forged."""
     if from_addr != ticket.submitter_email.strip().lower():
@@ -452,7 +452,7 @@ def _add_thread_mail(ticket, from_addr, body_html, received=None, recipients=())
             when = received or datetime.utcnow()
             visible = bool(mails._addresses_of(ticket.submitter_email) & set(recipients))
             note = Message(ticket_id=ticket.id, employee_id=employee.id, body=body_html,
-                           is_customer_visible=visible, is_customer_reply=False,
+                           is_contact_visible=visible, is_contact_reply=False,
                            created_at=when)
             db.session.add(note)
             ticket.updated_at = max(filter(None, (ticket.updated_at, when)))
@@ -543,33 +543,33 @@ def _external_recipients(from_addr, recipients):
             and a.rpartition('@')[2] not in ours]
 
 
-def _add_outreach_ticket(employee, customer, subject, body_html, received=None):
-    """A ticket for a mail with which an employee approached ``customer``: the
-    customer is the submitter, the mail an answer visible to them (the caller
+def _add_outreach_ticket(employee, contact, subject, body_html, received=None):
+    """A ticket for a mail with which an employee approached ``contact``: the
+    contact is the submitter, the mail an answer visible to them (the caller
     commits). Returns the ticket and that message."""
     when = received or datetime.utcnow()
     note = f'<p><em>Per E-Mail von {escape(employee.email)} begonnen</em></p>'
-    ticket = Ticket(submitter_email=customer, subject=subject[:200], body=note, status='open',
+    ticket = Ticket(submitter_email=contact, subject=subject[:200], body=note, status='open',
                     locale=_ticket_locale(subject, body_html),
                     created_at=when, updated_at=when)
     db.session.add(ticket)
     db.session.flush()
     message = _add_thread_mail(ticket, employee.email.strip().lower(), body_html, when,
-                               [customer])
+                               [contact])
     db.session.add(TicketEvent(ticket_id=ticket.id, employee_id=employee.id,
                                event_type='message_added', created_at=when))
     return ticket, message
 
 
 def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text='',
-                        conversation=None, received=None, notify=True, customers_only=None,
+                        conversation=None, received=None, notify=True, contacts_only=None,
                         load_files=None, full_text='', recipients=(), addressed=()):
     """Turn one incoming mail into a ticket or a reply, exactly once.
 
     The result and the note that the mail is done are committed together, so a
     mail that stays unread in the mailbox is never processed a second time.
-    Returns 'not_customer' for a sender who may not open a ticket; nothing is
-    noted then, so the mail can be imported once the customer exists.
+    Returns 'not_contact' for a sender who may not open a ticket; nothing is
+    noted then, so the mail can be imported once the contact exists.
     ``received`` dates mails from the past; ``notify=False`` imports silently.
     ``load_files`` returns the files of the mail, see ``_attach_mail_files``.
     ``recipients`` are only passed for mails whose sender is proven. With them,
@@ -583,29 +583,29 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     if reason:
         app.logger.warning(f'[Mail] Ignored mail from {from_addr or "?"} ({reason}): {subject}')
         return
-    if customers_only is None:
-        customers_only = app.config['INBOUND_CUSTOMERS_ONLY']
-    allowed = _sender_allowlist() if customers_only else None
+    if contacts_only is None:
+        contacts_only = app.config['INBOUND_CONTACTS_ONLY']
+    allowed = _sender_allowlist() if contacts_only else None
     replied = (_replied_ticket(from_addr, subject, headers)
                or _conversation_ticket(from_addr, conversation, allowed)
                or _staff_replied_ticket(from_addr, subject, headers)
                or _watcher_replied_ticket(from_addr, subject, headers))
     employee = None if replied or not recipients else _mail_employee(from_addr)
     outsiders = _external_recipients(from_addr, recipients) if employee else []
-    # While only customers may have tickets, that applies to the one approached
-    customer = next((a for a in outsiders if not allowed or allowed(a)), None)
-    if allowed and not replied and (not customer if outsiders else not allowed(from_addr)):
+    # While only contacts may have tickets, that applies to the one approached
+    contact = next((a for a in outsiders if not allowed or allowed(a)), None)
+    if allowed and not replied and (not contact if outsiders else not allowed(from_addr)):
         app.logger.info(f'[Mail] Sender not allowed, left in the mailbox: {from_addr}')
-        return 'not_customer'
+        return 'not_contact'
     files = load_files() if load_files else []
     if replied:
         ticket = replied
         text = _strip_quoted_text(reply_text or _html_body_to_text(body_html))
         target = _add_thread_mail(ticket, from_addr, _text_to_html(text), received,
                                   recipients)
-        from_customer = bool(target.is_customer_reply)
-    elif customer:
-        ticket, target = _add_outreach_ticket(employee, customer, subject, body_html,
+        from_contact = bool(target.is_contact_reply)
+    elif contact:
+        ticket, target = _add_outreach_ticket(employee, contact, subject, body_html,
                                               received)
     else:
         ticket = Ticket(submitter_email=from_addr, subject=subject[:200], body=body_html,
@@ -634,7 +634,7 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
     app.logger.info(f'[Mail] {"Reply" if replied else "New ticket"} #{ticket.id} from {from_addr}')
     # The mail is stored; a failing notification must not make it count as unprocessed
     try:
-        if customer:
+        if contact:
             _apply_sender_project(ticket)
             if notify:      # no confirmation: neither of the two asked for a ticket
                 with app.test_request_context(
@@ -646,9 +646,9 @@ def _store_inbound_mail(key, from_addr, subject, body_html, headers, reply_text=
                 _apply_sender_project(ticket)
         elif replied:
             had_it = [from_addr, *addressed, *recipients]
-            if from_customer:
+            if from_contact:
                 _notify_inbound_reply(ticket, target, had_it)
-            elif target.is_customer_visible:
+            elif target.is_contact_visible:
                 _notify_mail_answer(ticket, target, had_it)
         else:
             _confirm_inbound_ticket(ticket)
@@ -705,39 +705,39 @@ _PUBLIC_MAIL_DOMAINS = frozenset("""
 
 def _domain_projects():
     """{domain: project id} to preselect in forms: what staff set for a mail
-    domain, else the one project all customers of the domain are in."""
+    domain, else the one project all contacts of the domain are in."""
     ours = {a.rpartition('@')[2] for a in core.own_addresses()}
     ours |= {address.rpartition('@')[2].lower() for address, in db.session.query(Employee.email)}
     seen = {}
-    for customer in Customer.query.filter_by(is_active=True):
-        domain = customer.email.rpartition('@')[2].lower()
-        ids = [g.id for g in customer.groups]
+    for contact in Contact.query.filter_by(is_active=True):
+        domain = contact.email.rpartition('@')[2].lower()
+        ids = [g.id for g in contact.projects]
         seen.setdefault(domain, set()).add(ids[0] if len(ids) == 1 else None)
     found = {domain: ids.pop() for domain, ids in seen.items()
              if len(ids) == 1 and None not in ids
              and domain not in _PUBLIC_MAIL_DOMAINS and domain not in ours}
-    found.update({row.domain: row.group_id for row in MailDomain.query
-                  if row.group_id})
+    found.update({row.domain: row.project_id for row in MailDomain.query
+                  if row.project_id})
     return found
 
 
 def _apply_sender_project(ticket):
-    """Put a mailed-in ticket into the project of a customer who has exactly one,
+    """Put a mailed-in ticket into the project of a contact who has exactly one,
     or of a sender without one into the project set for their mail domain."""
     address = ticket.submitter_email.strip().lower()
-    customer = mails._customer_by_email(address)
-    if ticket.group_id or (customer and not customer.is_active):
+    contact = mails._contact_by_email(address)
+    if ticket.project_id or (contact and not contact.is_active):
         return
-    group = None
-    if customer and len(customer.groups) == 1:
-        group = customer.groups[0]
-    elif not (customer and customer.groups) and not _mail_employee(address):
+    project = None
+    if contact and len(contact.projects) == 1:
+        project = contact.projects[0]
+    elif not (contact and contact.projects) and not _mail_employee(address):
         row = db.session.get(MailDomain, address.rpartition('@')[2])
-        group = row.group if row else None
-    if not group:
+        project = row.project if row else None
+    if not project:
         return
-    ticket.group = group
-    core.log_event(ticket, 'group', to_value=ticket.group.name)
+    ticket.project = project
+    core.log_event(ticket, 'project', to_value=ticket.project.name)
     db.session.commit()
 
 
@@ -1009,14 +1009,14 @@ def _sent_mail_ticket(msg):
 
 def _add_sent_mail(key, ticket, recipients, text, files, full_text, received, conversation):
     """Add an answer written in the mail program to its ticket, exactly once. It
-    is visible to the customer if the submitter received it. Returns the
+    is visible to the contact if the submitter received it. Returns the
     message; nobody is mailed here."""
     when = received or datetime.utcnow()
     note = f"<p><em>Aus dem Support-Postfach an {escape(', '.join(recipients))}</em></p>"
     message = Message(
         ticket_id=ticket.id, employee_id=None, body=note + _EMPTY_LINE + _text_to_html(text),
-        is_customer_visible=bool(mails._addresses_of(ticket.submitter_email) & set(recipients)),
-        is_customer_reply=False, from_mailbox=True, created_at=when)
+        is_contact_visible=bool(mails._addresses_of(ticket.submitter_email) & set(recipients)),
+        is_contact_reply=False, from_mailbox=True, created_at=when)
     db.session.add(message)
     changed = max(filter(None, (ticket.updated_at, when)))
     ticket.updated_at = changed
@@ -1045,9 +1045,9 @@ def _sent_mail_outsider(msg, allowed=None):
     return next((a for a in outsiders if not allowed or allowed(a)), None)
 
 
-def _store_sent_message(key, msg, url, headers, ticket, customer=None, notify=False):
+def _store_sent_message(key, msg, url, headers, ticket, contact=None, notify=False):
     """Add a mail written with our address to ``ticket``. Without one it opens a
-    ticket for ``customer``; ``notify`` then tells the responsible employees."""
+    ticket for ``contact``; ``notify`` then tells the responsible employees."""
     if _inbound_done(key):
         return
     text, unique, mail_headers = _graph_details(url, headers)
@@ -1068,7 +1068,7 @@ def _store_sent_message(key, msg, url, headers, ticket, customer=None, notify=Fa
     if opened:
         when = received or datetime.utcnow()
         subject = (msg.get('subject') or '(No Subject)').strip()[:200]
-        ticket = Ticket(submitter_email=customer, subject=subject, status='open',
+        ticket = Ticket(submitter_email=contact, subject=subject, status='open',
                         locale=_ticket_locale(subject, (msg.get('body') or {}).get('content')),
                         body='<p><em>Per E-Mail aus dem Support-Postfach begonnen</em></p>',
                         created_at=when, updated_at=when)
@@ -1080,7 +1080,7 @@ def _store_sent_message(key, msg, url, headers, ticket, customer=None, notify=Fa
                              _inbound_key('graph', conversation) if conversation else None)
     app.logger.info(f"[Mail] Sent mail {'opened' if opened else 'added to'} ticket #{ticket.id}")
     if not opened:
-        if notify and message.is_customer_visible:
+        if notify and message.is_contact_visible:
             try:
                 _notify_mail_answer(ticket, message, _graph_recipients(msg))
             except Exception:
@@ -1184,7 +1184,7 @@ def _process_graph_inbox():
         app.logger.error(f'[Graph] Failed to fetch messages: {exc}')
         return
 
-    allowed = _sender_allowlist() if app.config['INBOUND_CUSTOMERS_ONLY'] else None
+    allowed = _sender_allowlist() if app.config['INBOUND_CONTACTS_ONLY'] else None
     for msg in messages:
         msg_id = msg.get('id')
         url = f'{root}/messages/{msg_id}'
@@ -1196,13 +1196,13 @@ def _process_graph_inbox():
             if given_up or _inbound_done(key):
                 continue
             ticket = _sent_mail_ticket(msg)
-            customer = None if ticket else _sent_mail_outsider(msg, allowed)
-            if ticket or customer:
+            contact = None if ticket else _sent_mail_outsider(msg, allowed)
+            if ticket or contact:
                 received = _graph_received(msg)
                 fresh = not received or datetime.utcnow() - received <= timedelta(hours=24)
                 _try_inbound(key, f'[Graph] Sent message {msg_id}:',
                              lambda: _store_sent_message(key, msg, url, headers, ticket,
-                                                         customer, notify=fresh),
+                                                         contact, notify=fresh),
                              keep=True)
             continue
         read = msg.get('isRead')
@@ -1229,7 +1229,7 @@ def _process_graph_inbox():
                 lambda: _store_graph_message(key, msg, url, headers, received=received,
                                              notify=not old),
                 keep=bool(since))
-        if result in ('retry', 'not_customer') or (read and result != 'give_up'):
+        if result in ('retry', 'not_contact') or (read and result != 'give_up'):
             continue
         change = {'isRead': True}
         if result == 'give_up':
@@ -1242,7 +1242,7 @@ def _process_graph_inbox():
                                f'(needs Mail.ReadWrite): {exc}')
 
 
-def _import_graph_history(since, apply, customers_only):
+def _import_graph_history(since, apply, contacts_only):
     """One-off import of past mails. Sends no mail and leaves the mailbox unchanged."""
     headers, root = _graph_connect()
     allowed = _sender_allowlist()
@@ -1255,19 +1255,19 @@ def _import_graph_history(since, apply, customers_only):
             counts['known'] += 1
         elif _is_from_us(msg):
             ticket = _sent_mail_ticket(msg)
-            customer = None if ticket else _sent_mail_outsider(
-                msg, allowed if customers_only else None)
-            if not ticket and not customer:
+            contact = None if ticket else _sent_mail_outsider(
+                msg, allowed if contacts_only else None)
+            if not ticket and not contact:
                 counts['ignored'] += 1
             elif not apply:
                 counts['import'] += 1
-                what = f'answer to #{ticket.id}' if ticket else f'mail to {customer}'
+                what = f'answer to #{ticket.id}' if ticket else f'mail to {contact}'
                 click.echo(f"  {(msg.get('receivedDateTime') or '')[:10]}  sent {what}  "
                            f"{subject}")
             else:
                 try:
                     _store_sent_message(key, msg, f"{root}/messages/{msg['id']}", headers,
-                                        ticket, customer)
+                                        ticket, contact)
                     stored = db.session.get(InboundMail, key)
                     counts['import' if stored and stored.ticket_id else 'ignored'] += 1
                 except Exception:
@@ -1276,7 +1276,7 @@ def _import_graph_history(since, apply, customers_only):
                     counts['failed'] += 1
         elif _ignore_reason(sender, []):
             counts['ignored'] += 1
-        elif (customers_only and not allowed(sender) and not _mail_employee(sender)
+        elif (contacts_only and not allowed(sender) and not _mail_employee(sender)
                 and not _replied_ticket(sender, subject)):
             strangers[sender] = strangers.get(sender, 0) + 1
         elif not apply:
@@ -1286,7 +1286,7 @@ def _import_graph_history(since, apply, customers_only):
             try:
                 _store_graph_message(key, msg, f"{root}/messages/{msg['id']}", headers,
                                      received=_graph_received(msg), notify=False,
-                                     customers_only=customers_only)
+                                     contacts_only=contacts_only)
                 counts['import' if _inbound_done(key) else 'ignored'] += 1
             except Exception:
                 db.session.rollback()
@@ -1324,24 +1324,24 @@ def cli_poll_graph():
 @click.option('--since', required=True, type=click.DateTime(['%Y-%m-%d']),
               help='Import mails received from this date on (YYYY-MM-DD, UTC)')
 @click.option('--apply', is_flag=True, help='Really import; without it only a preview')
-@click.option('--customers-only/--all-senders', default=None,
-              help='Default: INBOUND_CUSTOMERS_ONLY')
-def cli_import_mail(since, apply, customers_only):
+@click.option('--contacts-only/--all-senders', default=None,
+              help='Default: INBOUND_CONTACTS_ONLY')
+def cli_import_mail(since, apply, contacts_only):
     """Import past mails from the Microsoft 365 mailbox, without sending any mail."""
     if not (app.config.get('AZURE_TENANT_ID') and app.config.get('GRAPH_MAILBOX')):
         raise click.ClickException('Microsoft Graph is not configured.')
-    if customers_only is None:
-        customers_only = app.config['INBOUND_CUSTOMERS_ONLY']
+    if contacts_only is None:
+        contacts_only = app.config['INBOUND_CONTACTS_ONLY']
     with app.app_context(), core._file_lock('mail-poll') as _locked:
         try:
-            counts, strangers = _import_graph_history(since, apply, customers_only)
+            counts, strangers = _import_graph_history(since, apply, contacts_only)
         except http_requests.RequestException as exc:
             raise click.ClickException(f'Mailbox not reachable: {exc}')
     click.echo(f"\n{'Imported' if apply else 'Would import'}: {counts['import']}   "
                f"already imported: {counts['known']}   ignored: {counts['ignored']}   "
                f"failed: {counts['failed']}")
     if strangers:
-        click.echo('\nSkipped, neither customer nor listed domain (mails per sender):')
+        click.echo('\nSkipped, neither contact nor listed domain (mails per sender):')
         for sender, n in sorted(strangers.items(), key=lambda item: (-item[1], item[0])):
             click.echo(f'  {n:4}  {sender}')
     if not apply:
@@ -1370,8 +1370,8 @@ def _split_mail_threads():
                 and not TicketEvent.query.filter(
                     TicketEvent.ticket_id == ticket.id,
                     TicketEvent.event_type.notin_(
-                        ('email_received', 'customer_reply', 'group'))).count()
-                and all(m.is_customer_reply for m in ticket.messages))
+                        ('email_received', 'contact_reply', 'project'))).count()
+                and all(m.is_contact_reply for m in ticket.messages))
             target = next((t for t in keep if t.status != 'closed' and _may_join_thread(
                 ticket.submitter_email.strip().lower(), t)), None)
             if untouched and target:
@@ -1487,11 +1487,11 @@ def _show_staff_answers(since, apply):
         # Imported mails carry the time of arrival as their creation time
         note = ticket.messages.filter(
             Message.created_at == _graph_received(msg), Message.employee_id == employee.id,
-            Message.is_customer_visible.is_(False), Message.is_customer_reply.is_(False),
+            Message.is_contact_visible.is_(False), Message.is_contact_reply.is_(False),
             Message.body.like('<p><em>E-Mail von %')).first()
         if not note:
             if not ticket.messages.filter(Message.created_at == _graph_received(msg),
-                                          Message.is_customer_visible.is_(True)).first():
+                                          Message.is_contact_visible.is_(True)).first():
                 counts['unmatched'] += 1
             continue
         subject = msg.get('subject') or '(No Subject)'
@@ -1507,7 +1507,7 @@ def _show_staff_answers(since, apply):
         click.echo(f"  #{ticket.id}  {note.created_at:%Y-%m-%d %H:%M}  "
                    f"{employee.email}  {subject}")
         if apply:
-            note.is_customer_visible = True
+            note.is_contact_visible = True
             db.session.commit()
     return counts
 
@@ -1572,7 +1572,7 @@ def cli_tidy_mail_text(apply):
 
 def _imported_entries():
     """Tickets and messages whose text came from a mail or from MantisBT. Texts
-    written by employees in the editor are left out. A customer's reply in such a
+    written by employees in the editor are left out. A contact's reply in such a
     ticket cannot always be told apart from a mail; adding empty lines to it only
     keeps it looking as it did before."""
     mailed = {row[0] for row in db.session.query(TicketEvent.ticket_id)
@@ -1587,7 +1587,7 @@ def _imported_entries():
                                     Message.edited_at.is_(None)):
         body = msg.body or ''
         if (msg.from_mailbox or body.startswith('<p><em>E-Mail von ')
-                or (msg.is_customer_reply and msg.ticket_id in mailed | replied | mantis)
+                or (msg.is_contact_reply and msg.ticket_id in mailed | replied | mantis)
                 # MantisBT notes, unlike the editor, separate elements with line breaks
                 or (msg.ticket_id in mantis and '</p>\n<' in body)):
             yield msg
@@ -1611,8 +1611,8 @@ def _detected_locales():
                 .order_by(Ticket.id) if t.id not in seen]
     for ticket in tickets:
         messages = ticket.messages.order_by(Message.created_at).all()
-        # What the customer wrote counts, then the whole thread
-        written = [m.body for m in messages if m.is_customer_reply]
+        # What the contact wrote counts, then the whole thread
+        written = [m.body for m in messages if m.is_contact_reply]
         locale = (ai._language_of([ticket.subject, ticket.body] + written, needed=1)
                   or _ticket_locale(ticket.subject, ticket.body, *[m.body for m in messages]))
         if locale != ticket.locale:
@@ -1692,7 +1692,7 @@ def _upgrade_tables():
     db.session.commit()
     db.session.remove()
     if db.engine.dialect.name == 'sqlite':
-        core._keep_numbers([Employee.__table__, Customer.__table__, Ticket.__table__])
+        core._keep_numbers([Employee.__table__, Contact.__table__, Ticket.__table__])
     inspector = db.inspect(db.engine)
     created = False
     for table in db.metadata.sorted_tables:

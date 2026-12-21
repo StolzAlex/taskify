@@ -53,6 +53,12 @@ def engine_options(url):
     return options
 
 
+def _setting(new, old, default):
+    """A setting under its present name; the name used before Taskify spoke of
+    contacts still works, so an existing .env needs no change."""
+    return os.environ.get(new, os.environ.get(old, default))
+
+
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-change-in-production')
     SQLALCHEMY_DATABASE_URI = database_url(os.environ)
@@ -99,9 +105,9 @@ class Config:
     SUBMIT_RATE_LIMIT = os.environ.get('SUBMIT_RATE_LIMIT', '5 per minute;20 per hour')
     # Put a copy of employees' answers into "Sent Items" of the mailbox (Microsoft Graph)
     MAIL_SENT_COPY = os.environ.get('MAIL_SENT_COPY', 'true').lower() == 'true'
-    # false: no confirmations and status mails to customers; answers that employees
+    # false: no confirmations and status mails to contacts; answers that employees
     # write for them and password mails are still sent
-    CUSTOMER_AUTO_MAILS = os.environ.get('CUSTOMER_AUTO_MAILS', 'true').strip().lower() != 'false'
+    CONTACT_AUTO_MAILS = _setting('CONTACT_AUTO_MAILS', 'CUSTOMER_AUTO_MAILS', 'true').strip().lower() != 'false'
     # Beyond this many tickets per sender and hour, no more confirmations are sent
     CONFIRMATION_LIMIT_PER_HOUR = int(os.environ.get('CONFIRMATION_LIMIT_PER_HOUR', 5))
 
@@ -132,8 +138,8 @@ class Config:
     GRAPH_SYNC_SINCE         = os.environ.get('GRAPH_SYNC_SINCE', '').strip()
     # ... but each poll looks back no further than this many days
     GRAPH_SYNC_LOOKBACK_DAYS = int(os.environ.get('GRAPH_SYNC_LOOKBACK_DAYS', 7))
-    # Only mails from active customer accounts open new tickets
-    INBOUND_CUSTOMERS_ONLY   = os.environ.get('INBOUND_CUSTOMERS_ONLY', 'false').lower() == 'true'
+    # Only mails from active contact accounts open new tickets
+    INBOUND_CONTACTS_ONLY   = _setting('INBOUND_CONTACTS_ONLY', 'INBOUND_CUSTOMERS_ONLY', 'false').lower() == 'true'
 
     # ── MantisBT synchronisation ─────────────────────────────────────────────
     MANTIS_DB_HOST   = os.environ.get('MANTIS_DB_HOST', '')

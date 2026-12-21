@@ -40,11 +40,12 @@ from werkzeug.utils import secure_filename
 
 from config import Config
 from sqlalchemy import event
+from sqlalchemy import text as _text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.schema import CreateTable
-from models import db, Employee, Customer, CustomerEmail, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
+from models import db, Employee, Contact, ContactEmail, Project, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -85,14 +86,14 @@ def set_security_headers(response):
 @app.before_request
 def record_last_seen():
     """Note when accounts are used, remembered logins included. Written at most
-    once an hour; an admin looking through a customer's eyes does not count."""
+    once an hour; an admin looking through a contact's eyes does not count."""
     if request.endpoint in (None, 'static'):
         return
     try:
         if current_user.is_authenticated:
             account = current_user._get_current_object()
         else:
-            account = get_current_customer()
+            account = get_current_contact()
         now = datetime.utcnow()
         if account and (not account.last_seen_at
                         or now - account.last_seen_at > timedelta(hours=1)):
@@ -164,7 +165,7 @@ def status_label(status):
 # Helpers
 # ---------------------------------------------------------------------------
 
-# Rich-text bodies come from anonymous users, customers, e-mail and imports, so
+# Rich-text bodies come from anonymous users, contacts, e-mail and imports, so
 # they are filtered against an allowlist before being rendered as HTML.
 _HTML_TAGS = {
     'a', 'b', 'blockquote', 'br', 'code', 'del', 'div', 'em', 'h1', 'h2', 'h3',
@@ -640,9 +641,9 @@ def _is_new_ticket_notice(from_addr, headers):
 
 def draft_key(form):
     """Browser storage key of an unsent text, separate for each signed-in person."""
-    customer = get_current_customer()
-    if customer:
-        who = f'c{customer.id}'
+    contact = get_current_contact()
+    if contact:
+        who = f'c{contact.id}'
     elif current_user.is_authenticated:
         who = f'e{current_user.id}'
     else:
@@ -678,27 +679,27 @@ def _validate_password(password):
     return None
 
 
-def get_current_customer():
-    # Admin impersonating a customer takes priority over a real customer session
+def get_current_contact():
+    # Admin impersonating a contact takes priority over a real contact session
     if current_user.is_authenticated and current_user.is_admin:
-        cid = session.get('view_as_customer_id')
+        cid = session.get('view_as_contact_id')
         if cid:
-            return db.session.get(Customer, cid)
-    cid = session.get('customer_id')
+            return db.session.get(Contact, cid)
+    cid = session.get('contact_id')
     if not cid:
         return None
-    customer = db.session.get(Customer, cid)
-    if customer is None or not customer.is_active:
-        session.pop('customer_id', None)   # deleted or deactivated since login
+    contact = db.session.get(Contact, cid)
+    if contact is None or not contact.is_active:
+        session.pop('contact_id', None)   # deleted or deactivated since login
         return None
-    return customer
+    return contact
 
 
-def customer_required(f):
+def contact_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if not get_current_customer():
-            flash(_('Please log in to your customer account.'), 'warning')
+        if not get_current_contact():
+            flash(_('Please log in to your contact account.'), 'warning')
             return redirect(url_for('login', next=request.url))
         return f(*args, **kwargs)
     return decorated
@@ -807,17 +808,17 @@ def inject_ai_available():
 @app.context_processor
 def inject_globals():
     view_as_role = session.get('view_as_role') if current_user.is_authenticated else None
-    view_as_customer_id = session.get('view_as_customer_id') if current_user.is_authenticated else None
-    # Load active customers for the admin "View as Customer" picker
-    view_as_customers = []
+    view_as_contact_id = session.get('view_as_contact_id') if current_user.is_authenticated else None
+    # Load active contacts for the admin "View as Contact" picker
+    view_as_contacts = []
     if current_user.is_authenticated and (current_user.is_admin or
             (hasattr(current_user, '_emp') and current_user._emp.is_admin)):
-        view_as_customers = Customer.query.filter_by(is_active=True).order_by(Customer.name).all()
+        view_as_contacts = Contact.query.filter_by(is_active=True).order_by(Contact.name).all()
     ctx = {
         'now': datetime.utcnow(),
         'status_label': status_label,
         'get_locale': get_locale,
-        'current_customer': get_current_customer(),
+        'current_contact': get_current_contact(),
         'public_tickets': app.config.get('PUBLIC_TICKETS', True),
         'github_configured': bool(app.config.get('GITHUB_CLIENT_ID')),
         'github_token_configured': bool(app.config.get('GITHUB_TOKEN')),
@@ -825,8 +826,8 @@ def inject_globals():
         'github_ref_label': github_ref_label,
         'app_name': app.config.get('APP_NAME', 'Taskify'),
         'view_as_role': view_as_role,
-        'view_as_customer_id': view_as_customer_id,
-        'view_as_customers': view_as_customers,
+        'view_as_contact_id': view_as_contact_id,
+        'view_as_contacts': view_as_contacts,
     }
     # Override current_user in templates with a role proxy so UI reflects the
     # simulated role.  Actual route guards still use the real current_user so
@@ -860,7 +861,7 @@ def set_language(lang):
 @limiter.limit('10 per hour')
 def setup_password(token):
     user = (
-        Customer.query.filter_by(setup_token=token).first()
+        Contact.query.filter_by(setup_token=token).first()
         or Employee.query.filter_by(setup_token=token).first()
     )
     if not user or not user.setup_token_expires or user.setup_token_expires < datetime.utcnow():
@@ -882,7 +883,7 @@ def setup_password(token):
         user.setup_token_expires = None
         db.session.commit()
         flash(_('Password set! You can now log in.'), 'success')
-        return redirect(url_for('login' if is_employee else 'customer_login'))
+        return redirect(url_for('login' if is_employee else 'contact_login'))
     return render_template('setup_password.html', user=user)
 
 
@@ -981,8 +982,8 @@ def _ai_pick_project(ticket, candidates):
 def _apply_new_ticket_people(ticket):
     """Assignee and watchers which staff chose on the form for a new ticket.
 
-    Watchers come as "e:<id>" (employee) or "c:<id>" (customer). The same rules
-    apply as on the ticket page; customers cannot watch an internal ticket."""
+    Watchers come as "e:<id>" (employee) or "c:<id>" (contact). The same rules
+    apply as on the ticket page; contacts cannot watch an internal ticket."""
     emp = db.session.get(Employee, request.form.get('assignee_id', type=int) or 0)
     if emp and emp.is_active:
         db.session.add(Assignment(ticket_id=ticket.id, employee_id=emp.id))
@@ -994,7 +995,7 @@ def _apply_new_ticket_people(ticket):
         kind, _sep, number = value.partition(':')
         if kind not in ('e', 'c') or not number.isdecimal():
             continue
-        person = db.session.get(Employee if kind == 'e' else Customer, int(number))
+        person = db.session.get(Employee if kind == 'e' else Contact, int(number))
         if not person or not person.is_active:
             continue
         name = person.username if kind == 'e' else person.name
@@ -1003,15 +1004,15 @@ def _apply_new_ticket_people(ticket):
             continue
         if kind == 'c' and person.owns(ticket.submitter_email):
             continue                    # the submitter hears of everything anyway
-        if kind == 'c' and not _customer_may_access(person, ticket):
-            no_access.append(name)      # would see a ticket of another customer
+        if kind == 'c' and not _contact_may_access(person, ticket):
+            no_access.append(name)      # would see a ticket of another contact
             continue
-        column = 'employee_id' if kind == 'e' else 'customer_id'
+        column = 'employee_id' if kind == 'e' else 'contact_id'
         db.session.add(TicketWatch(ticket_id=ticket.id, **{column: person.id}))
         log_event(ticket, 'watcher', to_value=name, actor_id=current_user.id)
     db.session.commit()
     if left_out:
-        flash(_('Customers cannot watch an internal ticket: %(names)s', names=', '.join(left_out)), 'warning')
+        flash(_('Contacts cannot watch an internal ticket: %(names)s', names=', '.join(left_out)), 'warning')
     if no_access:
         flash(_('Not added as watchers, they may not see this ticket: %(names)s', names=', '.join(no_access)), 'warning')
     if emp and emp.id != current_user.id:
@@ -1021,23 +1022,23 @@ def _apply_new_ticket_people(ticket):
 @app.route('/', methods=['GET', 'POST'])
 @limiter.limit(lambda: app.config['SUBMIT_RATE_LIMIT'], methods=['POST'],
                exempt_when=lambda: current_user.is_authenticated
-               or get_current_customer() is not None)
+               or get_current_contact() is not None)
 def submit():
-    customer = get_current_customer()
-    if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
+    contact = get_current_contact()
+    if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not contact:
         return redirect(url_for('login'))
-    # An admin previewing a customer must see exactly the customer's form
-    is_staff = current_user.is_authenticated and not customer
-    # Staff may write for a customer, who is chosen from the list or typed in
-    customers = []
+    # An admin previewing a contact must see exactly the contact's form
+    is_staff = current_user.is_authenticated and not contact
+    # Staff may write for a contact, who is chosen from the list or typed in
+    contacts = []
     if is_staff:
-        all_projects = Group.query.order_by(Group.name).all()
-        customers = Customer.query.filter_by(is_active=True).order_by(Customer.name).all()
+        all_projects = Project.query.order_by(Project.name).all()
+        contacts = Contact.query.filter_by(is_active=True).order_by(Contact.name).all()
         employees = Employee.query.filter_by(is_active=True).order_by(Employee.username).all()
     else:
         all_projects = None
         employees = []
-    customer_projects = list(customer.groups) if customer else []
+    contact_projects = list(contact.projects) if contact else []
     if request.method == 'POST':
         on_behalf = request.form.get('on_behalf', '').strip().lower() if is_staff else ''
         if on_behalf == (current_user.is_authenticated and current_user.email.lower()):
@@ -1045,8 +1046,8 @@ def submit():
         internal = is_staff and request.form.get('internal') == '1'
         if current_user.is_authenticated:
             email = on_behalf or current_user.email
-        elif customer:
-            email = customer.email
+        elif contact:
+            email = contact.email
         else:
             email = request.form.get('email', '').strip()
         subject = request.form.get('subject', '').strip()
@@ -1058,22 +1059,22 @@ def submit():
             error = _('"On behalf of" needs one e-mail address.')
         if error:
             flash(error, 'danger')
-            return render_template('submit.html', customer=customer, customers=customers, employees=employees,
+            return render_template('submit.html', contact=contact, contacts=contacts, employees=employees,
                                    domain_projects=inbound._domain_projects() if is_staff else {},
-                                   customer_projects=customer_projects,
+                                   contact_projects=contact_projects,
                                    all_projects=all_projects)
-        # Staff choose the project; a customer's only project follows from the
+        # Staff choose the project; a contact's only project follows from the
         # membership that staff set up. Nothing else assigns one.
-        group_id = None
-        raw = request.form.get('group_id', '').strip()
+        project_id = None
+        raw = request.form.get('project_id', '').strip()
         if is_staff and raw.isdecimal():
-            group_id = int(raw)
-        elif customer and not current_user.is_authenticated and len(customer_projects) == 1:
-            group_id = customer_projects[0].id
+            project_id = int(raw)
+        elif contact and not current_user.is_authenticated and len(contact_projects) == 1:
+            project_id = contact_projects[0].id
         ticket = Ticket(submitter_email=email, subject=subject, body=body,
                         # not the language of the employee's screen
                         locale=inbound._ticket_locale(subject, body) if on_behalf else get_locale_selector(),
-                        group_id=group_id, is_internal=internal)
+                        project_id=project_id, is_internal=internal)
         db.session.add(ticket)
         db.session.commit()
         _draft_accepted('new')
@@ -1081,8 +1082,8 @@ def submit():
             submitter_display = mails.sender_name(email)
         elif current_user.is_authenticated:
             submitter_display = current_user.username
-        elif customer:
-            submitter_display = customer.name
+        elif contact:
+            submitter_display = contact.name
         else:
             submitter_display = email
         log_event(ticket, 'ticket_created', to_value=submitter_display,
@@ -1094,11 +1095,11 @@ def submit():
             mails.notify_submitter_confirmation(ticket)
         elif request.form.get('notify') == '1':
             # Asked for by the employee, so also while automatic mails are off
-            chosen = mails._customer_auto_mails_override.set(True)
+            chosen = mails._contact_auto_mails_override.set(True)
             try:
                 mails.notify_submitter_confirmation(ticket, opened_for_them=True)
             finally:
-                mails._customer_auto_mails_override.reset(chosen)
+                mails._contact_auto_mails_override.reset(chosen)
         told = mails.notify_responsible_new_ticket(
             ticket, current_user.id if current_user.is_authenticated else None)
         mails.notify_new_ticket_addresses(ticket, skip=told)
@@ -1113,42 +1114,42 @@ def submit():
             'success'
         )
         return redirect(url_for('submit'))
-    return render_template('submit.html', customer=customer, customers=customers, employees=employees,
-                           customer_projects=customer_projects,
+    return render_template('submit.html', contact=contact, contacts=contacts, employees=employees,
+                           contact_projects=contact_projects,
                            domain_projects=inbound._domain_projects() if is_staff else {},
                            all_projects=all_projects)
 
 
-def _customer_may_access(customer, ticket):
+def _contact_may_access(contact, ticket):
     """A contact sees the tickets they submitted and, where a project shares its
-    tickets, the tickets of that project: never those of other customers. A watch
+    tickets, the tickets of that project: never those of other contacts. A watch
     alone gives no access, so that no mistaken or old watch can open a ticket."""
     return not ticket.is_internal and bool(
-        customer.owns(ticket.submitter_email)
-        or (ticket.group_id and any(g.id == ticket.group_id for g in customer.shared_groups)))
+        contact.owns(ticket.submitter_email)
+        or (ticket.project_id and any(g.id == ticket.project_id for g in contact.shared_projects)))
 
 
-def _require_ticket_access(customer, ticket):
-    """403 for a logged-in customer who has nothing to do with the ticket. Without
+def _require_ticket_access(contact, ticket):
+    """403 for a logged-in contact who has nothing to do with the ticket. Without
     a login the token alone counts (PUBLIC_TICKETS); employees see everything."""
     if ticket.is_internal and not current_user.is_authenticated:
         abort(404)
-    if customer and not _customer_may_access(customer, ticket):
+    if contact and not _contact_may_access(contact, ticket):
         abort(403)
 
 
 def _is_own_ticket(ticket):
     """Whether the logged-in employee submitted the ticket, so that they may choose
     on the status page which side they reply on."""
-    return bool(current_user.is_authenticated and not session.get('view_as_customer_id')
+    return bool(current_user.is_authenticated and not session.get('view_as_contact_id')
                 and (current_user.email or '').lower() == ticket.submitter_email.lower())
 
 
 def _is_support_reply(ticket):
     """Whether a reply on the status page is one of the support team: from a
-    logged-in employee who does not look at the page as a customer. On their own
+    logged-in employee who does not look at the page as a contact. On their own
     ticket they are the submitter unless they switch to support (as=support)."""
-    if not current_user.is_authenticated or session.get('view_as_customer_id'):
+    if not current_user.is_authenticated or session.get('view_as_contact_id'):
         return False
     return not _is_own_ticket(ticket) or request.values.get('as') == 'support'
 
@@ -1156,35 +1157,35 @@ def _is_support_reply(ticket):
 @app.route('/status/<token>')
 def ticket_status(token):
     ticket = Ticket.query.filter_by(token=token).first_or_404()
-    customer = get_current_customer()
-    if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
+    contact = get_current_contact()
+    if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not contact:
         flash(_('Please log in to view your ticket.'), 'warning')
         return redirect(url_for('login', next=request.url))
-    _require_ticket_access(customer, ticket)
+    _require_ticket_access(contact, ticket)
     if ticket.status in ('resolved', 'closed'):
-        is_submitter = customer and customer.owns(ticket.submitter_email)
-        is_project_member = (customer and ticket.group and
-                             any(g.id == ticket.group_id for g in customer.shared_groups))
+        is_submitter = contact and contact.owns(ticket.submitter_email)
+        is_project_member = (contact and ticket.project and
+                             any(g.id == ticket.project_id for g in contact.shared_projects))
         if not (is_submitter or is_project_member or current_user.is_authenticated):
             return render_template('ticket_closed.html', ticket=ticket), 410
     thread = ticket.messages.filter(
-        db.or_(Message.is_customer_visible == True, Message.is_customer_reply == True)
+        db.or_(Message.is_contact_visible == True, Message.is_contact_reply == True)
     ).all()
-    submitter_customer = mails._customer_by_email(ticket.submitter_email)
-    submitter_employee = None if submitter_customer else Employee.query.filter(
+    submitter_contact = mails._contact_by_email(ticket.submitter_email)
+    submitter_employee = None if submitter_contact else Employee.query.filter(
         Employee.email.ilike(ticket.submitter_email)).first()
     is_submitter = (
-        (customer and customer.owns(ticket.submitter_email)) or
-        (not customer and not current_user.is_authenticated)
+        (contact and contact.owns(ticket.submitter_email)) or
+        (not contact and not current_user.is_authenticated)
     )
-    watching = bool(customer and TicketWatch.query.filter_by(
-        ticket_id=ticket.id, customer_id=customer.id).first())
+    watching = bool(contact and TicketWatch.query.filter_by(
+        ticket_id=ticket.id, contact_id=contact.id).first())
     return render_template('ticket_status.html', ticket=ticket, messages=thread,
-                           may_edit=_customer_may_edit(customer, ticket),
+                           may_edit=_contact_may_edit(contact, ticket),
                            watching=watching,
-                           can_watch=watching or _may_watch(customer, ticket),
-                           current_customer=customer,
-                           submitter_customer=submitter_customer,
+                           can_watch=watching or _may_watch(contact, ticket),
+                           current_contact=contact,
+                           submitter_contact=submitter_contact,
                            submitter_employee=submitter_employee,
                            is_submitter=is_submitter,
                            support_reply=_is_support_reply(ticket),
@@ -1192,56 +1193,56 @@ def ticket_status(token):
                            ai_assistant=_ai_available() and _is_support_reply(ticket))
 
 
-def _may_watch(customer, ticket):
-    """Customers may watch the tickets of others in projects which share them."""
-    return bool(customer
+def _may_watch(contact, ticket):
+    """Contacts may watch the tickets of others in projects which share them."""
+    return bool(contact
                 and not ticket.is_internal
-                and not customer.owns(ticket.submitter_email)
-                and any(g.id == ticket.group_id for g in customer.shared_groups))
+                and not contact.owns(ticket.submitter_email)
+                and any(g.id == ticket.project_id for g in contact.shared_projects))
 
 
-def _drop_customer_watches(**which):
-    """Forget watches of customers who are no longer in the ticket's project:
-    a watch alone gives access. ``which`` is customer_id or ticket_id."""
+def _drop_contact_watches(**which):
+    """Forget watches of contacts who are no longer in the ticket's project:
+    a watch alone gives access. ``which`` is contact_id or ticket_id."""
     for watch in TicketWatch.query.filter_by(**which).filter(
-            TicketWatch.customer_id.isnot(None)).all():
+            TicketWatch.contact_id.isnot(None)).all():
         ticket = db.session.get(Ticket, watch.ticket_id)
-        if not any(g.id == ticket.group_id for g in watch.customer.groups):
+        if not any(g.id == ticket.project_id for g in watch.contact.projects):
             db.session.delete(watch)
 
 
 @app.route('/status/<token>/watch', methods=['POST'])
-def customer_watch(token):
-    customer = get_current_customer()
-    if not customer:
+def contact_watch(token):
+    contact = get_current_contact()
+    if not contact:
         return redirect(url_for('login'))
     ticket = Ticket.query.filter_by(token=token).first_or_404()
-    watch = TicketWatch.query.filter_by(ticket_id=ticket.id, customer_id=customer.id).first()
+    watch = TicketWatch.query.filter_by(ticket_id=ticket.id, contact_id=contact.id).first()
     # What the button showed, so that a repeated click does not undo itself
     if request.form.get('watch') != '1':
         if watch:
             db.session.delete(watch)
             db.session.commit()
         flash(_('You are no longer watching this ticket.'), 'info')
-        if not _customer_may_access(customer, ticket):
-            return redirect(url_for('customer_dashboard'))
+        if not _contact_may_access(contact, ticket):
+            return redirect(url_for('contact_dashboard'))
     else:
-        if not _may_watch(customer, ticket):
+        if not _may_watch(contact, ticket):
             abort(403)
         if not watch:
-            db.session.add(TicketWatch(ticket_id=ticket.id, customer_id=customer.id))
+            db.session.add(TicketWatch(ticket_id=ticket.id, contact_id=contact.id))
             db.session.commit()
         flash(_('You are now watching this ticket.'), 'success')
     return redirect(url_for('ticket_status', token=token))
 
 
 @app.route('/status/<token>/reply', methods=['POST'])
-def customer_reply(token):
-    customer = get_current_customer()
-    if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
+def contact_reply(token):
+    contact = get_current_contact()
+    if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not contact:
         return redirect(url_for('login'))
     ticket = Ticket.query.filter_by(token=token).first_or_404()
-    _require_ticket_access(customer, ticket)
+    _require_ticket_access(contact, ticket)
     if ticket.status in ('resolved', 'closed'):
         flash(_('This ticket is %(status)s \u2014 replies are disabled.',
                 status=status_label(ticket.status)), 'warning')
@@ -1257,11 +1258,11 @@ def customer_reply(token):
         role = {'as': 'support'} if _is_own_ticket(ticket) else {}
         return redirect(url_for('ticket_status', token=token, **role))
     msg = Message(ticket_id=ticket.id, employee_id=None, body=body,
-                  is_customer_visible=False, is_customer_reply=True,
-                  sender_email=customer.email.strip().lower() if customer else None)
+                  is_contact_visible=False, is_contact_reply=True,
+                  sender_email=contact.email.strip().lower() if contact else None)
     db.session.add(msg)
     ticket.updated_at = datetime.utcnow()
-    log_event(ticket, 'customer_reply')
+    log_event(ticket, 'contact_reply')
     db.session.flush()  # get msg.id before file save
 
     f = request.files.get('file')
@@ -1281,19 +1282,19 @@ def customer_reply(token):
             db.session.add(attachment)
         except Exception as e:
             db.session.rollback()
-            app.logger.warning(f'Customer file upload failed: {e}')
+            app.logger.warning(f'Contact file upload failed: {e}')
             flash(_('File upload failed.'), 'danger')
             return redirect(url_for('ticket_status', token=token))
 
     db.session.commit()
     _draft_accepted(f'reply:{token}')
-    told = mails.notify_assignee_customer_reply(ticket, msg)
+    told = mails.notify_assignee_contact_reply(ticket, msg)
     mails.notify_watchers(
         ticket,
         **mails._watcher_mail(ticket, 'reply', msg),
         silent=True,
-        skip=[*(told or []), *([customer.email] if customer else [])],
-        **inbound._customer_copy(msg),
+        skip=[*(told or []), *([contact.email] if contact else [])],
+        **inbound._contact_copy(msg),
     )
     mails.notify_submitter_of_reply(ticket, msg)
     flash(_('Your reply has been sent.'), 'success')
@@ -1301,15 +1302,15 @@ def customer_reply(token):
 
 
 @app.route('/status/<token>/resolve', methods=['POST'])
-def customer_resolve(token):
-    customer = get_current_customer()
-    if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not customer:
+def contact_resolve(token):
+    contact = get_current_contact()
+    if not app.config['PUBLIC_TICKETS'] and not current_user.is_authenticated and not contact:
         return redirect(url_for('login'))
     ticket = Ticket.query.filter_by(token=token).first_or_404()
     # Only the submitter may resolve their own ticket
-    if not customer or not customer.owns(ticket.submitter_email):
+    if not contact or not contact.owns(ticket.submitter_email):
         abort(403)
-    _require_ticket_access(customer, ticket)
+    _require_ticket_access(contact, ticket)
     if ticket.status in ('resolved', 'closed'):
         return redirect(url_for('ticket_status', token=token))
     old_status = ticket.status
@@ -1326,14 +1327,14 @@ def rate_ticket(token):
     ticket = Ticket.query.filter_by(token=token).first_or_404()
     if ticket.status not in ('resolved', 'closed'):
         abort(400)
-    customer = get_current_customer()
+    contact = get_current_contact()
     is_submitter = (
-        (customer and customer.owns(ticket.submitter_email)) or
-        (not customer and not current_user.is_authenticated)
+        (contact and contact.owns(ticket.submitter_email)) or
+        (not contact and not current_user.is_authenticated)
     )
     if not is_submitter:
         abort(403)
-    _require_ticket_access(customer, ticket)
+    _require_ticket_access(contact, ticket)
     if ticket.satisfaction_rating is not None:
         flash(_('You have already rated this ticket.'), 'info')
         return redirect(url_for('ticket_status', token=token))
@@ -1361,8 +1362,8 @@ def rate_ticket(token):
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
-    if get_current_customer():
-        return redirect(url_for('customer_dashboard'))
+    if get_current_contact():
+        return redirect(url_for('contact_dashboard'))
     if request.method == 'POST':
         email = request.form.get('email', '').strip()
         password = request.form.get('password', '')
@@ -1370,13 +1371,13 @@ def login():
         emp = Employee.query.filter(Employee.email.ilike(email)).first()
         if emp and emp.is_active and emp.check_password(password):
             login_user(emp, remember=request.form.get('remember') == 'on')
-            session.pop('customer_id', None)
+            session.pop('contact_id', None)
             return redirect(_safe_next(url_for('dashboard')))
-        # Try customer by email
-        customer = Customer.query.filter(Customer.email.ilike(email)).first()
-        if customer and customer.is_active and customer.check_password(password):
-            session['customer_id'] = customer.id
-            return redirect(_safe_next(url_for('customer_dashboard')))
+        # Try contact by email
+        contact = Contact.query.filter(Contact.email.ilike(email)).first()
+        if contact and contact.is_active and contact.check_password(password):
+            session['contact_id'] = contact.id
+            return redirect(_safe_next(url_for('contact_dashboard')))
         flash(_('Invalid credentials or account disabled.'), 'danger')
     return render_template('login.html')
 
@@ -1426,24 +1427,24 @@ def auth_github_callback():
     emp = Employee.query.filter_by(github_id=github_id).first()
     if emp and emp.is_active:
         login_user(emp)
-        session.pop('customer_id', None)
+        session.pop('contact_id', None)
         return redirect(url_for('dashboard'))
     flash(_('No employee account linked to this GitHub account.'), 'danger')
     return redirect(url_for('login'))
 
 
 # ---------------------------------------------------------------------------
-# Customer auth + portal
+# Contact auth + portal
 # ---------------------------------------------------------------------------
 
-@app.route('/customer/login')
-def customer_login():
+@app.route('/contact/login')
+def contact_login():
     return redirect(url_for('login', **request.args))
 
 
-@app.route('/customer/logout')
-def customer_logout():
-    session.pop('customer_id', None)
+@app.route('/contact/logout')
+def contact_logout():
+    session.pop('contact_id', None)
     return redirect(url_for('submit'))
 
 
@@ -1458,42 +1459,43 @@ def _past_last_page(pagination):
     return redirect(f'{request.script_root}{request.path}?{urlencode(args, doseq=True)}')
 
 
-@app.route('/customer/dashboard')
-@customer_required
-def customer_dashboard():
-    customer = get_current_customer()
+@app.route('/contact/dashboard')
+@contact_required
+def contact_dashboard():
+    contact = get_current_contact()
 
     view          = request.args.get('view', 'all')
-    if view not in ('all', 'awaiting', 'closed', 'groups'):
+    view          = 'projects' if view == 'groups' else view    # earlier links
+    if view not in ('all', 'awaiting', 'closed', 'projects'):
         view = 'all'
     status_filter = request.args.get('status', '')
     if 'show_closed' in request.args:
         show_closed = request.args.get('show_closed', '') == '1'
-        session['customer_show_closed'] = show_closed
+        session['contact_show_closed'] = show_closed
     else:
-        show_closed = session.get('customer_show_closed', False)
+        show_closed = session.get('contact_show_closed', False)
     if status_filter in ('active', 'all'):
         show_closed = status_filter == 'all'
         status_filter = ''
         if request.args.get('remember') == '1':
-            session['customer_show_closed'] = show_closed
+            session['contact_show_closed'] = show_closed
     q             = request.args.get('q', '').strip()
     project_id    = request.args.get('project_id', type=int)
 
-    customer_group_ids = [g.id for g in customer.shared_groups]
+    contact_project_ids = [g.id for g in contact.shared_projects]
 
-    # Always base own-ticket queries on the customer's email (for stats + awaiting)
-    own = db.and_(Ticket.submitter_email.in_(customer.all_emails),
+    # Always base own-ticket queries on the contact's email (for stats + awaiting)
+    own = db.and_(Ticket.submitter_email.in_(contact.all_emails),
                   Ticket.is_internal.is_(False))
     own_base = Ticket.query.filter(own)
 
-    # Tickets where the last customer-visible message is from support (not the customer)
+    # Tickets where the last contact-visible message is from support (not the contact)
     cust_ticket_ids_sq = db.session.query(Ticket.id).filter(
         own
     )
     latest_msg_sq = (
         db.session.query(Message.ticket_id, db.func.max(Message.created_at).label('latest'))
-        .filter(db.or_(Message.is_customer_visible == True, Message.is_customer_reply == True),
+        .filter(db.or_(Message.is_contact_visible == True, Message.is_contact_reply == True),
                 Message.ticket_id.in_(cust_ticket_ids_sq))
         .group_by(Message.ticket_id)
         .subquery()
@@ -1504,17 +1506,17 @@ def customer_dashboard():
             Message.ticket_id == latest_msg_sq.c.ticket_id,
             Message.created_at == latest_msg_sq.c.latest,
         ))
-        .filter(Message.is_customer_reply == False)
+        .filter(Message.is_contact_reply == False)
     )
 
-    # Choose list base: own tickets or group tickets
-    if view == 'groups' and customer_group_ids:
-        if project_id and project_id in customer_group_ids:
-            list_base = Ticket.query.filter(Ticket.group_id == project_id)
+    # Choose list base: own tickets or project tickets
+    if view == 'projects' and contact_project_ids:
+        if project_id and project_id in contact_project_ids:
+            list_base = Ticket.query.filter(Ticket.project_id == project_id)
         else:
             project_id = None  # ignore invalid project_id
-            list_base = Ticket.query.filter(Ticket.group_id.in_(customer_group_ids))
-    elif view == 'groups':
+            list_base = Ticket.query.filter(Ticket.project_id.in_(contact_project_ids))
+    elif view == 'projects':
         list_base = Ticket.query.filter(db.false())
     else:
         list_base = own_base
@@ -1570,7 +1572,7 @@ def customer_dashboard():
                           awaiting.filter(Message.ticket_id.in_(_page_ticket_ids))}
     ticket_meta = {
         t.id: {
-            'reply_count':    t.messages.filter_by(is_customer_visible=True).count(),
+            'reply_count':    t.messages.filter_by(is_contact_visible=True).count(),
             'awaiting_reply': t.id in awaiting_reply_ids,
             'has_attachment': t.id in _att_ids,
         }
@@ -1578,19 +1580,19 @@ def customer_dashboard():
     }
 
     # Build submitter name map for project-tab tickets (email → display name)
-    if view == 'groups' and tickets:
+    if view == 'projects' and tickets:
         _submitter_emails = {t.submitter_email.lower() for t in tickets}
-        _cust_map = {e: c.name for e, c in mails._customer_map(_submitter_emails).items()}
+        _cust_map = {e: c.name for e, c in mails._contact_map(_submitter_emails).items()}
         _emp_map  = {e.email.lower(): e.username for e in Employee.query.filter(
             db.func.lower(Employee.email).in_(list(_submitter_emails))).all()}
         submitter_map = {e: _cust_map.get(e) or _emp_map.get(e) for e in _submitter_emails}
     else:
         submitter_map = {}
 
-    recent_events = mails._customer_events(own_base.with_entities(Ticket.id))
+    recent_events = mails._contact_events(own_base.with_entities(Ticket.id))
 
-    return render_template('customer/dashboard.html',
-                           customer=customer,
+    return render_template('contact/dashboard.html',
+                           contact=contact,
                            tickets=tickets,
                            pagination=pagination, per_page=per_page,
                            ticket_meta=ticket_meta,
@@ -1603,23 +1605,23 @@ def customer_dashboard():
                            hide_closed=hide_closed,
                            show_closed=show_closed,
                            awaiting_reply_ids=awaiting_reply_ids,
-                           customer_group_ids=customer_group_ids,
-                           customer_groups=customer.shared_groups,
+                           contact_project_ids=contact_project_ids,
+                           contact_projects=contact.shared_projects,
                            project_id=project_id,
                            submitter_map=submitter_map)
 
 
-@app.route('/customer/uploads/<int:ticket_id>/<filename>')
-@customer_required
-def serve_attachment_customer(ticket_id, filename):
-    customer = get_current_customer()
+@app.route('/contact/uploads/<int:ticket_id>/<filename>')
+@contact_required
+def serve_attachment_contact(ticket_id, filename):
+    contact = get_current_contact()
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
-    if not _customer_may_access(customer, ticket):
+    if not _contact_may_access(contact, ticket):
         abort(403)
     att = Attachment.query.filter_by(ticket_id=ticket_id, filename=filename).first_or_404()
-    # Customers get what the conversation shows, not the files of internal notes
-    if att.message and not (att.message.is_customer_visible
-                                        or att.message.is_customer_reply):
+    # Contacts get what the conversation shows, not the files of internal notes
+    if att.message and not (att.message.is_contact_visible
+                                        or att.message.is_contact_reply):
         abort(403)
     return _send_attachment(ticket_id, filename, att.original_filename)
 
@@ -1628,43 +1630,43 @@ def serve_attachment_customer(ticket_id, filename):
 # Manager routes
 # ---------------------------------------------------------------------------
 
-def _resolve_groups(group_ids, new_name):
-    """Return a list of Group objects from selected IDs + optional new name."""
-    selected = Group.query.filter(Group.id.in_(group_ids)).all() if group_ids else []
+def _resolve_projects(project_ids, new_name):
+    """Return a list of Project objects from selected IDs + optional new name."""
+    selected = Project.query.filter(Project.id.in_(project_ids)).all() if project_ids else []
     if new_name:
-        existing = Group.query.filter(Group.name.ilike(new_name)).first()
+        existing = Project.query.filter(Project.name.ilike(new_name)).first()
         if existing:
             if existing not in selected:
                 selected.append(existing)
         else:
-            grp = Group(name=new_name)
+            grp = Project(name=new_name)
             db.session.add(grp)
             db.session.flush()
             selected.append(grp)
     return selected
 
 
-def _email_taken_by_other(email, exclude_employee_id=None, exclude_customer_id=None):
-    """Return True if ``email`` is already used by any employee or customer
+def _email_taken_by_other(email, exclude_employee_id=None, exclude_contact_id=None):
+    """Return True if ``email`` is already used by any employee or contact
     other than the optionally excluded record (used when editing)."""
     emp_q = Employee.query.filter(Employee.email.ilike(email))
     if exclude_employee_id:
         emp_q = emp_q.filter(Employee.id != exclude_employee_id)
     if emp_q.first():
         return True
-    cust_q = Customer.query.filter(Customer.email.ilike(email))
-    if exclude_customer_id:
-        cust_q = cust_q.filter(Customer.id != exclude_customer_id)
+    cust_q = Contact.query.filter(Contact.email.ilike(email))
+    if exclude_contact_id:
+        cust_q = cust_q.filter(Contact.id != exclude_contact_id)
     if cust_q.first():
         return True
-    other_q = CustomerEmail.query.filter_by(email=email.strip().lower())
-    if exclude_customer_id:
-        other_q = other_q.filter(CustomerEmail.customer_id != exclude_customer_id)
+    other_q = ContactEmail.query.filter_by(email=email.strip().lower())
+    if exclude_contact_id:
+        other_q = other_q.filter(ContactEmail.contact_id != exclude_contact_id)
     return other_q.first() is not None
 
 
-def _other_emails(text, main, customer_id=None):
-    """The further addresses typed into the customer form: (addresses, None),
+def _other_emails(text, main, contact_id=None):
+    """The further addresses typed into the contact form: (addresses, None),
     or (None, the first one which cannot be used)."""
     addresses = []
     for value in re.split(r'[\s,;]+', (text or '').lower()):
@@ -1672,23 +1674,23 @@ def _other_emails(text, main, customer_id=None):
             continue
         if (not re.fullmatch(r'[^@<>()"]+@[^@<>()"]+\.[^@<>()"]+', value) or len(value) > 120
                 or _is_own_address(value)
-                or _email_taken_by_other(value, exclude_customer_id=customer_id)):
+                or _email_taken_by_other(value, exclude_contact_id=contact_id)):
             return None, value
         addresses.append(value)
     return addresses, None
 
 
-def _set_other_emails(customer, addresses):
+def _set_other_emails(contact, addresses):
     # Unchanged rows are kept: a new row for the same address would clash
-    rows = {row.email: row for row in customer.other_emails}
-    customer.other_emails = [rows.get(a) or CustomerEmail(email=a) for a in addresses]
+    rows = {row.email: row for row in contact.other_emails}
+    contact.other_emails = [rows.get(a) or ContactEmail(email=a) for a in addresses]
 
 
-def _delete_customer_record(customer):
-    """Delete a customer together with the rows that reference them."""
-    TicketWatch.query.filter_by(customer_id=customer.id).delete()
-    customer.groups.clear()
-    db.session.delete(customer)
+def _delete_contact_record(contact):
+    """Delete a contact together with the rows that reference them."""
+    TicketWatch.query.filter_by(contact_id=contact.id).delete()
+    contact.projects.clear()
+    db.session.delete(contact)
 
 
 def _delete_employee_record(emp):
@@ -1698,14 +1700,14 @@ def _delete_employee_record(emp):
     TicketWatch.query.filter_by(employee_id=emp.id).delete()
     emp.responsible_projects.clear()
     Assignment.query.filter_by(employee_id=emp.id).delete()
-    Customer.query.filter_by(created_by_id=emp.id).update({'created_by_id': None})
+    Contact.query.filter_by(created_by_id=emp.id).update({'created_by_id': None})
     db.session.delete(emp)
 
 
-@app.route('/manager/customers', methods=['GET', 'POST'])
+@app.route('/manager/contacts', methods=['GET', 'POST'])
 @login_required
 @manager_required
-def manager_customers():
+def manager_contacts():
     if request.method == 'POST':
         name  = request.form.get('name', '').strip()
         email = request.form.get('email', '').strip()
@@ -1717,156 +1719,156 @@ def manager_customers():
             others, unusable = _other_emails(request.form.get('other_emails'), email)
             if unusable:
                 flash(_('This further address cannot be used: %(email)s', email=unusable), 'danger')
-                return redirect(url_for('manager_customers'))
-            customer = Customer(name=name, email=email, created_by_id=current_user.id)
-            _set_other_emails(customer, others)
-            customer.set_password(secrets.token_hex(32))
-            customer.groups = _resolve_groups(
-                request.form.getlist('group_ids', type=int),
-                request.form.get('new_group', '').strip(),
+                return redirect(url_for('manager_contacts'))
+            contact = Contact(name=name, email=email, created_by_id=current_user.id)
+            _set_other_emails(contact, others)
+            contact.set_password(secrets.token_hex(32))
+            contact.projects = _resolve_projects(
+                request.form.getlist('project_ids', type=int),
+                request.form.get('new_project', '').strip(),
             )
-            db.session.add(customer)
+            db.session.add(contact)
             db.session.commit()
-            token = mails._invite_token(customer)
-            mails._mail_invitation(customer, external_url('setup_password', token=token))
+            token = mails._invite_token(contact)
+            mails._mail_invitation(contact, external_url('setup_password', token=token))
             flash(_('A setup link has been sent to %(email)s.', email=email), 'success')
-        return redirect(url_for('manager_customers'))
-    customers  = (Customer.query.options(selectinload(Customer.groups),
-                                         selectinload(Customer.other_emails))
-                  .order_by(Customer.created_at.desc()).all())
-    all_groups = Group.query.order_by(Group.name).all()
-    counted = dict(db.session.query(Ticket.group_id, db.func.count(Ticket.id))
-                             .group_by(Ticket.group_id).all())
-    group_ticket_counts = {g.id: counted.get(g.id, 0) for g in all_groups}
-    return render_template('manager/customers.html', customers=customers,
-                           all_groups=all_groups, group_ticket_counts=group_ticket_counts,
+        return redirect(url_for('manager_contacts'))
+    contacts  = (Contact.query.options(selectinload(Contact.projects),
+                                         selectinload(Contact.other_emails))
+                  .order_by(Contact.created_at.desc()).all())
+    all_projects = Project.query.order_by(Project.name).all()
+    counted = dict(db.session.query(Ticket.project_id, db.func.count(Ticket.id))
+                             .group_by(Ticket.project_id).all())
+    project_ticket_counts = {g.id: counted.get(g.id, 0) for g in all_projects}
+    return render_template('manager/contacts.html', contacts=contacts,
+                           all_projects=all_projects, project_ticket_counts=project_ticket_counts,
                            domain_projects=inbound._domain_projects())
 
 
-@app.route('/manager/customers/invite', methods=['POST'])
+@app.route('/manager/contacts/invite', methods=['POST'])
 @login_required
 @manager_required
-def invite_customers():
+def invite_contacts():
     ids = request.form.getlist('ids', type=int)
-    customers = Customer.query.filter(Customer.id.in_(ids), Customer.is_active.is_(True)).all()
-    invites = [(c.id, mails._invite_token(c)) for c in customers if c.can_be_invited]
+    contacts = Contact.query.filter(Contact.id.in_(ids), Contact.is_active.is_(True)).all()
+    invites = [(c.id, mails._invite_token(c)) for c in contacts if c.can_be_invited]
     if not invites:
-        flash(_('No customer selected who still needs an invitation.'), 'warning')
+        flash(_('No contact selected who still needs an invitation.'), 'warning')
     else:
         # in the background: many mails take longer than a request may
         threading.Thread(target=mails._send_invitations, args=(invites, request.host_url),
                          daemon=True).start()
-        flash(_('Invitations to %(n)d customers are being sent.', n=len(invites)), 'success')
-    return redirect(url_for('manager_customers'))
+        flash(_('Invitations to %(n)d contacts are being sent.', n=len(invites)), 'success')
+    return redirect(url_for('manager_contacts'))
 
 
-@app.route('/manager/customers/<int:cust_id>/toggle', methods=['POST'])
+@app.route('/manager/contacts/<int:cust_id>/toggle', methods=['POST'])
 @login_required
 @manager_required
-def toggle_customer(cust_id):
-    customer = db.session.get(Customer, cust_id) or abort(404)
-    customer.is_active = not customer.is_active
+def toggle_contact(cust_id):
+    contact = db.session.get(Contact, cust_id) or abort(404)
+    contact.is_active = not contact.is_active
     db.session.commit()
-    if customer.is_active:
-        flash(_('Customer "%(name)s" activated.', name=customer.name), 'success')
+    if contact.is_active:
+        flash(_('Contact "%(name)s" activated.', name=contact.name), 'success')
     else:
-        flash(_('Customer "%(name)s" deactivated.', name=customer.name), 'success')
-    return redirect(url_for('manager_customers'))
+        flash(_('Contact "%(name)s" deactivated.', name=contact.name), 'success')
+    return redirect(url_for('manager_contacts'))
 
 
-@app.route('/manager/customers/<int:cust_id>/delete', methods=['POST'])
+@app.route('/manager/contacts/<int:cust_id>/delete', methods=['POST'])
 @login_required
 @manager_required
-def delete_customer(cust_id):
-    customer = db.session.get(Customer, cust_id) or abort(404)
-    name = customer.name
-    _delete_customer_record(customer)
+def delete_contact(cust_id):
+    contact = db.session.get(Contact, cust_id) or abort(404)
+    name = contact.name
+    _delete_contact_record(contact)
     db.session.commit()
-    flash(_('Customer "%(name)s" deleted.', name=name), 'success')
-    return redirect(url_for('manager_customers'))
+    flash(_('Contact "%(name)s" deleted.', name=name), 'success')
+    return redirect(url_for('manager_contacts'))
 
 
-@app.route('/admin/customers/delete-bulk', methods=['POST'])
+@app.route('/admin/contacts/delete-bulk', methods=['POST'])
 @login_required
 @admin_required
-def admin_customers_delete_bulk():
+def admin_contacts_delete_bulk():
     ids = {int(x) for x in request.form.getlist('ids') if x.isdecimal()}
     if not ids:
-        flash(_('No customers selected.'), 'warning')
-        return redirect(url_for('manager_customers'))
+        flash(_('No contacts selected.'), 'warning')
+        return redirect(url_for('manager_contacts'))
     deleted = 0
-    for cust in Customer.query.filter(Customer.id.in_(ids)).all():
-        _delete_customer_record(cust)
+    for cust in Contact.query.filter(Contact.id.in_(ids)).all():
+        _delete_contact_record(cust)
         deleted += 1
     db.session.commit()
-    flash(_('%(n)d customer(s) deleted.', n=deleted), 'success')
-    return redirect(url_for('manager_customers'))
+    flash(_('%(n)d contact(s) deleted.', n=deleted), 'success')
+    return redirect(url_for('manager_contacts'))
 
 
-@app.route('/manager/groups/create', methods=['POST'])
+@app.route('/manager/projects/create', methods=['POST'])
 @login_required
 @manager_required
-def create_group():
+def create_project():
     name = request.form.get('name', '').strip()
     if not name:
         flash(_('Project name is required.'), 'danger')
-    elif Group.query.filter(Group.name.ilike(name)).first():
+    elif Project.query.filter(Project.name.ilike(name)).first():
         flash(_('A project named "%(name)s" already exists.', name=name), 'warning')
     else:
-        db.session.add(Group(name=name))
+        db.session.add(Project(name=name))
         db.session.commit()
         flash(_('Project "%(name)s" created.', name=name), 'success')
-    return redirect(url_for('manager_customers'))
+    return redirect(url_for('manager_contacts'))
 
 
-@app.route('/manager/groups/<int:group_id>/sharing', methods=['POST'])
+@app.route('/manager/projects/<int:project_id>/sharing', methods=['POST'])
 @login_required
 @manager_required
-def share_group_tickets(group_id):
-    grp = db.session.get(Group, group_id) or abort(404)
+def share_project_tickets(project_id):
+    grp = db.session.get(Project, project_id) or abort(404)
     grp.shared_tickets = request.form.get('shared') == '1'
     if not grp.shared_tickets:
-        # A watch alone gives access, so those of customers end with the sharing
+        # A watch alone gives access, so those of contacts end with the sharing
         for watch in TicketWatch.query.join(Ticket).filter(
-                Ticket.group_id == grp.id, TicketWatch.customer_id.isnot(None)).all():
+                Ticket.project_id == grp.id, TicketWatch.contact_id.isnot(None)).all():
             db.session.delete(watch)
     db.session.commit()
-    flash(_('Customers of "%(name)s" now see all its tickets.', name=grp.name)
+    flash(_('Contacts of "%(name)s" now see all its tickets.', name=grp.name)
           if grp.shared_tickets else
-          _('Customers of "%(name)s" now see only their own tickets.', name=grp.name), 'success')
-    return redirect(url_for('manager_customers'))
+          _('Contacts of "%(name)s" now see only their own tickets.', name=grp.name), 'success')
+    return redirect(url_for('manager_contacts'))
 
 
-@app.route('/manager/groups/delete-unused', methods=['POST'])
+@app.route('/manager/projects/delete-unused', methods=['POST'])
 @login_required
 @manager_required
-def delete_unused_groups():
-    unused = Group.query.filter(~Group.tickets.any()).all()
+def delete_unused_projects():
+    unused = Project.query.filter(~Project.tickets.any()).all()
     count = len(unused)
     for grp in unused:
-        MailDomain.query.filter_by(group_id=grp.id).update({'group_id': None})
+        MailDomain.query.filter_by(project_id=grp.id).update({'project_id': None})
         db.session.delete(grp)
     db.session.commit()
     flash(_('%(n)d unused project(s) deleted.', n=count), 'success')
-    return redirect(url_for('manager_customers'))
+    return redirect(url_for('manager_contacts'))
 
 
-@app.route('/manager/groups/<int:group_id>/delete', methods=['POST'])
+@app.route('/manager/projects/<int:project_id>/delete', methods=['POST'])
 @login_required
 @manager_required
-def delete_group(group_id):
-    grp = db.session.get(Group, group_id)
+def delete_project(project_id):
+    grp = db.session.get(Project, project_id)
     if not grp:
         abort(404)
     if grp.tickets.count() > 0:
         flash(_('Cannot delete project "%(name)s" because it has tickets assigned to it.', name=grp.name), 'danger')
-        return redirect(url_for('manager_customers'))
+        return redirect(url_for('manager_contacts'))
     name = grp.name
-    MailDomain.query.filter_by(group_id=grp.id).update({'group_id': None})
+    MailDomain.query.filter_by(project_id=grp.id).update({'project_id': None})
     db.session.delete(grp)
     db.session.commit()
     flash(_('Project "%(name)s" deleted.', name=name), 'success')
-    return redirect(url_for('manager_customers'))
+    return redirect(url_for('manager_contacts'))
 
 
 # ---------------------------------------------------------------------------
@@ -1881,20 +1883,20 @@ def toggle_heatmap():
     return redirect(url_for('dashboard'))
 
 
-# Value of the dashboard's "group" parameter for tickets without a project
+# Value of the dashboard's "project" parameter for tickets without a project
 NO_PROJECT = '__none__'
 
 
 def _thread_sizes(ticket_ids):
-    """{ticket id: (entries, of these from the customer)}; the description counts
-    as the first entry from the customer."""
+    """{ticket id: (entries, of these from the contact)}; the description counts
+    as the first entry from the contact."""
     sizes = {ticket_id: (1, 1) for ticket_id in ticket_ids}
-    rows = (db.session.query(Message.ticket_id, Message.is_customer_reply, db.func.count(Message.id))
+    rows = (db.session.query(Message.ticket_id, Message.is_contact_reply, db.func.count(Message.id))
             .filter(Message.ticket_id.in_(ticket_ids))
-            .group_by(Message.ticket_id, Message.is_customer_reply))
-    for ticket_id, from_customer, n in rows:
-        entries, customer = sizes[ticket_id]
-        sizes[ticket_id] = (entries + n, customer + (n if from_customer else 0))
+            .group_by(Message.ticket_id, Message.is_contact_reply))
+    for ticket_id, from_contact, n in rows:
+        entries, contact = sizes[ticket_id]
+        sizes[ticket_id] = (entries + n, contact + (n if from_contact else 0))
     return sizes
 
 
@@ -1906,11 +1908,11 @@ def _view_conditions():
     assigned_to_me = Ticket.id.in_(
         db.session.query(Assignment.ticket_id).filter(Assignment.employee_id == current_user.id))
     mine = db.or_(assigned_to_me, db.and_(
-        Ticket.group_id.in_(responsible_ids),
+        Ticket.project_id.in_(responsible_ids),
         ~Ticket.id.in_(db.session.query(Assignment.ticket_id))))
     explicit_ids = db.session.query(TicketWatch.ticket_id).filter(
         TicketWatch.employee_id == current_user.id)
-    watch_conditions = [Ticket.id.in_(explicit_ids), Ticket.group_id.in_(responsible_ids)]
+    watch_conditions = [Ticket.id.in_(explicit_ids), Ticket.project_id.in_(responsible_ids)]
     followed = db.or_(*watch_conditions, assigned_to_me)
     return responsible_ids, assigned_to_me, mine, watch_conditions, followed
 
@@ -1931,7 +1933,7 @@ def dashboard():
     unassigned_filter    = request.args.get('unassigned', '') == '1'
     resolved_week_filter = request.args.get('resolved_week', '') == '1'
     awaiting_filter      = request.args.get('awaiting', '') == '1'
-    group_filter         = request.args.get('group', '')
+    project_filter         = request.args.get('project', request.args.get('group', ''))
     assignee_filter      = request.args.get('assignee', type=int)
     if 'show_closed' in request.args:
         show_closed = request.args.get('show_closed', '') == '1'
@@ -1995,9 +1997,9 @@ def dashboard():
         query = query.filter(db.func.date(Ticket.created_at) == date_filter)
     responsible_ids, assigned_to_me, mine, watch_conditions, followed = _view_conditions()
 
-    # Tickets where the most recent message is a customer reply (needs a response)
-    def last_is_customers(tickets):
-        """Those of ``tickets`` (ids) whose latest message is a customer reply."""
+    # Tickets where the most recent message is a contact reply (needs a response)
+    def last_is_contacts(tickets):
+        """Those of ``tickets`` (ids) whose latest message is a contact reply."""
         latest = (db.session.query(Message.ticket_id,
                                    db.func.max(Message.created_at).label('latest'))
                   .filter(Message.ticket_id.in_(tickets))
@@ -2005,11 +2007,11 @@ def dashboard():
         return (db.session.query(Message.ticket_id)
                 .join(latest, db.and_(Message.ticket_id == latest.c.ticket_id,
                                       Message.created_at == latest.c.latest))
-                .filter(Message.is_customer_reply == True))
+                .filter(Message.is_contact_reply == True))
     # What the key figure and its filter count: replies on tickets still being worked on
     needs_reply = db.and_(
         Ticket.status.in_(['open', 'in_progress']),
-        Ticket.id.in_(last_is_customers(db.session.query(Ticket.id).filter(
+        Ticket.id.in_(last_is_contacts(db.session.query(Ticket.id).filter(
             Ticket.status.in_(['open', 'in_progress'])))))
     if awaiting_filter:
         query = query.filter(needs_reply)
@@ -2021,14 +2023,14 @@ def dashboard():
 
     # Tickets per project with every other filter applied, so that each number in
     # the project list equals the length of the list a click on it shows
-    project_counts = dict(query.with_entities(Ticket.group_id, db.func.count(Ticket.id))
-                               .group_by(Ticket.group_id).all())
-    if group_filter == NO_PROJECT:
-        query = query.filter(Ticket.group_id.is_(None))
-    elif group_filter:
-        grp = Group.query.filter_by(name=group_filter).first()
+    project_counts = dict(query.with_entities(Ticket.project_id, db.func.count(Ticket.id))
+                               .group_by(Ticket.project_id).all())
+    if project_filter == NO_PROJECT:
+        query = query.filter(Ticket.project_id.is_(None))
+    elif project_filter:
+        grp = Project.query.filter_by(name=project_filter).first()
         if grp:
-            query = query.filter(Ticket.group_id == grp.id)
+            query = query.filter(Ticket.project_id == grp.id)
 
     page     = request.args.get('page', 1, type=int)
     per_page = 25
@@ -2050,20 +2052,20 @@ def dashboard():
     # Rows marked with the eye icon (being the assignee alone does not count)
     watched_ids = {row[0] for row in db.session.query(Ticket.id)
                    .filter(Ticket.id.in_(ticket_ids), db.or_(*watch_conditions))}
-    awaiting_reply_ids = {row[0] for row in last_is_customers(ticket_ids)}
+    awaiting_reply_ids = {row[0] for row in last_is_contacts(ticket_ids)}
 
     # Build name lookups for the submitter column
     submitter_emails = [t.submitter_email.lower() for t in tickets]
     if submitter_emails:
-        customer_map = mails._customer_map(submitter_emails)
+        contact_map = mails._contact_map(submitter_emails)
         employee_map = {e.email.lower(): e for e in Employee.query.filter(
             db.func.lower(Employee.email).in_(submitter_emails)).all()}
     else:
-        customer_map = {}
+        contact_map = {}
         employee_map = {}
 
-    # Only groups that have at least one ticket assigned
-    groups = Group.query.filter(Group.tickets.any()).order_by(Group.name).all()
+    # Only projects that have at least one ticket assigned
+    projects = Project.query.filter(Project.tickets.any()).order_by(Project.name).all()
     assignable_employees = Employee.query.filter_by(is_active=True).order_by(Employee.username).all()
 
     if view == 'mine':
@@ -2090,9 +2092,9 @@ def dashboard():
             row[0].lower() for row in
             db.session.query(Ticket.submitter_email)
             .filter(Ticket.id.in_(event_ticket_ids)).all()
-        } - set(customer_map.keys()) - set(employee_map.keys())
+        } - set(contact_map.keys()) - set(employee_map.keys())
         if extra_emails:
-            customer_map.update(mails._customer_map(list(extra_emails)))
+            contact_map.update(mails._contact_map(list(extra_emails)))
             employee_map.update({e.email.lower(): e for e in Employee.query.filter(
                 db.func.lower(Employee.email).in_(list(extra_emails))).all()})
 
@@ -2191,14 +2193,14 @@ def dashboard():
                            unassigned_filter=unassigned_filter,
                            awaiting_filter=awaiting_filter,
                            resolved_week_filter=resolved_week_filter,
-                           group_filter=group_filter,
-                           groups=groups,
+                           project_filter=project_filter,
+                           projects=projects,
                            project_counts=project_counts, no_project=NO_PROJECT,
                            responsible_ids=responsible_ids,
                            assignee_filter=assignee_filter,
                            assignable_employees=assignable_employees,
                            show_closed=show_closed,
-                           customer_map=customer_map,
+                           contact_map=contact_map,
                            view=view, is_privileged=is_privileged,
                            status_choices=Ticket.STATUS_CHOICES,
                            recent_events=recent_events,
@@ -2222,9 +2224,9 @@ def search():
     date_from   = request.args.get('date_from', '')
     date_to     = request.args.get('date_to', '')
     assignee_id = request.args.get('assignee', '')
-    group_f     = request.args.get('group', '')
+    project_f     = request.args.get('project', request.args.get('group', ''))
 
-    performed = bool(q or status_f or date_from or date_to or assignee_id or group_f)
+    performed = bool(q or status_f or date_from or date_to or assignee_id or project_f)
 
     tickets    = []
     pagination = None
@@ -2276,10 +2278,10 @@ def search():
             except ValueError:
                 pass
 
-        if group_f:
-            grp = Group.query.filter_by(name=group_f).first()
+        if project_f:
+            grp = Project.query.filter_by(name=project_f).first()
             if grp:
-                query = query.filter(Ticket.group_id == grp.id)
+                query = query.filter(Ticket.project_id == grp.id)
 
         page     = request.args.get('page', 1, type=int)
         per_page = 25
@@ -2290,18 +2292,18 @@ def search():
         tickets = pagination.items
 
     submitter_emails = [t.submitter_email.lower() for t in tickets]
-    customer_map = mails._customer_map(submitter_emails) if submitter_emails else {}
+    contact_map = mails._contact_map(submitter_emails) if submitter_emails else {}
 
     employees = Employee.query.filter_by(is_active=True).order_by(Employee.username).all()
-    groups = Group.query.filter(Group.tickets.any()).order_by(Group.name).all()
+    projects = Project.query.filter(Project.tickets.any()).order_by(Project.name).all()
 
     return render_template('search.html',
                            tickets=tickets, pagination=pagination, per_page=25,
                            q=q, status_filter=status_f, date_from=date_from, date_to=date_to,
-                           assignee_id=assignee_id, group_filter=group_f,
-                           employees=employees, groups=groups,
+                           assignee_id=assignee_id, project_filter=project_f,
+                           employees=employees, projects=projects,
                            status_choices=Ticket.STATUS_CHOICES,
-                           customer_map=customer_map, performed=performed)
+                           contact_map=contact_map, performed=performed)
 
 
 def _sync_github_ref(ticket):
@@ -2363,10 +2365,10 @@ def _ticket_timeline(messages, events):
     unmatched = list(messages)
     items = [(m.created_at, 0, 'message', m) for m in messages]
     for ev in events:
-        if ev.event_type in ('message_added', 'customer_reply', 'email_received'):
-            from_customer = ev.event_type != 'message_added'
+        if ev.event_type in ('message_added', 'contact_reply', 'email_received'):
+            from_contact = ev.event_type != 'message_added'
             twin = next((m for m in unmatched
-                         if bool(m.is_customer_reply) == from_customer
+                         if bool(m.is_contact_reply) == from_contact
                          and abs((m.created_at - ev.created_at).total_seconds()) < 5), None)
             if twin:
                 unmatched.remove(twin)
@@ -2383,7 +2385,7 @@ def set_ticket_internal(ticket_id):
     internal = request.form.get('internal') == '1'
     if internal != ticket.is_internal:
         ticket.is_internal = internal
-        log_event(ticket, 'visibility', to_value='internal' if internal else 'customer',
+        log_event(ticket, 'visibility', to_value='internal' if internal else 'contact',
                   actor_id=current_user.id)
         db.session.commit()
     return redirect(url_for('ticket_detail', ticket_id=ticket.id))
@@ -2393,13 +2395,13 @@ def set_ticket_internal(ticket_id):
 def mantis_ticket(mantis_id):
     """Old MantisBT links: lead to the ticket with that number. Visitors log in
     first, so that counting through the numbers reveals nothing."""
-    customer = None if current_user.is_authenticated else get_current_customer()
-    if not current_user.is_authenticated and not customer:
+    contact = None if current_user.is_authenticated else get_current_contact()
+    if not current_user.is_authenticated and not contact:
         return redirect(url_for('login', next=request.path))
     ticket = Ticket.query.filter_by(mantis_id=mantis_id).order_by(Ticket.id).first_or_404()
     if current_user.is_authenticated:
         return redirect(url_for('ticket_detail', ticket_id=ticket.id))
-    if not _customer_may_access(customer, ticket):
+    if not _contact_may_access(contact, ticket):
         abort(404)
     return redirect(url_for('ticket_status', token=ticket.token))
 
@@ -2414,16 +2416,16 @@ def ticket_detail(ticket_id):
     events = ticket.events.all()
     is_watching = TicketWatch.query.filter_by(
         ticket_id=ticket_id, employee_id=current_user.id).first() is not None
-    submitter_customer = mails._customer_by_email(ticket.submitter_email)
-    submitter_employee = None if submitter_customer else Employee.query.filter(
+    submitter_contact = mails._contact_by_email(ticket.submitter_email)
+    submitter_employee = None if submitter_contact else Employee.query.filter(
         Employee.email.ilike(ticket.submitter_email)).first()
-    if submitter_customer and submitter_customer.groups:
-        groups = sorted(submitter_customer.groups, key=lambda g: g.name)
+    if submitter_contact and submitter_contact.projects:
+        projects = sorted(submitter_contact.projects, key=lambda g: g.name)
     else:
-        groups = Group.query.order_by(Group.name).all()
+        projects = Project.query.order_by(Project.name).all()
     watchers = TicketWatch.query.filter_by(ticket_id=ticket_id).all()
     watching_emp_ids  = {w.employee_id for w in watchers if w.employee_id}
-    watching_cust_ids = {w.customer_id for w in watchers if w.customer_id}
+    watching_cust_ids = {w.contact_id for w in watchers if w.contact_id}
     assignee_id = ticket.assignment.employee_id if ticket.assignment else None
     submitter_emp_id = submitter_employee.id if submitter_employee else None
     # Exclude already-watching, the assignee, and the submitter employee — all are
@@ -2434,38 +2436,38 @@ def ticket_detail(ticket_id):
         and e.id != assignee_id
         and e.id != submitter_emp_id
     ]
-    if ticket.group_id:
-        # Exclude already-watching customers and the ticket submitter (already notified
-        # directly and excluded from customer-watcher emails in notify_watchers)
-        addable_customers = [
-            c for c in ticket.group.customers
+    if ticket.project_id:
+        # Exclude already-watching contacts and the ticket submitter (already notified
+        # directly and excluded from contact-watcher emails in notify_watchers)
+        addable_contacts = [
+            c for c in ticket.project.contacts
             if c.is_active
             and c.id not in watching_cust_ids
-            and (not submitter_customer or c.id != submitter_customer.id)
+            and (not submitter_contact or c.id != submitter_contact.id)
         ]
-        addable_customers.sort(key=lambda c: c.name)
+        addable_contacts.sort(key=lambda c: c.name)
     else:
-        addable_customers = []
-    responsible = sorted((e.username for e in ticket.group.responsible_employees if e.is_active),
-                         key=str.lower) if ticket.group else []
+        addable_contacts = []
+    responsible = sorted((e.username for e in ticket.project.responsible_employees if e.is_active),
+                         key=str.lower) if ticket.project else []
     timeline = _ticket_timeline(ticket.messages.all(), events)
     return render_template('ticket.html', may_edit=_may_edit_ticket(ticket), responsible=responsible, timeline=timeline,
                            ticket=ticket, employees=employees,
                            status_choices=Ticket.STATUS_CHOICES, events=events,
                            is_watching=is_watching,
-                           submitter_customer=submitter_customer,
+                           submitter_contact=submitter_contact,
                            submitter_employee=submitter_employee,
-                           groups=groups,
+                           projects=projects,
                            watchers=watchers,
                            addable_employees=addable_employees,
-                           addable_customers=addable_customers)
+                           addable_contacts=addable_contacts)
 
 
 def _post_employee_message(ticket, body, is_visible, draft_form):
     """Store a message of the logged-in employee with the file of the request and
     send the mails. False if the file could not be saved; nothing is stored then."""
     msg = Message(ticket_id=ticket.id, employee_id=current_user.id,
-                  body=body, is_customer_visible=is_visible)
+                  body=body, is_contact_visible=is_visible)
     db.session.add(msg)
     ticket.updated_at = datetime.utcnow()
     db.session.flush()  # get msg.id before file save
@@ -2507,9 +2509,9 @@ def _post_employee_message(ticket, body, is_visible, draft_form):
         ticket,
         **mails._watcher_mail(ticket, 'message', msg),
         exclude_employee_id=current_user.id,
-        notify_customers=is_visible,
-        customer_extra_message=plain if is_visible else None,
-        customer_extra_html=body if is_visible else None,
+        notify_contacts=is_visible,
+        contact_extra_message=plain if is_visible else None,
+        contact_extra_html=body if is_visible else None,
         files=mail_files,
         author=author,
     )
@@ -2532,7 +2534,7 @@ def add_message(ticket_id):
     if not body or body == '<p><br></p>':
         flash(_('Message body cannot be empty.'), 'danger')
         return redirect(url_for('ticket_detail', ticket_id=ticket_id))
-    is_visible = request.form.get('is_customer_visible') == 'on'
+    is_visible = request.form.get('is_contact_visible') == 'on'
     if not _post_employee_message(ticket, body, is_visible, draft_form=f'ticket:{ticket.id}'):
         return redirect(url_for('ticket_detail', ticket_id=ticket_id))
     flash(_('Message added.'), 'success')
@@ -2567,7 +2569,7 @@ def delete_message(ticket_id, message_id):
 def edit_message(ticket_id, message_id):
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
     msg = db.session.get(Message, message_id) or abort(404)
-    if msg.ticket_id != ticket.id or msg.is_customer_reply or msg.employee_id != current_user.id:
+    if msg.ticket_id != ticket.id or msg.is_contact_reply or msg.employee_id != current_user.id:
         abort(403)
     body = request.form.get('body', '').strip()
     if not body or body == '<p><br></p>':
@@ -2586,7 +2588,7 @@ def edit_message(ticket_id, message_id):
 
 def _may_edit_ticket(ticket):
     """Employees may correct what they submitted themselves, also for somebody else."""
-    if not current_user.is_authenticated or get_current_customer():
+    if not current_user.is_authenticated or get_current_contact():
         return False
     return (ticket.submitter_email == (current_user.email or '').lower()
             or ticket.events.filter_by(event_type='ticket_created',
@@ -2619,24 +2621,24 @@ def edit_ticket(ticket_id):
     return redirect(url_for('ticket_detail', ticket_id=ticket_id))
 
 
-def _customer_may_edit(customer, ticket):
-    """Customers may correct their own ticket until the conversation has started."""
-    return bool(customer and not ticket.is_internal and customer.owns(ticket.submitter_email)
+def _contact_may_edit(contact, ticket):
+    """Contacts may correct their own ticket until the conversation has started."""
+    return bool(contact and not ticket.is_internal and contact.owns(ticket.submitter_email)
                 and ticket.status in ('open', 'in_progress')
-                # internal notes are no answer, the customer does not see them
-                and not ticket.messages.filter(db.or_(Message.is_customer_visible == True,
-                                                      Message.is_customer_reply == True)).first())
+                # internal notes are no answer, the contact does not see them
+                and not ticket.messages.filter(db.or_(Message.is_contact_visible == True,
+                                                      Message.is_contact_reply == True)).first())
 
 
 @app.route('/status/<token>/edit', methods=['POST'])
-def customer_edit(token):
+def contact_edit(token):
     ticket = Ticket.query.filter_by(token=token).first_or_404()
-    customer = get_current_customer()
+    contact = get_current_contact()
     # like resolving: the link alone is not enough, the submitter has to be logged in
-    if not customer or not customer.owns(ticket.submitter_email):
+    if not contact or not contact.owns(ticket.submitter_email):
         abort(403)
-    _require_ticket_access(customer, ticket)
-    if _customer_may_edit(customer, ticket):
+    _require_ticket_access(contact, ticket)
+    if _contact_may_edit(contact, ticket):
         _apply_ticket_edit(ticket, current_user.id if current_user.is_authenticated else None)
     else:     # e.g. answered while the form was open
         flash(_('This ticket can no longer be changed. Please send a reply instead.'), 'warning')
@@ -2668,11 +2670,11 @@ def change_status(ticket_id):
         choice = None
         mails.notify_submitter_update(ticket)
     elif choice == '1':       # also while automatic mails are off
-        chosen = mails._customer_auto_mails_override.set(True)
+        chosen = mails._contact_auto_mails_override.set(True)
         try:
             mails.notify_submitter_update(ticket)
         finally:
-            mails._customer_auto_mails_override.reset(chosen)
+            mails._contact_auto_mails_override.reset(chosen)
     mails.notify_watchers(
         ticket,
         **mails._watcher_mail(ticket, 'status'),
@@ -2746,36 +2748,36 @@ def take_ticket(ticket_id):
     return redirect(back)
 
 
-@app.route('/tickets/<int:ticket_id>/group', methods=['POST'])
+@app.route('/tickets/<int:ticket_id>/project', methods=['POST'])
 @login_required
-def set_ticket_group(ticket_id):
+def set_ticket_project(ticket_id):
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
-    submitter_cust = mails._customer_by_email(ticket.submitter_email)
-    allowed_ids = {g.id for g in submitter_cust.groups} if (submitter_cust and submitter_cust.groups) else None
-    old_group = ticket.group.name if ticket.group else None
-    group_id_raw = request.form.get('group_id', '').strip()
-    if group_id_raw and group_id_raw.isdecimal():
-        grp = db.session.get(Group, int(group_id_raw))
+    submitter_cust = mails._contact_by_email(ticket.submitter_email)
+    allowed_ids = {g.id for g in submitter_cust.projects} if (submitter_cust and submitter_cust.projects) else None
+    old_project = ticket.project.name if ticket.project else None
+    project_id_raw = request.form.get('project_id', '').strip()
+    if project_id_raw and project_id_raw.isdecimal():
+        grp = db.session.get(Project, int(project_id_raw))
         if not grp:
             flash(_('Project not found.'), 'danger')
             return redirect(url_for('ticket_detail', ticket_id=ticket_id))
         if allowed_ids is not None and grp.id not in allowed_ids:
             flash(_('This project is not available for the ticket submitter.'), 'danger')
             return redirect(url_for('ticket_detail', ticket_id=ticket_id))
-        new_id, new_group = grp.id, grp.name
+        new_id, new_project = grp.id, grp.name
     else:
-        new_id = new_group = None
-    if new_id == ticket.group_id:                     # sent again: nothing to record
+        new_id = new_project = None
+    if new_id == ticket.project_id:                     # sent again: nothing to record
         flash(_('Project updated.'), 'success')
         return redirect(url_for('ticket_detail', ticket_id=ticket_id))
-    ticket.group_id = new_id
-    if new_group != old_group:
-        _drop_customer_watches(ticket_id=ticket.id)
+    ticket.project_id = new_id
+    if new_project != old_project:
+        _drop_contact_watches(ticket_id=ticket.id)
     ticket.updated_at = datetime.utcnow()
-    log_event(ticket, 'group', from_value=old_group, to_value=new_group,
+    log_event(ticket, 'project', from_value=old_project, to_value=new_project,
               actor_id=current_user.id)
     db.session.commit()
-    if new_group and new_group != old_group:
+    if new_project and new_project != old_project:
         mails.notify_responsible_new_ticket(ticket, current_user.id, everybody=False)
     flash(_('Project updated.'), 'success')
     return redirect(url_for('ticket_detail', ticket_id=ticket_id))
@@ -2823,7 +2825,7 @@ def toggle_watch(ticket_id):
 def add_watcher(ticket_id):
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
     emp_id  = request.form.get('employee_id', type=int)
-    cust_id = request.form.get('customer_id', type=int)
+    cust_id = request.form.get('contact_id', type=int)
     if emp_id:
         emp = db.session.get(Employee, emp_id)
         if not emp or not emp.is_active:
@@ -2836,16 +2838,16 @@ def add_watcher(ticket_id):
             db.session.commit()
             flash(_('%(name)s added as watcher.', name=emp.username), 'success')
     elif cust_id:
-        cust = db.session.get(Customer, cust_id)
+        cust = db.session.get(Contact, cust_id)
         if not cust or not cust.is_active:
-            flash(_('Invalid customer.'), 'danger')
-        elif TicketWatch.query.filter_by(ticket_id=ticket_id, customer_id=cust_id).first():
+            flash(_('Invalid contact.'), 'danger')
+        elif TicketWatch.query.filter_by(ticket_id=ticket_id, contact_id=cust_id).first():
             flash(_('%(name)s is already watching this ticket.', name=cust.name), 'info')
-        elif not _customer_may_access(cust, ticket):
+        elif not _contact_may_access(cust, ticket):
             flash(_('%(name)s may not watch this ticket: only the submitter and the contacts of a project that shares its tickets can see it.',
                     name=cust.name), 'danger')
         else:
-            db.session.add(TicketWatch(ticket_id=ticket_id, customer_id=cust_id))
+            db.session.add(TicketWatch(ticket_id=ticket_id, contact_id=cust_id))
             log_event(ticket, 'watcher', to_value=cust.name, actor_id=current_user.id)
             db.session.commit()
             flash(_('%(name)s added as watcher.', name=cust.name), 'success')
@@ -2859,7 +2861,7 @@ def remove_watcher(ticket_id, watch_id):
     watch = db.session.get(TicketWatch, watch_id) or abort(404)
     if watch.ticket_id != ticket_id:
         abort(404)
-    name = watch.employee.username if watch.employee else (watch.customer.name if watch.customer else '?')
+    name = watch.employee.username if watch.employee else (watch.contact.name if watch.contact else '?')
     db.session.delete(watch)
     log_event(ticket, 'watcher', from_value=name, actor_id=current_user.id)
     db.session.commit()
@@ -2992,10 +2994,10 @@ def github_repos(ticket_id):
 
 def _project_repo_history(ticket):
     """Which repositories earlier tickets of the same project were linked to."""
-    if not ticket.group_id:
+    if not ticket.project_id:
         return {}
     urls = (db.session.query(Ticket.github_pr_url)
-            .filter(Ticket.group_id == ticket.group_id, Ticket.id != ticket.id,
+            .filter(Ticket.project_id == ticket.project_id, Ticket.id != ticket.id,
                     Ticket.github_pr_url.isnot(None)).all())
     counts = {}
     for (url,) in urls:
@@ -3012,14 +3014,14 @@ def ai_suggest_project(ticket_id):
     if not _ai_available():
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
-    customer = Customer.query.filter(
-        db.func.lower(Customer.email) == ticket.submitter_email.lower()).first()
-    candidates = (customer.groups if customer and customer.groups
-                  else Group.query.all())   # the same choice the project form offers
+    contact = Contact.query.filter(
+        db.func.lower(Contact.email) == ticket.submitter_email.lower()).first()
+    candidates = (contact.projects if contact and contact.projects
+                  else Project.query.all())   # the same choice the project form offers
     project = _ai_pick_project(ticket, sorted(candidates, key=lambda g: g.name))
     if not project:
-        return jsonify({'group_id': None})
-    return jsonify({'group_id': project.id, 'name': project.name})
+        return jsonify({'project_id': None})
+    return jsonify({'project_id': project.id, 'name': project.name})
 
 
 def _ai_answer(system_prompt, user_content):
@@ -3040,7 +3042,7 @@ def _ai_ticket_context(ticket):
     """What the GitHub helpers tell the AI about a ticket (no messages, no notes)."""
     strip = lambda h: re.sub(r'<[^>]+>', ' ', h or '').strip()
     return '\n'.join(filter(None, [
-        f'Project: {ticket.group.name}' if ticket.group else '',
+        f'Project: {ticket.project.name}' if ticket.project else '',
         f'Internal title: {ticket.internal_title}' if ticket.internal_title else '',
         f'Subject: {ticket.subject}', '', strip(ticket.body)[:4000]]))
 
@@ -3476,8 +3478,8 @@ def admin_employees():
                            ai_enabled=request.form.get('ai_enabled') == 'on')
             emp.set_password(secrets.token_hex(32))
             db.session.add(emp)
-            emp.responsible_projects = _resolve_groups(
-                request.form.getlist('group_ids', type=int), '')
+            emp.responsible_projects = _resolve_projects(
+                request.form.getlist('project_ids', type=int), '')
             db.session.commit()
             token = mails._make_setup_token(emp)
             setup_url = external_url('setup_password', token=token)
@@ -3486,7 +3488,7 @@ def admin_employees():
         return redirect(url_for('admin_employees'))
     employees = Employee.query.order_by(Employee.created_at.desc()).all()
     return render_template('admin/employees.html', employees=employees,
-                           all_groups=Group.query.order_by(Group.name).all())
+                           all_projects=Project.query.order_by(Project.name).all())
 
 
 @app.route('/admin/employees/<int:emp_id>/toggle', methods=['POST'])
@@ -3609,8 +3611,8 @@ def edit_employee(emp_id):
     emp.email    = email
     # Only forms that offer the project selection may change it
     if 'projects_present' in request.form:
-        emp.responsible_projects = _resolve_groups(
-            request.form.getlist('group_ids', type=int), '')
+        emp.responsible_projects = _resolve_projects(
+            request.form.getlist('project_ids', type=int), '')
     if current_user.is_admin and emp.id != current_user.id:
         new_is_admin   = 'is_admin'   in request.form
         new_is_manager = 'is_manager' in request.form and not new_is_admin
@@ -3628,35 +3630,35 @@ def edit_employee(emp_id):
     return redirect(back)
 
 
-@app.route('/manager/customers/<int:cust_id>/edit', methods=['POST'])
+@app.route('/manager/contacts/<int:cust_id>/edit', methods=['POST'])
 @login_required
 @manager_required
-def edit_customer(cust_id):
-    customer = db.session.get(Customer, cust_id) or abort(404)
+def edit_contact(cust_id):
+    contact = db.session.get(Contact, cust_id) or abort(404)
     name     = request.form.get('name', '').strip()
     email    = request.form.get('email', '').strip().lower()
     if not name or not email:
         flash(_('Name and email are required.'), 'danger')
-        return redirect(url_for('manager_customers'))
-    if _email_taken_by_other(email, exclude_customer_id=customer.id):
+        return redirect(url_for('manager_contacts'))
+    if _email_taken_by_other(email, exclude_contact_id=contact.id):
         flash(_('Email already in use.'), 'danger')
-        return redirect(url_for('manager_customers'))
-    others, unusable = _other_emails(request.form.get('other_emails'), email, customer.id)
+        return redirect(url_for('manager_contacts'))
+    others, unusable = _other_emails(request.form.get('other_emails'), email, contact.id)
     if unusable:
         flash(_('This further address cannot be used: %(email)s', email=unusable), 'danger')
-        return redirect(url_for('manager_customers'))
-    customer.name      = name
-    customer.email     = email
-    _set_other_emails(customer, others)
-    customer.groups = _resolve_groups(
-        request.form.getlist('group_ids', type=int),
-        request.form.get('new_group', '').strip(),
+        return redirect(url_for('manager_contacts'))
+    contact.name      = name
+    contact.email     = email
+    _set_other_emails(contact, others)
+    contact.projects = _resolve_projects(
+        request.form.getlist('project_ids', type=int),
+        request.form.get('new_project', '').strip(),
     )
     db.session.flush()
-    _drop_customer_watches(customer_id=customer.id)
+    _drop_contact_watches(contact_id=contact.id)
     db.session.commit()
-    flash(_('Customer "%(name)s" updated.', name=customer.name), 'success')
-    return redirect(url_for('manager_customers'))
+    flash(_('Contact "%(name)s" updated.', name=contact.name), 'success')
+    return redirect(url_for('manager_contacts'))
 
 
 @app.route('/admin/employees/<int:emp_id>/send-reset', methods=['POST'])
@@ -3671,15 +3673,15 @@ def send_reset_employee(emp_id):
     return redirect(url_for('admin_employees'))
 
 
-@app.route('/manager/customers/<int:cust_id>/send-reset', methods=['POST'])
+@app.route('/manager/contacts/<int:cust_id>/send-reset', methods=['POST'])
 @login_required
 @manager_required
-def send_reset_customer(cust_id):
-    customer = db.session.get(Customer, cust_id) or abort(404)
-    token = mails._invite_token(customer)
-    mails._mail_invitation(customer, external_url('setup_password', token=token))
-    flash(_('A password reset link has been sent to %(email)s.', email=customer.email), 'success')
-    return redirect(url_for('manager_customers'))
+def send_reset_contact(cust_id):
+    contact = db.session.get(Contact, cust_id) or abort(404)
+    token = mails._invite_token(contact)
+    mails._mail_invitation(contact, external_url('setup_password', token=token))
+    flash(_('A password reset link has been sent to %(email)s.', email=contact.email), 'success')
+    return redirect(url_for('manager_contacts'))
 
 
 @app.route('/admin/employees/<int:emp_id>/delete', methods=['POST'])
@@ -3730,24 +3732,24 @@ def admin_view_as():
     next_url = request.form.get('next') or url_for('dashboard')
     if role in _VIEW_AS_ROLES:
         session['view_as_role'] = role
-        session.pop('view_as_customer_id', None)
+        session.pop('view_as_contact_id', None)
         label = _('Manager') if role == 'manager' else _('Employee')
         flash(_('Now viewing as: %(role)s. Use "Return to Admin" to switch back.',
                 role=label), 'warning')
-    elif role == 'customer':
-        cust_id = request.form.get('customer_id', type=int)
-        cust = db.session.get(Customer, cust_id) if cust_id else None
+    elif role == 'contact':
+        cust_id = request.form.get('contact_id', type=int)
+        cust = db.session.get(Contact, cust_id) if cust_id else None
         if not cust or not cust.is_active:
-            flash(_('Please select a valid customer.'), 'danger')
+            flash(_('Please select a valid contact.'), 'danger')
             return redirect(request.form.get('next') or url_for('dashboard'))
-        session['view_as_customer_id'] = cust.id
+        session['view_as_contact_id'] = cust.id
         session.pop('view_as_role', None)
-        flash(_('Now viewing as customer: %(name)s. Use "Return to Admin" to switch back.',
+        flash(_('Now viewing as contact: %(name)s. Use "Return to Admin" to switch back.',
                 name=cust.name), 'warning')
-        next_url = url_for('customer_dashboard')
+        next_url = url_for('contact_dashboard')
     else:
         session.pop('view_as_role', None)
-        session.pop('view_as_customer_id', None)
+        session.pop('view_as_contact_id', None)
         flash(_('Returned to admin view.'), 'success')
         next_url = request.form.get('next') or url_for('dashboard')
     return redirect(next_url)
@@ -3781,8 +3783,8 @@ def admin_mail_domains():
         return redirect(url_for('admin_mail_domains'))
     return render_template('admin/mail_domains.html',
                            domains=MailDomain.query.order_by(MailDomain.domain).all(),
-                           all_groups=Group.query.order_by(Group.name).all(),
-                           active=app.config['INBOUND_CUSTOMERS_ONLY'])
+                           all_projects=Project.query.order_by(Project.name).all(),
+                           active=app.config['INBOUND_CONTACTS_ONLY'])
 
 
 @app.route('/admin/mail-domains/project', methods=['POST'])
@@ -3790,7 +3792,7 @@ def admin_mail_domains():
 @admin_required
 def admin_mail_domain_project():
     row = db.session.get(MailDomain, request.form.get('domain', '')) or abort(404)
-    row.group = db.session.get(Group, request.form.get('group_id', type=int) or 0)
+    row.project = db.session.get(Project, request.form.get('project_id', type=int) or 0)
     db.session.commit()
     flash(_('Saved.'), 'success')
     return redirect(url_for('admin_mail_domains'))
@@ -3858,16 +3860,16 @@ MANUALS = [
     ('manual-employee', _l('Employee Manual')),
     ('manual-manager',  _l('Manager Manual')),
     ('manual-admin',    _l('Admin Manual')),
-    ('manual-customers', _l('Customer Manual')),
+    ('manual-contacts', _l('Contact Manual')),
 ]
 
 
 @app.route('/help')
 @login_required
 def help_page():
-    # Previewing a customer: the staff manuals are none of theirs
-    if get_current_customer():
-        return redirect(url_for('customer_help'))
+    # Previewing a contact: the staff manuals are none of theirs
+    if get_current_contact():
+        return redirect(url_for('contact_help'))
     # A previewed role reads what that role would read
     role = _VIEW_AS_ROLES.get(session.get('view_as_role'), {})
     is_admin = role.get('is_admin', current_user.is_admin)
@@ -3892,13 +3894,13 @@ def help_page():
                            active_manual=stem)
 
 
-@app.route('/customer/help')
-def customer_help():
-    if not get_current_customer():
-        return redirect(url_for('customer_login'))
-    content, toc = _render_markdown(_manual_path('manual-customers'))
+@app.route('/contact/help')
+def contact_help():
+    if not get_current_contact():
+        return redirect(url_for('contact_login'))
+    content, toc = _render_markdown(_manual_path('manual-contacts'))
     return render_template('help.html', content=content, toc=toc,
-                           title=_('Customer Manual'))
+                           title=_('Contact Manual'))
 
 
 @app.route('/healthz')
@@ -3978,7 +3980,104 @@ import selftests  # noqa: E402,F401
 
 
 # Columns of earlier versions which the model has given up
-_OBSOLETE_COLUMNS = {'customers': {'company'}}     # projects took their place
+_OBSOLETE_COLUMNS = {'contacts': {'company'}}     # projects took their place
+
+
+# Tables and columns which have changed their name when Taskify began to speak of
+# contacts and projects (earlier: customers and groups)
+_RENAMED_TABLES = [('customers', 'contacts'), ('groups', 'projects'),
+                   ('customer_groups', 'contact_projects'), ('customer_emails', 'contact_emails'),
+                   ('employee_groups', 'employee_projects')]
+# (table by its new name, old column, new column)
+_RENAMED_COLUMNS = [('contact_projects', 'customer_id', 'contact_id'),
+                    ('contact_projects', 'group_id', 'project_id'),
+                    ('contact_emails', 'customer_id', 'contact_id'),
+                    ('employee_projects', 'group_id', 'project_id'),
+                    ('tickets', 'group_id', 'project_id'),
+                    ('ticket_watches', 'customer_id', 'contact_id'),
+                    ('mail_domains', 'group_id', 'project_id'),
+                    ('messages', 'is_customer_visible', 'is_contact_visible'),
+                    ('messages', 'is_customer_reply', 'is_contact_reply')]
+# Kinds of ticket events stored with their old name
+_RENAMED_EVENTS = {'group': 'project', 'customer_reply': 'contact_reply'}
+
+
+def _rename_to_contacts():
+    """Give tables and columns of a database from before the rename their new
+    names, before anything creates or queries them. Safe to run again: it only
+    does what is still to be done, and each step stands for itself."""
+    quote = db.engine.dialect.identifier_preparer.quote
+    prefix = app.config['TABLE_PREFIX']
+    inspector = db.inspect(db.engine)
+    tables = set(inspector.get_table_names())
+    todo_tables = [(prefix + old, prefix + new) for old, new in _RENAMED_TABLES
+                   if prefix + old in tables]
+    todo_columns = []
+    for table, old, new in _RENAMED_COLUMNS:
+        name = prefix + table
+        old_table = next((o for o, n in todo_tables if n == name), name)
+        if old_table in tables:
+            have = {column['name'] for column in inspector.get_columns(old_table)}
+            if old in have and new not in have:
+                todo_columns.append((old_table, name, old, new))
+    if not todo_tables and not todo_columns:
+        return
+    dialect = db.engine.dialect
+    if dialect.name in ('mysql', 'mariadb'):
+        version = dialect.server_version_info or ()
+        if (version < (10, 5, 2)) if dialect.is_mariadb else (version < (8, 0, 0)):
+            raise RuntimeError('Renaming the columns needs MariaDB 10.5.2 or MySQL 8.0 at least '
+                               '(the server is %s); see "Contacts and projects" in the README'
+                               % '.'.join(map(str, version)))
+    with db.engine.begin() as connection:
+        for old, new in todo_tables:
+            if new in tables:       # a table of the new name made too early must be empty
+                if connection.execute(_text(f'SELECT 1 FROM {quote(new)} LIMIT 1')).first():
+                    raise RuntimeError(f'Both {old} and {new} hold data; keep only one of them')
+                connection.execute(_text(f'DROP TABLE {quote(new)}'))
+            connection.execute(_text(f'ALTER TABLE {quote(old)} RENAME TO {quote(new)}'))
+            app.logger.info('[startup] Renamed table %s to %s', old, new)
+    for _old_table, table, old, new in todo_columns:
+        with db.engine.begin() as connection:
+            connection.execute(_text(
+                f'ALTER TABLE {quote(table)} RENAME COLUMN {quote(old)} TO {quote(new)}'))
+        app.logger.info('[startup] Renamed column %s.%s to %s', table, old, new)
+
+
+def _drop_stale_indexes():
+    """Indexes the rename left under their old names; the models bring new ones."""
+    inspector = db.inspect(db.engine)
+    wanted = {index.name for table in db.metadata.tables.values() for index in table.indexes}
+    mysql = db.engine.dialect.name in ('mysql', 'mariadb')
+    quote = db.engine.dialect.identifier_preparer.quote
+    for table in db.metadata.sorted_tables:
+        for index in inspector.get_indexes(table.name):
+            name = index['name']
+            # the index a database server makes for a foreign key is named after its column
+            if mysql and name in ('group_id', 'customer_id') and index['column_names'] in (
+                    ['project_id'], ['contact_id']):
+                with db.engine.begin() as connection:
+                    connection.execute(_text(
+                        f'ALTER TABLE {quote(table.name)} RENAME INDEX {name} TO '
+                        f'{index["column_names"][0]}'))
+                app.logger.info('[startup] Renamed index %s of %s', name, table.name)
+            elif name and name.startswith('ix_') and name not in wanted and re.search('customer|group', name):
+                try:
+                    with db.engine.begin() as connection:
+                        connection.execute(_text(
+                            f'DROP INDEX {db.engine.dialect.identifier_preparer.quote(name)}'
+                            + (f' ON {db.engine.dialect.identifier_preparer.quote(table.name)}'
+                               if db.engine.dialect.name in ('mysql', 'mariadb') else '')))
+                    app.logger.info('[startup] Dropped index %s', name)
+                except Exception as exc:
+                    app.logger.warning('[startup] Index %s not dropped: %s', name, exc)
+
+
+def _rename_events():
+    """Events of the ticket history are stored with their kind."""
+    for old, new in _RENAMED_EVENTS.items():
+        TicketEvent.query.filter_by(event_type=old).update({'event_type': new})
+    db.session.commit()
 
 
 def _keep_numbers(tables):
@@ -4026,11 +4125,11 @@ def _keep_numbers(tables):
 def _fill_invited_at():
     """Once, when the column is new: accounts entered by hand got a link when
     they were created; imported ones only if a link is still waiting."""
-    for customer in Customer.query.all():
-        if not customer.mantis_imported:
-            customer.invited_at = customer.created_at
-        elif customer.setup_token_expires:
-            customer.invited_at = customer.setup_token_expires - timedelta(hours=72)
+    for contact in Contact.query.all():
+        if not contact.mantis_imported:
+            contact.invited_at = contact.created_at
+        elif contact.setup_token_expires:
+            contact.invited_at = contact.setup_token_expires - timedelta(hours=72)
     db.session.commit()
 
 
@@ -4066,10 +4165,10 @@ def _startup_checks():
         ('tickets',   'satisfaction_rating',       'INTEGER'),
         ('tickets',   'satisfaction_comment',      'TEXT'),
         ('tickets',   'satisfaction_submitted_at', 'DATETIME'),
-        ('tickets',   'group_id',                  'INTEGER REFERENCES {groups}(id)'),
+        ('tickets',   'project_id',                  'INTEGER REFERENCES {projects}(id)'),
         ('employees',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
-        ('customers',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
-        ('ticket_watches', 'customer_id',      'INTEGER REFERENCES {customers}(id)'),
+        ('contacts',      'mantis_imported',  'BOOLEAN NOT NULL DEFAULT 0'),
+        ('ticket_watches', 'contact_id',      'INTEGER REFERENCES {contacts}(id)'),
         ('inbound_mails',  'ticket_id',        'INTEGER'),
         ('inbound_mails',  'conversation',     'VARCHAR(64)'),
         ('inbound_mails',  'files_fetched',    'BOOLEAN'),
@@ -4077,16 +4176,16 @@ def _startup_checks():
         ('messages',       'sender_email',     'VARCHAR(255)'),
         ('tickets',        'mantis_id',        'INTEGER'),
         ('employees',      'last_seen_at',     'DATETIME'),
-        ('customers',      'last_seen_at',     'DATETIME'),
+        ('contacts',      'last_seen_at',     'DATETIME'),
         ('tickets',        'is_internal',      'BOOLEAN NOT NULL DEFAULT FALSE'),
         ('messages',       'author_name',      'VARCHAR(120)'),
-        ('groups',         'shared_tickets',   'BOOLEAN NOT NULL DEFAULT FALSE'),
-        ('customers',      'invited_at',       'DATETIME'),
-        ('mail_domains',   'group_id',         'INTEGER REFERENCES {groups}(id)'),
+        ('projects',         'shared_tickets',   'BOOLEAN NOT NULL DEFAULT FALSE'),
+        ('contacts',      'invited_at',       'DATETIME'),
+        ('mail_domains',   'project_id',         'INTEGER REFERENCES {projects}(id)'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
     ]:
         table = prefix + table
-        defn = defn.format(groups=quote(prefix + 'groups'), customers=quote(prefix + 'customers'))
+        defn = defn.format(projects=quote(prefix + 'projects'), contacts=quote(prefix + 'contacts'))
         if mysql:
             defn = {'DATETIME': 'DATETIME(6)', 'TEXT': 'MEDIUMTEXT'}.get(defn, defn)
         elif db.engine.dialect.name == 'postgresql' and defn == 'DATETIME':
@@ -4106,6 +4205,13 @@ def _startup_checks():
     except Exception as exc:
         db.session.rollback()
         log.error('[startup] FAIL \u2013 could not upgrade the tables: %s', exc)
+
+    try:
+        _drop_stale_indexes()
+        _rename_events()
+    except Exception as exc:
+        db.session.rollback()
+        log.error('[startup] FAIL \u2013 could not finish the rename to contacts and projects: %s', exc)
 
     # Tickets imported before the column existed carry the number in their title
     try:
@@ -4175,7 +4281,7 @@ def _startup_checks():
                     id          INTEGER PRIMARY KEY,
                     ticket_id   INTEGER NOT NULL REFERENCES {quote(prefix + "tickets")}(id),
                     employee_id INTEGER REFERENCES {quote(prefix + "employees")}(id),
-                    customer_id INTEGER REFERENCES {quote(prefix + "customers")}(id),
+                    contact_id INTEGER REFERENCES {quote(prefix + "contacts")}(id),
                     created_at  DATETIME NOT NULL
                 )
             '''))
@@ -4186,7 +4292,7 @@ def _startup_checks():
             db.session.execute(_text(f'DROP TABLE {watches}'))
             db.session.execute(_text(f'ALTER TABLE {rebuilt} RENAME TO {watches}'))
             db.session.commit()
-            log.info('[startup] Rebuilt ticket_watches with nullable employee_id/customer_id')
+            log.info('[startup] Rebuilt ticket_watches with nullable employee_id/contact_id')
     except Exception as e:
         db.session.rollback()
         log.error('[startup] Failed to rebuild ticket_watches: %s', e)
@@ -4197,8 +4303,31 @@ def _startup_checks():
 def _init_database():
     """Create missing tables and run the migrations, however the app is started."""
     with _file_lock('db-init'), app.app_context():   # one worker at a time
+        _rename_to_contacts()
         db.create_all()
         _startup_checks()
+
+
+# Addresses which earlier mails and bookmarks hold (contacts were customers, projects
+# groups): the old one leads to the new one, with the same method and query
+from werkzeug.routing import Rule  # noqa: E402
+
+
+def _moved_to(address):
+    def target(_adapter, **values):
+        url = address.format(**{name: str(value) for name, value in values.items()})
+        query = request.query_string.decode()
+        return f'{url}?{query}' if query else url
+    return target
+
+
+for _old, _new in (('/customer/<path:rest>', '/contact/{rest}'),
+                   ('/manager/customers', '/manager/contacts'),
+                   ('/manager/customers/<path:rest>', '/manager/contacts/{rest}'),
+                   ('/manager/groups/<path:rest>', '/manager/projects/{rest}'),
+                   ('/admin/customers/<path:rest>', '/admin/contacts/{rest}'),
+                   ('/tickets/<int:ticket_id>/group', '/tickets/{ticket_id}/project')):
+    app.url_map.add(Rule(_old, redirect_to=_moved_to(_new)))
 
 
 _init_database()

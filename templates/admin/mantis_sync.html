@@ -271,7 +271,7 @@
 </div>{# /row #}
 
 {# ── Revert card ──────────────────────────────────────────────────────────── #}
-{% if revert_counts.tickets or revert_counts.customers or revert_counts.employees %}
+{% if revert_counts.tickets or revert_counts.contacts or revert_counts.employees %}
 <div class="row mt-4">
   <div class="col-12">
     <div class="card shadow-sm border-danger">
@@ -295,12 +295,12 @@
               </label>
             </div>
             {% endif %}
-            {% if revert_counts.customers %}
+            {% if revert_counts.contacts %}
             <div class="form-check">
-              <input class="form-check-input" type="checkbox" name="revert_customers" value="1"
-                     id="chkRevCustomers" onchange="updateRevertBtn()">
-              <label class="form-check-label" for="chkRevCustomers">
-                <span class="fw-semibold">{{ revert_counts.customers }}</span> Kunde(n)
+              <input class="form-check-input" type="checkbox" name="revert_contacts" value="1"
+                     id="chkRevContacts" onchange="updateRevertBtn()">
+              <label class="form-check-label" for="chkRevContacts">
+                <span class="fw-semibold">{{ revert_counts.contacts }}</span> Kunde(n)
               </label>
             </div>
             {% endif %}
@@ -821,9 +821,9 @@ function setProgressDone(status, dryRun) {
 
 function renderStats(stats, dryRun) {
   var rows = [
-    ['Projekte erstellt',           stats.groups],
-    ['Kunden importiert',           stats.customers],
-    ['Kunden übersprungen',         stats.customers_skipped],
+    ['Projekte erstellt',           stats.projects],
+    ['Kunden importiert',           stats.contacts],
+    ['Kunden übersprungen',         stats.contacts_skipped],
     ['Mitarbeiter importiert',      stats.employees],
     ['Mitarbeiter übersprungen',    stats.employees_skipped],
     ['Tickets importiert',          stats.tickets],
@@ -853,7 +853,7 @@ function renderStats(stats, dryRun) {
 
 // Revert button: disable if nothing checked
 window.updateRevertBtn = function () {
-  var anyChecked = ['chkRevTickets', 'chkRevCustomers', 'chkRevEmployees'].some(function (id) {
+  var anyChecked = ['chkRevTickets', 'chkRevContacts', 'chkRevEmployees'].some(function (id) {
     var el = document.getElementById(id);
     return el && el.checked;
   });

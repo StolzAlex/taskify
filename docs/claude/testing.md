@@ -26,7 +26,7 @@ python -m unittest
 Admins run them on `/admin/tests` in production, so they must be safe there: they work on **sentinel records** (e-mail ending in `@taskify-test.invalid`) and delete them again, even on failure.
 
 - Register with `check('Category', 'Name', function)` inside `_run_admin_tests()`, next to similar checks. A function returns `('pass'|'info'|'warn'|'fail', message[, detail])`.
-- Fixtures `_with_ticket`, `_with_employee`, `_with_customer` create one sentinel record, call your body with a `steps` log, and clean up in `finally`. Use `steps.add(...)` for every action. Clean up everything else you create (messages, uploads, watches) in a `finally` of your own.
+- Fixtures `_with_ticket`, `_with_employee`, `_with_contact` create one sentinel record, call your body with a `steps` log, and clean up in `finally`. Use `steps.add(...)` for every action. Clean up everything else you create (messages, uploads, watches) in a `finally` of your own.
 - Test doubles name the module that defines the function (`mails.send_email`, not `core.send_email`), otherwise a test sends real mail.
 - Compare texts in the language of the page; the German run fails checks that depend on English wording.
 - Every new feature gets a check, including new access restrictions (`roles-access.md`) and mail texts.

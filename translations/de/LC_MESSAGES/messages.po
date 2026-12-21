@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  Taskify\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-10 16:16+0100\n"
+"POT-Creation-Date: 2026-12-21 10:33+0100\n"
 "PO-Revision-Date: 2026-03-03 12:10+0100\n"
 "Last-Translator: Taskify\n"
 "Language: de\n"
@@ -15,1114 +15,2015 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.17.0\n"
 
-msgid "Create a new issue in this repository?"
-msgstr "Neues Issue in diesem Repository anlegen?"
+#: ai.py:617
+msgid "How new replies should read, for example greeting, form of address or length. Internal notes are never passed on."
+msgstr "Wie neue Antworten klingen sollen, etwa Begrüßung, Anrede oder Länge. Interne Notizen werden nie weitergegeben."
 
-msgid "Suggestion: open a new issue in"
-msgstr "Vorschlag: neues Issue anlegen in"
+#: ai.py:617 templates/_ai_assistant.html:24 templates/ticket.html:865
+msgid "Suggest reply"
+msgstr "Antwort vorschlagen"
 
-msgid "No matching issue or pull request found."
-msgstr "Kein passendes Issue oder Pull Request gefunden."
+#: ai.py:618
+msgid "How your own drafts should be reworked. If empty, your instructions for \"Suggest reply\" apply, if you have any. Internal notes are never passed on."
+msgstr "Wie Ihre eigenen Entwürfe überarbeitet werden sollen. Ist das Feld leer, gelten Ihre Vorgaben für „Antwort vorschlagen“, falls vorhanden. Interne Notizen werden nie weitergegeben."
 
-msgid "Find matching issue/PR"
-msgstr "Passendes Issue/PR suchen"
+#: ai.py:618 templates/_ai_assistant.html:26
+msgid "Revise draft"
+msgstr "Entwurf überarbeiten"
 
+#: ai.py:619
+msgid "What the summary should contain and how it is laid out. The briefing also reads internal notes."
+msgstr "Was die Zusammenfassung enthalten soll und wie sie aufgebaut ist. Das Briefing liest auch interne Notizen."
+
+#: ai.py:619 templates/ticket.html:29 templates/ticket.html:103
+msgid "Briefing"
+msgstr "Briefing"
+
+#: ai.py:620
+msgid "How internal titles should be worded, for example with a prefix or in a certain language."
+msgstr "Wie interne Titel formuliert sein sollen, etwa mit Präfix oder in einer bestimmten Sprache."
+
+#: ai.py:620 templates/ticket.html:634
+msgid "Suggest title"
+msgstr "Titel vorschlagen"
+
+#: ai.py:621
+msgid "How the description of a new ticket should be written or revised, for example its structure."
+msgstr "Wie die Beschreibung eines neuen Tickets formuliert oder überarbeitet werden soll, zum Beispiel ihr Aufbau."
+
+#: ai.py:621 templates/_ai_assistant.html:24
+msgid "Write description"
+msgstr "Beschreibung formulieren"
+
+#: ai.py:622
+msgid "How the subject of a new ticket should be worded."
+msgstr "Wie der Betreff eines neuen Tickets formuliert werden soll."
+
+#: ai.py:622 templates/submit.html:103
+msgid "Suggest subject"
+msgstr "Betreff vorschlagen"
+
+#: ai.py:624
+msgid "Used when this tone is selected below the reply editor, including greeting and closing. Your instructions for replies take precedence."
+msgstr "Gilt, wenn dieser Tonfall unter dem Antwort-Editor gewählt ist, einschließlich Begrüßung und Abschluss. Ihre Vorgaben für Antworten haben Vorrang."
+
+#: ai.py:625 templates/_ai_assistant.html:17
+msgid "Formal"
+msgstr "Förmlich"
+
+#: ai.py:625 templates/_ai_assistant.html:19
+msgid "Friendly"
+msgstr "Freundlich"
+
+#: ai.py:625 templates/_ai_assistant.html:21
+msgid "Steps"
+msgstr "Schritte"
+
+#: ai.py:626 templates/_ai_assistant.html:15
+msgid "Reply tone"
+msgstr "Tonfall"
+
+#: ai.py:664
+msgid "Name or signature is too long."
+msgstr "Name oder Signatur ist zu lang."
+
+#: ai.py:667
 #, python-format
 msgid "The prompt is too long (at most %(n)d characters)."
 msgstr "Der Prompt ist zu lang (höchstens %(n)d Zeichen)."
 
-msgid "Replace your text with the default?"
-msgstr "Eigenen Text durch den Standard ersetzen?"
+#: ai.py:682
+msgid "Your AI settings have been saved."
+msgstr "Ihre KI-Einstellungen wurden gespeichert."
 
-msgid "Show default"
-msgstr "Standard anzeigen"
+#: ai.py:756
+msgid "Enter a subject, a description or a direction first."
+msgstr "Bitte zuerst Betreff, Beschreibung oder Richtung eingeben."
 
-msgid "Back to default"
-msgstr "Zurück zum Standard"
+#: ai.py:773
+msgid "Write the description first."
+msgstr "Bitte zuerst die Beschreibung schreiben."
 
-msgid "Use default as starting point"
-msgstr "Standard als Vorlage übernehmen"
+#: ai.py:967
+msgid "The answer of the AI could not be read. Please try again."
+msgstr "Die Antwort der KI konnte nicht gelesen werden. Bitte versuchen Sie es erneut."
 
-msgid "Say how replies should read, for example greeting, form of address, length or signature. The app always adds the ticket, your direction and draft, and the chosen tone. Internal notes are never passed on."
-msgstr "Beschreiben Sie, wie Antworten klingen sollen, etwa Begrüßung, Anrede, Länge oder Signatur. Ticket, Richtung, Entwurf und gewählter Tonfall werden immer ergänzt. Interne Notizen werden nie weitergegeben."
-
-msgid "Leave empty to use the default."
-msgstr "Leer lassen, um den Standard zu verwenden."
-
-msgid "Default"
-msgstr "Standard"
-
-msgid "Your own"
-msgstr "Eigener"
-
-msgid "System prompt"
-msgstr "Systemprompt"
-
-msgid "Your personal system prompt for answering messages. It applies to \"Suggest reply\" and \"Revise draft\", and only to you."
-msgstr "Ihr persönlicher Systemprompt für die Beantwortung von Nachrichten. Er gilt für „Antwort vorschlagen“ und „Entwurf überarbeiten“, und nur für Sie."
-
-msgid "AI instructions"
-msgstr "KI-Vorgaben"
-
-msgid "No clearly fitting project found."
-msgstr "Kein eindeutig passendes Projekt gefunden."
-
-msgid "please save to apply."
-msgstr "zum Übernehmen speichern."
-
-msgid "Suggest project"
-msgstr "Projekt vorschlagen"
-
-msgid "No clearly fitting repository found. Please choose one yourself."
-msgstr "Kein eindeutig passendes Repository gefunden. Bitte selbst auswählen."
-
-msgid "Suggestion"
-msgstr "Vorschlag"
-
-msgid "Suggest repository"
-msgstr "Repo vorschlagen"
-
-msgid "Briefing"
-msgstr "Briefing"
-
-msgid "Steps"
-msgstr "Schritte"
-
-msgid "Friendly"
-msgstr "Freundlich"
-
-msgid "Formal"
-msgstr "Förmlich"
-
-msgid "Reply tone"
-msgstr "Tonfall"
-
-msgid "Thinking…"
-msgstr "Denkt nach…"
-
-msgid "Suggest title"
-msgstr "Titel vorschlagen"
-
-msgid "Suggest reply"
-msgstr "Antwort vorschlagen"
-
-msgid "Revise draft"
-msgstr "Entwurf überarbeiten"
-
-msgid "Write a new reply"
-msgstr "Eine neue Antwort schreiben"
-
-msgid "Rework the text in the editor"
-msgstr "Den Text im Editor überarbeiten"
-
-msgid "Restore previous text"
-msgstr "Vorherigen Text wiederherstellen"
-
-msgid "Direction for the AI (optional)"
-msgstr "Richtung für die KI (optional)"
-
-msgid "Direction for the AI (optional), e.g. offer an appointment on Friday"
-msgstr "Richtung für die KI (optional), z. B. einen Termin am Freitag anbieten"
-
-msgid "Create again"
-msgstr "Neu erstellen"
-
-msgid "What should the briefing focus on? (optional)"
-msgstr "Worauf soll das Briefing achten? (optional)"
-
-msgid "Context for the AI"
-msgstr "Kontext für die KI"
-
-msgid "Open & In Progress"
-msgstr "Offen & in Bearbeitung"
-
-msgid "This ticket has just been assigned to somebody else."
-msgstr "Dieses Ticket wurde gerade jemand anderem zugewiesen."
-
-#, python-format
-msgid "This ticket is already assigned to %(name)s."
-msgstr "Dieses Ticket ist bereits %(name)s zugewiesen."
-
-#, python-format
-msgid "You have taken over ticket #%(id)s."
-msgstr "Sie haben Ticket #%(id)s übernommen."
-
-#, python-format
-msgid "Take over ticket #%(id)s"
-msgstr "Ticket #%(id)s übernehmen"
-
-msgid "Take over"
-msgstr "Übernehmen"
-
-msgid "Your own tickets, tickets you watch and all tickets of your projects."
-msgstr "Ihre eigenen Tickets, beobachtete Tickets und alle Tickets Ihrer Projekte."
-
-msgid "Tickets assigned to you and unassigned tickets of your projects."
-msgstr "Ihnen zugewiesene Tickets und nicht zugewiesene Tickets Ihrer Projekte."
-
-msgid "Unassigned: you are responsible for this project."
-msgstr "Nicht zugewiesen: Sie sind für dieses Projekt verantwortlich."
-
-msgid "Unassigned tickets of these projects count as theirs. Hold Ctrl/Cmd to select several."
-msgstr "Noch nicht zugewiesene Tickets dieser Projekte zählen als deren eigene. Für mehrere Strg/Cmd gedrückt halten."
-
-msgid "via project"
-msgstr "über Projekt"
-
-msgid "Responsible"
-msgstr "Verantwortlich"
-
-msgid "Responsible for projects"
-msgstr "Verantwortlich für Projekte"
-
-msgid "Without matches"
-msgstr "Ohne Treffer"
-
-msgid "AI error"
-msgstr "KI-Fehler"
-
-#: app.py:71
-#, fuzzy
+#: app.py:127
 msgid "Please log in to access this page."
-msgstr "Bitte melden Sie sich an, um Ihr Ticket anzusehen."
+msgstr "Bitte melden Sie sich an, um diese Seite aufzurufen."
 
-#: app.py:100 templates/customer/dashboard.html:19 templates/dashboard.html:19
+#: app.py:156 templates/contact/dashboard.html:21 templates/dashboard.html:146
 msgid "Open"
 msgstr "Offen"
 
-#: app.py:101 templates/customer/dashboard.html:29 templates/dashboard.html:29
+#: app.py:157 templates/contact/dashboard.html:34 templates/dashboard.html:159
 msgid "In Progress"
 msgstr "In Bearbeitung"
 
-#: app.py:102
+#: app.py:158
 msgid "Resolved"
 msgstr "Gelöst"
 
-#: app.py:103
+#: app.py:159
 msgid "Closed"
 msgstr "Geschlossen"
 
-#: app.py:125 templates/base.html:259
+#: app.py:253
+msgid "Signature"
+msgstr "Signatur"
+
+#: app.py:309
+#, python-format
+msgid "+%(count)s more recipients"
+msgstr "+%(count)s weitere Empfänger"
+
+#: app.py:407
+#, python-format
+msgid "Earlier mails (%(count)s)"
+msgstr "Frühere Mails (%(count)s)"
+
+#: app.py:670 templates/base.html:294
 msgid "Password must be at least 12 characters long."
 msgstr "Das Passwort muss mindestens 12 Zeichen lang sein."
 
-#: app.py:127 templates/base.html:260
+#: app.py:672 templates/base.html:295
 msgid "Password must contain at least one uppercase letter."
 msgstr "Das Passwort muss mindestens einen Großbuchstaben enthalten."
 
-#: app.py:129 templates/base.html:261
+#: app.py:674 templates/base.html:296
 msgid "Password must contain at least one lowercase letter."
 msgstr "Das Passwort muss mindestens einen Kleinbuchstaben enthalten."
 
-#: app.py:131 templates/base.html:262
+#: app.py:676 templates/base.html:297
 msgid "Password must contain at least one digit."
 msgstr "Das Passwort muss mindestens eine Ziffer enthalten."
 
-#: app.py:133 templates/base.html:263
+#: app.py:678 templates/base.html:298
 msgid "Password must contain at least one special character."
 msgstr "Das Passwort muss mindestens ein Sonderzeichen enthalten."
 
-#: app.py:155
-msgid "Please log in to your customer account."
+#: app.py:702
+msgid "Please log in to your contact account."
 msgstr "Bitte melden Sie sich bei Ihrem Konto an."
 
-#: app.py:305
-#, python-format
-msgid "Email to %(addr)s was suppressed (MAIL_SUPPRESS_SEND is enabled)."
-msgstr "E-Mail an %(addr)s wurde unterdrückt (MAIL_SUPPRESS_SEND ist aktiviert)."
-
-#: app.py:310
-#, python-format
-msgid "Email sent to %(addr)s."
-msgstr "E-Mail an %(addr)s gesendet."
-
-#: app.py:316
-#, python-format
-msgid "Email to %(addr)s could not be sent (%(error)s)."
-msgstr "E-Mail an %(addr)s konnte nicht gesendet werden (%(error)s)."
-
-#: app.py:325
-#, python-format
-msgid "Ticket #%(id)s received – %(subject)s"
-msgstr "Ticket #%(id)s erhalten – %(subject)s"
-
-#: app.py:327
-msgid "We'll keep you updated by email."
-msgstr "Wir halten Sie per E-Mail auf dem Laufenden."
-
-#: app.py:346 app.py:438
-#, python-format
-msgid "Ticket #%(id)s updated – %(subject)s"
-msgstr "Ticket #%(id)s aktualisiert – %(subject)s"
-
-#: app.py:356
-msgid "This ticket is now closed. No further action is required on your part."
-msgstr ""
-"Dieses Ticket ist jetzt geschlossen. Es sind keine weiteren Maßnahmen "
-"Ihrerseits erforderlich."
-
-#: app.py:456
-#, python-format
-msgid "Watcher notification sent to: %(names)s."
-msgstr "Beobachter-Benachrichtigung gesendet an: %(names)s."
-
-#: app.py:541
+#: app.py:868
 msgid "This link is invalid or has expired."
 msgstr "Dieser Link ist ungültig oder abgelaufen."
 
-#: app.py:548 templates/setup_password.html:60
+#: app.py:875 templates/setup_password.html:60
 msgid "Passwords do not match."
 msgstr "Die Passwörter stimmen nicht überein."
 
-#: app.py:558
+#: app.py:885
 msgid "Password set! You can now log in."
 msgstr "Passwort gesetzt! Sie können sich jetzt anmelden."
 
-#: app.py:570
+#: app.py:897
 msgid "Setup already complete."
 msgstr "Einrichtung bereits abgeschlossen."
 
-#: app.py:577 app.py:619 app.py:1093 app.py:2279
+#: app.py:907 app.py:1057 app.py:1715 app.py:2604 app.py:3470
 msgid "All fields are required."
 msgstr "Alle Felder sind erforderlich."
 
-#: app.py:587
+#: app.py:917
 msgid "Admin account created. Please log in."
 msgstr "Admin-Konto erstellt. Bitte melden Sie sich an."
 
-#: app.py:648
+#: app.py:1015
 #, python-format
-msgid ""
-"Your ticket has been submitted! Track it at <a "
-"href=\"%(url)s\">/status/%(token)s…</a>"
-msgstr ""
-"Ihr Ticket wurde eingereicht! Verfolgen Sie es unter <a "
-"href=\"%(url)s\">/status/%(token)s…</a>"
+msgid "Contacts cannot watch an internal ticket: %(names)s"
+msgstr "Kontakte können kein internes Ticket beobachten: %(names)s"
 
-#: app.py:665
+#: app.py:1017
+#, python-format
+msgid "Not added as watchers, they may not see this ticket: %(names)s"
+msgstr "Nicht als Beobachter eingetragen, sie dürfen dieses Ticket nicht sehen: %(names)s"
+
+#: app.py:1059
+msgid "\"On behalf of\" needs one e-mail address."
+msgstr "„Im Namen von“ braucht genau eine E-Mail-Adresse."
+
+#: app.py:1107
+#, python-format
+msgid "Ticket #%(id)s has been created."
+msgstr "Ticket #%(id)s wurde angelegt."
+
+#: app.py:1110
+#, python-format
+msgid "Your ticket has been submitted! Track it at <a href=\"%(url)s\">/status/%(token)s…</a>"
+msgstr "Ihr Ticket wurde eingereicht! Verfolgen Sie es unter <a href=\"%(url)s\">/status/%(token)s…</a>"
+
+#: app.py:1162
 msgid "Please log in to view your ticket."
 msgstr "Bitte melden Sie sich an, um Ihr Ticket anzusehen."
 
-#: app.py:699
+#: app.py:1226 app.py:2815
+msgid "You are no longer watching this ticket."
+msgstr "Sie beobachten dieses Ticket nicht mehr."
+
+#: app.py:1235 app.py:2819
+msgid "You are now watching this ticket."
+msgstr "Sie beobachten dieses Ticket jetzt."
+
+#: app.py:1247 templates/ticket_status.html:186
+#, python-format
+msgid "This ticket is %(status)s — replies are disabled."
+msgstr "Dieses Ticket ist %(status)s – Antworten sind deaktiviert."
+
+#: app.py:1252
 msgid "Reply cannot be empty."
 msgstr "Die Antwort darf nicht leer sein."
 
-#: app.py:726 app.py:1713
+#: app.py:1256 app.py:2540
+msgid "Message added."
+msgstr "Nachricht hinzugefügt."
+
+#: app.py:1286 app.py:2493
 msgid "File upload failed."
 msgstr "Datei-Upload fehlgeschlagen."
 
-#: app.py:739
+#: app.py:1300
 msgid "Your reply has been sent."
 msgstr "Ihre Antwort wurde gesendet."
 
-#: app.py:759
+#: app.py:1321
 msgid "Ticket marked as resolved."
 msgstr "Ticket als gelöst markiert."
 
-#: app.py:776
+#: app.py:1339
 msgid "You have already rated this ticket."
 msgstr "Sie haben dieses Ticket bereits bewertet."
 
-#: app.py:780
+#: app.py:1343
 msgid "Please select a rating."
 msgstr "Bitte wählen Sie eine Bewertung."
 
-#: app.py:787 templates/ticket_status.html:198
+#: app.py:1350 templates/ticket_status.html:232
 msgid "Thank you for your feedback!"
 msgstr "Vielen Dank für Ihr Feedback!"
 
-#: app.py:816
+#: app.py:1381
 msgid "Invalid credentials or account disabled."
 msgstr "Ungültige Anmeldedaten oder Konto deaktiviert."
 
-#: app.py:834
+#: app.py:1399
 msgid "GitHub OAuth is not configured."
 msgstr "GitHub OAuth ist nicht konfiguriert."
 
-#: app.py:845 app.py:855
+#: app.py:1410 app.py:1420
 msgid "GitHub authentication failed."
 msgstr "GitHub-Authentifizierung fehlgeschlagen."
 
-#: app.py:867
+#: app.py:1432
 msgid "No employee account linked to this GitHub account."
 msgstr "Kein Mitarbeiterkonto mit diesem GitHub-Konto verknüpft."
 
-#: app.py:1095 app.py:2283 app.py:2392 app.py:2424
+#: app.py:1717 app.py:3474 app.py:3608 app.py:3644
 msgid "Email already in use."
 msgstr "E-Mail-Adresse bereits verwendet."
 
-#: app.py:1108 app.py:2293
+#: app.py:1721 app.py:3648
+#, python-format
+msgid "This further address cannot be used: %(email)s"
+msgstr "Diese weitere Adresse kann nicht verwendet werden: %(email)s"
+
+#: app.py:1734 app.py:3487
 #, python-format
 msgid "A setup link has been sent to %(email)s."
 msgstr "Ein Einrichtungslink wurde an %(email)s gesendet."
 
-#: app.py:1127
+#: app.py:1756
+msgid "No contact selected who still needs an invitation."
+msgstr "Unter den ausgewählten Kontakten braucht keiner mehr eine Einladung."
+
+#: app.py:1761
 #, python-format
-msgid "Customer \"%(name)s\" activated."
+msgid "Invitations to %(n)d contacts are being sent."
+msgstr "Die Einladungen an %(n)d Kontakte werden verschickt."
+
+#: app.py:1773
+#, python-format
+msgid "Contact \"%(name)s\" activated."
 msgstr "Kontakt \"%(name)s\" aktiviert."
 
-#: app.py:1129
+#: app.py:1775
 #, python-format
-msgid "Customer \"%(name)s\" deactivated."
+msgid "Contact \"%(name)s\" deactivated."
 msgstr "Kontakt \"%(name)s\" deaktiviert."
 
-#: app.py:1141
+#: app.py:1787
 #, python-format
-msgid "Customer \"%(name)s\" deleted."
+msgid "Contact \"%(name)s\" deleted."
 msgstr "Kontakt \"%(name)s\" gelöscht."
 
-#: app.py:1151
-msgid "No customers selected."
+#: app.py:1797
+msgid "No contacts selected."
 msgstr "Keine Kontakte ausgewählt."
 
-#: app.py:1158
+#: app.py:1804
 #, python-format
-msgid "%(n)d customer(s) deleted."
+msgid "%(n)d contact(s) deleted."
 msgstr "%(n)d Kontakt(e) gelöscht."
 
-#: app.py:1168
+#: app.py:1814
 msgid "Project name is required."
 msgstr "Projektname ist erforderlich."
 
-#: app.py:1170
+#: app.py:1816
 #, python-format
 msgid "A project named \"%(name)s\" already exists."
 msgstr "Ein Projekt mit dem Namen \"%(name)s\" existiert bereits."
 
-#: app.py:1174
+#: app.py:1820
 #, python-format
 msgid "Project \"%(name)s\" created."
 msgstr "Projekt \"%(name)s\" erstellt."
 
-#: app.py:1187
+#: app.py:1836
+#, python-format
+msgid "Contacts of \"%(name)s\" now see all its tickets."
+msgstr "Die Kontakte von „%(name)s“ sehen jetzt alle Tickets des Projekts."
+
+#: app.py:1838
+#, python-format
+msgid "Contacts of \"%(name)s\" now see only their own tickets."
+msgstr "Die Kontakte von „%(name)s“ sehen jetzt nur noch ihre eigenen Tickets."
+
+#: app.py:1852
 #, python-format
 msgid "%(n)d unused project(s) deleted."
 msgstr "%(n)d ungenutzte(s) Projekt(e) gelöscht."
 
-#: app.py:1199
+#: app.py:1864
 #, python-format
 msgid "Cannot delete project \"%(name)s\" because it has tickets assigned to it."
 msgstr "Das Projekt „%(name)s“ kann nicht gelöscht werden, weil ihm Tickets zugeordnet sind."
 
-#: app.py:1204
+#: app.py:1870
 #, python-format
 msgid "Project \"%(name)s\" deleted."
 msgstr "Projekt „%(name)s“ gelöscht."
 
-#: app.py:1611
+#: app.py:2344
 msgid "GitHub PR was merged — ticket status updated to Resolved."
 msgstr "GitHub-PR wurde gemergt — Ticket-Status auf Gelöst aktualisiert."
 
-#: app.py:1614
+#: app.py:2347
 msgid "GitHub issue was closed — ticket status updated to Resolved."
 msgstr "Das GitHub-Issue wurde geschlossen – der Ticketstatus wurde auf „Gelöst“ gesetzt."
 
-#: app.py:1617
+#: app.py:2350
 msgid "GitHub issue was reopened — ticket status updated to Open."
 msgstr "GitHub-Issue wurde wiedereöffnet — Ticket-Status auf Offen aktualisiert."
 
-#: app.py:1686 app.py:1771
+#: app.py:2535 app.py:2576
 msgid "Message body cannot be empty."
 msgstr "Der Nachrichtentext darf nicht leer sein."
 
-#: app.py:1735
-msgid "Message added."
-msgstr "Nachricht hinzugefügt."
-
-#: app.py:1758
+#: app.py:2563
 msgid "Message deleted."
 msgstr "Nachricht gelöscht."
 
-#: app.py:1779
+#: app.py:2585
 msgid "Message updated."
 msgstr "Nachricht aktualisiert."
 
-#: app.py:1789
+#: app.py:2611
+msgid "Ticket updated."
+msgstr "Ticket geändert."
+
+#: app.py:2644
+msgid "This ticket can no longer be changed. Please send a reply instead."
+msgstr "Dieses Ticket kann nicht mehr geändert werden. Bitte senden Sie stattdessen eine Antwort."
+
+#: app.py:2655
 msgid "Invalid status."
 msgstr "Ungültiger Status."
 
-#: app.py:1807
+#: app.py:2660 app.py:2683
 #, python-format
 msgid "Status changed to %(status)s."
 msgstr "Status geändert zu %(status)s."
 
-#: app.py:1820 app.py:1898
-msgid "Invalid employee."
-msgstr "Ungültiger Mitarbeiter."
+#: app.py:2685
+msgid "The submitter is notified by e-mail."
+msgstr "Der Einreicher wird per E-Mail benachrichtigt."
 
-#: app.py:1839
+#: app.py:2686
+msgid "The submitter gets no e-mail about it."
+msgstr "Der Einreicher bekommt dazu keine E-Mail."
+
+#: app.py:2698 app.py:2722
 msgid "Assignment updated."
 msgstr "Zuweisung aktualisiert."
 
-#: app.py:1855
+#: app.py:2703 app.py:2832
+msgid "Invalid employee."
+msgstr "Ungültiger Mitarbeiter."
+
+#: app.py:2735
+#, python-format
+msgid "This ticket is already assigned to %(name)s."
+msgstr "Dieses Ticket ist bereits %(name)s zugewiesen."
+
+#: app.py:2745
+msgid "This ticket has just been assigned to somebody else."
+msgstr "Dieses Ticket wurde gerade jemand anderem zugewiesen."
+
+#: app.py:2747
+#, python-format
+msgid "You have taken over ticket #%(id)s."
+msgstr "Sie haben Ticket #%(id)s übernommen."
+
+#: app.py:2762
 msgid "Project not found."
 msgstr "Projekt nicht gefunden."
 
-#: app.py:1858
+#: app.py:2765
 msgid "This project is not available for the ticket submitter."
 msgstr "Dieses Projekt ist für den Ticket-Einreicher nicht verfügbar."
 
-#: app.py:1869
+#: app.py:2771 app.py:2782
 msgid "Project updated."
 msgstr "Projekt aktualisiert."
 
-#: app.py:1881
-msgid "You are no longer watching this ticket."
-msgstr "Sie beobachten dieses Ticket nicht mehr."
+#: app.py:2803
+msgid "Language updated."
+msgstr "Sprache geändert."
 
-#: app.py:1885
-msgid "You are now watching this ticket."
-msgstr "Sie beobachten dieses Ticket jetzt."
-
-#: app.py:1900 app.py:1911
+#: app.py:2834 app.py:2845
 #, python-format
 msgid "%(name)s is already watching this ticket."
 msgstr "%(name)s beobachtet dieses Ticket bereits."
 
-#: app.py:1905 app.py:1916
+#: app.py:2839 app.py:2853
 #, python-format
 msgid "%(name)s added as watcher."
 msgstr "%(name)s als Beobachter hinzugefügt."
 
-#: app.py:1909
-msgid "Invalid customer."
+#: app.py:2843
+msgid "Invalid contact."
 msgstr "Ungültiger Kontakt."
 
-#: app.py:1931
+#: app.py:2847
+#, python-format
+msgid "%(name)s may not watch this ticket: only the submitter and the contacts of a project that shares its tickets can see it."
+msgstr "%(name)s darf dieses Ticket nicht beobachten: Nur der Einreicher und die Kontakte eines Projekts, das seine Tickets teilt, können es sehen."
+
+#: app.py:2868
 msgid "Watcher removed."
 msgstr "Beobachter entfernt."
 
-#: app.py:1941
+#: app.py:2878
 msgid "Invalid GitHub PR URL."
 msgstr "Ungültige GitHub-PR-URL."
 
-#: app.py:1948
+#: app.py:2885
 msgid "GitHub link updated."
 msgstr "GitHub-Verknüpfung aktualisiert."
 
-#: app.py:2069
+#: app.py:3257
 msgid "Please select a repository."
 msgstr "Bitte wählen Sie ein Repository aus."
 
-#: app.py:2094 app.py:2342 app.py:2349
+#: app.py:3282 app.py:3551 app.py:3558
 msgid "GitHub API request failed."
 msgstr "GitHub-API-Anfrage fehlgeschlagen."
 
-#: app.py:2109
+#: app.py:3297
 msgid "GitHub issue created and linked."
 msgstr "GitHub-Issue erstellt und verknüpft."
 
-#: app.py:2123
+#: app.py:3311
 msgid "No file selected."
 msgstr "Keine Datei ausgewählt."
 
-#: app.py:2143
+#: app.py:3331
 #, python-format
 msgid "File \"%(name)s\" uploaded."
 msgstr "Datei \"%(name)s\" hochgeladen."
 
-#: app.py:2197
+#: app.py:3387
 #, python-format
 msgid "Ticket #%(id)s \"%(subject)s\" deleted."
 msgstr "Ticket #%(id)s „%(subject)s“ gelöscht."
 
-#: app.py:2211
+#: app.py:3401
 msgid "No tickets to renumber."
 msgstr "Keine Tickets zum Umnummerieren."
 
-#: app.py:2216
+#: app.py:3406
 msgid "Tickets are already numbered consecutively — nothing to do."
 msgstr "Tickets sind bereits lückenlos nummeriert — nichts zu tun."
 
-#: app.py:2265
+#: app.py:3456
 #, python-format
 msgid "%(n)d ticket(s) renumbered successfully."
 msgstr "%(n)d Ticket(s) erfolgreich umnummeriert."
 
-#: app.py:2281 app.py:2389
+#: app.py:3472 app.py:3605
 msgid "Username already taken."
 msgstr "Benutzername bereits vergeben."
 
-#: app.py:2305
+#: app.py:3500
 msgid "You cannot deactivate your own account."
 msgstr "Sie können Ihr eigenes Konto nicht deaktivieren."
 
-#: app.py:2310
+#: app.py:3505
 #, python-format
 msgid "Employee \"%(name)s\" activated."
 msgstr "Mitarbeiter \"%(name)s\" aktiviert."
 
-#: app.py:2312
+#: app.py:3507
 #, python-format
 msgid "Employee \"%(name)s\" deactivated."
 msgstr "Mitarbeiter \"%(name)s\" deaktiviert."
 
-#: app.py:2327
+#: app.py:3519
+#, python-format
+msgid "AI functions switched on for \"%(name)s\"."
+msgstr "KI-Funktionen für „%(name)s“ eingeschaltet."
+
+#: app.py:3521
+#, python-format
+msgid "AI functions switched off for \"%(name)s\"."
+msgstr "KI-Funktionen für „%(name)s“ ausgeschaltet."
+
+#: app.py:3536
 #, python-format
 msgid "GitHub link removed for \"%(name)s\"."
 msgstr "GitHub-Verknüpfung für \"%(name)s\" entfernt."
 
-#: app.py:2346
+#: app.py:3555
 #, python-format
 msgid "GitHub user \"%(name)s\" not found."
 msgstr "GitHub-Benutzer \"%(name)s\" nicht gefunden."
 
-#: app.py:2360
+#: app.py:3569
 #, python-format
 msgid "This GitHub account is already linked to \"%(name)s\"."
 msgstr "Dieses GitHub-Konto ist bereits mit \"%(name)s\" verknüpft."
 
-#: app.py:2366
+#: app.py:3575
 #, python-format
 msgid "GitHub account \"%(gh)s\" linked to \"%(emp)s\"."
 msgstr "GitHub-Konto \"%(gh)s\" mit \"%(emp)s\" verknüpft."
 
-#: app.py:2385 app.py:2421
+#: app.py:3596 app.py:3641
 msgid "Name and email are required."
 msgstr "Name und E-Mail-Adresse sind erforderlich."
 
-#: app.py:2404
-msgid "Cannot remove admin role: no other active admin exists."
-msgstr ""
-"Administratorrolle kann nicht entfernt werden: Es gibt keinen anderen "
-"aktiven Administrator.Admin-Rolle kann nicht entfernt werden: Es gibt "
-"keinen anderen aktiven Admin."
+#: app.py:3601
+msgid "Only an admin may change another employee's name or e-mail."
+msgstr "Nur ein Admin darf Name oder E-Mail-Adresse anderer Mitarbeiter ändern."
 
-#: app.py:2409
+#: app.py:3624
+msgid "Cannot remove admin role: no other active admin exists."
+msgstr "Administratorrolle kann nicht entfernt werden: Es gibt keinen anderen aktiven Administrator.Admin-Rolle kann nicht entfernt werden: Es gibt keinen anderen aktiven Admin."
+
+#: app.py:3629
 #, python-format
 msgid "Employee \"%(name)s\" updated."
 msgstr "Mitarbeiter \"%(name)s\" aktualisiert."
 
-#: app.py:2433
+#: app.py:3660
 #, python-format
-msgid "Customer \"%(name)s\" updated."
+msgid "Contact \"%(name)s\" updated."
 msgstr "Kontakt \"%(name)s\" aktualisiert."
 
-#: app.py:2445 app.py:2457
+#: app.py:3672 app.py:3683
 #, python-format
 msgid "A password reset link has been sent to %(email)s."
 msgstr "Ein Link zum Zurücksetzen des Passworts wurde an %(email)s gesendet."
 
-#: app.py:2467
+#: app.py:3693
 msgid "You cannot delete your own account."
 msgstr "Sie können Ihr eigenes Konto nicht löschen."
 
-#: app.py:2470
+#: app.py:3696
 msgid "Deactivate the employee before deleting them."
 msgstr "Mitarbeiter muss zuerst deaktiviert werden."
 
-#: app.py:2481
+#: app.py:3701
 #, python-format
 msgid "Employee \"%(name)s\" deleted."
 msgstr "Mitarbeiter \"%(name)s\" gelöscht."
 
-#: app.py:2492
+#: app.py:3712
 msgid "No employees selected."
 msgstr "Keine Mitarbeiter ausgewählt."
 
-#: app.py:2502
+#: app.py:3719
 #, python-format
 msgid "%(n)d employee(s) deleted."
 msgstr "%(n)d Mitarbeiter gelöscht."
 
-#: app.py:2519 templates/admin/employees.html:88 templates/base.html:85
-#: templates/base.html:221
+#: app.py:3736 templates/admin/employees.html:114 templates/base.html:91 templates/base.html:245
 msgid "Manager"
 msgstr "Manager"
 
-#: app.py:2519 templates/base.html:94 templates/base.html:221
+#: app.py:3736 templates/base.html:100 templates/base.html:245
 msgid "Employee"
 msgstr "Mitarbeiter"
 
-#: app.py:2520
+#: app.py:3737
 #, python-format
 msgid "Now viewing as: %(role)s. Use \"Return to Admin\" to switch back."
 msgstr "Ansicht jetzt als %(role)s. Mit „Zurück zur Administration“ wechseln Sie zurück."
 
-#: app.py:2526
-msgid "Please select a valid customer."
+#: app.py:3743
+msgid "Please select a valid contact."
 msgstr "Bitte wählen Sie einen gültigen Kontakt."
 
-#: app.py:2530
+#: app.py:3747
 #, python-format
-msgid "Now viewing as customer: %(name)s. Use \"Return to Admin\" to switch back."
+msgid "Now viewing as contact: %(name)s. Use \"Return to Admin\" to switch back."
 msgstr "Ansicht jetzt als Kontakt %(name)s. Mit „Zurück zur Administration“ wechseln Sie zurück."
 
-#: app.py:2536
+#: app.py:3753
 msgid "Returned to admin view."
 msgstr "Zur Administratoransicht zurückgekehrt."
 
-#: app.py:2564
-msgid "Please enter a recipient address."
-msgstr "Bitte geben Sie eine Empfängeradresse ein."
+#: app.py:3780
+#, python-format
+msgid "Added: %(domains)s"
+msgstr "Hinzugefügt: %(domains)s"
 
-#: app.py:3794
+#: app.py:3782
+#, python-format
+msgid "Not a valid domain: %(domains)s"
+msgstr "Keine gültige Domain: %(domains)s"
+
+#: app.py:3797
+msgid "Saved."
+msgstr "Gespeichert."
+
+#: app.py:3808
+#, python-format
+msgid "Removed: %(domain)s"
+msgstr "Entfernt: %(domain)s"
+
+#: app.py:3818
 msgid "Forbidden"
 msgstr "Zugriff verweigert"
 
-#: app.py:3799
+#: app.py:3823
 msgid "Page not found"
 msgstr "Seite nicht gefunden"
 
-#: app.py:3804
+#: app.py:3828
 msgid "Too many requests. Please wait a moment."
 msgstr "Zu viele Anfragen. Bitte warten Sie einen Moment."
 
-#: app.py:3811
+#: app.py:3835
 msgid "An unexpected error occurred."
 msgstr "Ein unerwarteter Fehler ist aufgetreten."
 
-#: app.py:3836
-#, fuzzy
+#: app.py:3860
 msgid "Employee Manual"
-msgstr "Mitarbeiter"
+msgstr "Mitarbeiterhandbuch"
 
-#: app.py:3837
+#: app.py:3861
 msgid "Manager Manual"
 msgstr "Manager-Handbuch"
 
-#: app.py:3838
+#: app.py:3862
 msgid "Admin Manual"
-msgstr ""
+msgstr "Admin-Handbuch"
 
-#: app.py:3839 app.py:4670
-msgid "Customer Manual"
+#: app.py:3863 app.py:3903
+msgid "Contact Manual"
 msgstr "Handbuch für Kontakte"
 
-#: app.py:4627
+#: app.py:3890 templates/base.html:160 templates/base.html:197
+msgid "Help"
+msgstr "Hilfe"
+
+#: mails.py:105
+#, python-format
+msgid "Email to %(addr)s was suppressed (MAIL_SUPPRESS_SEND is enabled)."
+msgstr "E-Mail an %(addr)s wurde unterdrückt (MAIL_SUPPRESS_SEND ist aktiviert)."
+
+#: mails.py:110
+#, python-format
+msgid "Email sent to %(addr)s."
+msgstr "E-Mail an %(addr)s gesendet."
+
+#: mails.py:113
+msgid "The e-mail was sent, but no copy could be put into \"Sent Items\"."
+msgstr "Die E-Mail wurde versendet, konnte aber nicht unter „Gesendete Elemente“ abgelegt werden."
+
+#: mails.py:120
+#, python-format
+msgid "Email to %(addr)s could not be sent (%(error)s)."
+msgstr "E-Mail an %(addr)s konnte nicht gesendet werden (%(error)s)."
+
+#: mails.py:292
+msgid "Message from support:"
+msgstr "Nachricht vom Support:"
+
+#: mails.py:293
+msgid "Ticket ID"
+msgstr "Ticket-ID"
+
+#: mails.py:296 templates/_ticket_edit.html:3 templates/contact/dashboard.html:171 templates/dashboard.html:366 templates/search.html:111 templates/submit.html:97
+msgid "Subject"
+msgstr "Betreff"
+
+#: mails.py:296 templates/admin/employees.html:86 templates/contact/dashboard.html:142 templates/contact/dashboard.html:172 templates/dashboard.html:320 templates/dashboard.html:369 templates/manager/contacts.html:72 templates/search.html:27 templates/search.html:113 templates/ticket.html:433 templates/ticket.html:437
+msgid "Status"
+msgstr "Status"
+
+#: mails.py:339 templates/base.html:279
+msgid "Image"
+msgstr "Bild"
+
+#: mails.py:343
+msgid "Description:"
+msgstr "Beschreibung:"
+
+#: mails.py:348 mails.py:746
+msgid "Message from the contact:"
+msgstr "Nachricht des Kontakts:"
+
+#: mails.py:350
+msgid "Message to the contact:"
+msgstr "Nachricht an den Kontakt:"
+
+#: mails.py:352 selftests.py:3052
+msgid "Internal note – not for the contact:"
+msgstr "Interne Notiz – nicht für den Kontakt:"
+
+#: mails.py:353
+msgid "Attachments and images are not sent by e-mail. You can see them in the ticket."
+msgstr "Anhänge und Bilder werden nicht per E-Mail verschickt. Sie sehen sie im Ticket."
+
+#: mails.py:359 mails.py:744
+msgid "View ticket"
+msgstr "Ticket ansehen"
+
+#: mails.py:370
+msgid "The contact has replied to a ticket you are watching."
+msgstr "Der Kontakt hat auf ein von Ihnen beobachtetes Ticket geantwortet."
+
+#: mails.py:372
+msgid "A new message was added to a ticket you are watching."
+msgstr "Zu einem von Ihnen beobachteten Ticket gibt es eine neue Nachricht."
+
+#: mails.py:374
+msgid "The status of a ticket you are watching has changed."
+msgstr "Der Status eines von Ihnen beobachteten Tickets hat sich geändert."
+
+#: mails.py:411
+msgid "You can answer by replying to this e-mail. Please keep the subject unchanged."
+msgstr "Sie können antworten, indem Sie auf diese E-Mail antworten. Bitte lassen Sie den Betreff unverändert."
+
+#: mails.py:434
+msgid "We'll keep you updated by email."
+msgstr "Wir halten Sie per E-Mail auf dem Laufenden."
+
+#: mails.py:436
+msgid "We have opened a support ticket for you."
+msgstr "Wir haben ein Support-Ticket für Sie angelegt."
+
+#: mails.py:437
+msgid "Thank you for submitting your support request."
+msgstr "Vielen Dank für Ihre Support-Anfrage."
+
+#: mails.py:438
+msgid "View ticket status"
+msgstr "Ticketstatus ansehen"
+
+#: mails.py:482 mails.py:737
+msgid "Some attachments were too large to send by email. You can view them online."
+msgstr "Einige Anhänge waren zu groß für den E-Mail-Versand. Sie sind online abrufbar."
+
+#: mails.py:483 mails.py:595
+msgid "Some attachments were too large to send by email."
+msgstr "Einige Anhänge waren zu groß für den Versand per E-Mail."
+
+#: mails.py:485
+msgid "This ticket is now closed. No further action is required on your part."
+msgstr "Dieses Ticket ist jetzt geschlossen. Es sind keine weiteren Maßnahmen Ihrerseits erforderlich."
+
+#: mails.py:491 mails.py:597 selftests.py:438
+msgid "Your support ticket has been updated."
+msgstr "Ihr Support-Ticket wurde aktualisiert."
+
+#: mails.py:491 mails.py:599 selftests.py:439
+msgid "View your ticket"
+msgstr "Ticket ansehen"
+
+#: mails.py:562
+#, python-format
+msgid "all contacts of %(project)s"
+msgstr "alle Kontakte von %(project)s"
+
+#: mails.py:571
+msgid "Today"
+msgstr "Heute"
+
+#: mails.py:572
+msgid "Yesterday"
+msgstr "Gestern"
+
+#: mails.py:601
+#, python-format
+msgid "Message from %(name)s:"
+msgstr "Nachricht von %(name)s:"
+
+#: mails.py:619
+msgid "The contact has replied to a ticket."
+msgstr "Der Kontakt hat auf ein Ticket geantwortet."
+
+#: mails.py:620
+msgid "From"
+msgstr "Von"
+
+#: mails.py:650
+msgid "There is a new unassigned ticket in a project you are responsible for."
+msgstr "In einem Projekt, für das Sie verantwortlich sind, gibt es ein neues, nicht zugewiesenes Ticket."
+
+#: mails.py:652
+msgid "There is a new ticket in a project nobody is responsible for."
+msgstr "Es gibt ein neues Ticket in einem Projekt, für das niemand verantwortlich ist."
+
+#: mails.py:654
+msgid "There is a new ticket without a project."
+msgstr "Es gibt ein neues Ticket ohne Projekt."
+
+#: mails.py:657 mails.py:676 templates/admin/mail_domains.html:31 templates/dashboard.html:224 templates/dashboard.html:367 templates/dashboard.html:427 templates/dashboard.html:640 templates/search.html:52 templates/submit.html:50 templates/ticket.html:448 templates/ticket.html:457
+msgid "Project"
+msgstr "Projekt"
+
+#: mails.py:658 mails.py:677 mails.py:689
+msgid "Submitted by"
+msgstr "Eingereicht von"
+
+#: mails.py:675
+msgid "A new ticket has been created."
+msgstr "Ein neues Ticket wurde angelegt."
+
+#: mails.py:688
+msgid "You have been assigned to a support ticket."
+msgstr "Ihnen wurde ein Support-Ticket zugewiesen."
+
+#: mails.py:739
+msgid "You receive this e-mail because you watch this ticket. You can stop watching on the ticket page."
+msgstr "Sie erhalten diese E-Mail, weil Sie dieses Ticket beobachten. Auf der Ticketseite können Sie das Beobachten beenden."
+
+#: mails.py:743
+msgid "A ticket you are watching has been updated."
+msgstr "Ein von Ihnen beobachtetes Ticket wurde aktualisiert."
+
+#: mails.py:758
+#, python-format
+msgid "Watcher notification sent to: %(names)s."
+msgstr "Beobachter-Benachrichtigung gesendet an: %(names)s."
+
+#: mails.py:774
+msgid "You were mentioned in a message."
+msgstr "Sie wurden in einer Nachricht erwähnt."
+
+#: mails.py:817 templates/setup_password.html:2 templates/setup_password.html:9
+msgid "Set up your password"
+msgstr "Passwort einrichten"
+
+#: mails.py:819
+#, python-format
+msgid "An account has been created for you on %(app)s."
+msgstr "Für Sie wurde ein Konto bei %(app)s angelegt."
+
+#: mails.py:820
+msgid "Set password"
+msgstr "Passwort festlegen"
+
+#: mails.py:820
+#, python-format
+msgid "Hello %(name)s,"
+msgstr "Hallo %(name)s,"
+
+#: mails.py:821
+msgid "The link is valid for 72 hours. If you did not expect this email, you can ignore it."
+msgstr "Der Link ist 72 Stunden gültig. Falls Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren."
+
+#: mantis.py:960
 #, python-format
 msgid "%(n)d ticket(s) deleted"
 msgstr "%(n)d Ticket(s) gelöscht"
 
-#: app.py:4628
+#: mantis.py:961
 #, python-format
-msgid "%(n)d customer(s) deleted"
+msgid "%(n)d contact(s) deleted"
 msgstr "%(n)d Kontakt(e) gelöscht"
 
-#: app.py:4629
+#: mantis.py:962
 #, python-format
 msgid "%(n)d employee(s) deleted"
 msgstr "%(n)d Mitarbeiter gelöscht"
 
-#: app.py:4630
+#: mantis.py:963
 #, python-format
 msgid "Revert complete: %(details)s."
 msgstr "Rückgängig gemacht: %(details)s."
 
-#: app.py:4630
+#: mantis.py:963
 msgid "nothing to do"
 msgstr "nichts zu tun"
 
-#: app.py:4635
+#: mantis.py:968
 #, python-format
 msgid "Revert failed: %(error)s"
 msgstr "Rückgängigmachen fehlgeschlagen: %(error)s"
 
-#: app.py:4657 templates/base.html:46 templates/base.html:147
-msgid "Help"
-msgstr "Hilfe"
+#: selftests.py:57
+msgid "Please enter a recipient address."
+msgstr "Bitte geben Sie eine Empfängeradresse ein."
 
-#: templates/base.html:32 templates/dashboard.html:2 templates/ticket.html:11
-msgid "Dashboard"
-msgstr "Dashboard"
+#: selftests.py:541 templates/ticket.html:435
+msgid "Open → In Progress → Resolved → Closed. The submitter gets no automatic e-mail about status changes."
+msgstr "Offen → In Bearbeitung → Gelöst → Geschlossen. Der Einreicher bekommt zu Statuswechseln keine automatische E-Mail."
 
-#: templates/base.html:39 templates/manager/customers.html:2
-#: templates/manager/customers.html:6 templates/manager/customers.html:198
-#: templates/ticket.html:522
-msgid "Customers"
-msgstr "Kontakte"
+#: selftests.py:572 templates/dashboard.html:634 templates/ticket.html:264
+msgid "edited the ticket"
+msgstr "hat das Ticket bearbeitet"
 
-#: templates/admin/employees.html:86 templates/base.html:53
-msgid "Admin"
-msgstr "Admin"
+#: templates/_ai.html:2 templates/admin/employees.html:84
+msgid "AI"
+msgstr "KI"
 
-#: templates/admin/employees.html:2 templates/admin/employees.html:6
-#: templates/base.html:59 templates/ticket.html:515
-msgid "Employees"
-msgstr "Mitarbeiter"
+#: templates/_ai_assistant.html:6
+msgid "Writing assistant"
+msgstr "Schreibassistent"
 
-#: templates/base.html:64
-msgid "MantisBT Sync"
-msgstr "MantisBT-Sync"
+#: templates/_ai_assistant.html:7 templates/ai_settings.html:3 templates/ai_settings.html:9 templates/base.html:137
+msgid "AI instructions"
+msgstr "KI-Vorgaben"
 
-#: templates/admin/mail_test.html:2 templates/base.html:70
-msgid "Mail Test"
-msgstr "E-Mail-Test"
+#: templates/_ai_assistant.html:11
+msgid "Context for the AI"
+msgstr "Kontext für die KI"
 
-#: templates/admin/tests.html:2 templates/admin/tests.html:6
-#: templates/base.html:75
-msgid "System Tests"
-msgstr "Systemtests"
+#: templates/_ai_assistant.html:12
+msgid "Direction for the AI (optional), e.g. what happened and since when"
+msgstr "Richtung für die KI (optional), z. B. was passiert ist und seit wann"
 
-#: templates/base.html:79
-msgid "View as…"
-msgstr "Ansicht als…"
+#: templates/_ai_assistant.html:12
+msgid "Direction for the AI (optional), e.g. offer an appointment on Friday"
+msgstr "Richtung für die KI (optional), z. B. einen Termin am Freitag anbieten"
 
-#: templates/base.html:101
-msgid "Customer…"
-msgstr "Kontakt …"
+#: templates/_ai_assistant.html:27
+msgid "Write a description from subject and direction"
+msgstr "Beschreibung aus Betreff und Richtung formulieren"
 
-#: templates/base.html:111 templates/base.html:228
-msgid "Return to Admin"
-msgstr "Zurück zur Administration"
+#: templates/_ai_assistant.html:27
+msgid "Write a new reply"
+msgstr "Eine neue Antwort schreiben"
 
-#: templates/base.html:130 templates/base.html:161
-msgid "Logout"
-msgstr "Abmelden"
+#: templates/_ai_assistant.html:28
+msgid "Rework the text in the editor"
+msgstr "Den Text im Editor überarbeiten"
 
-#: templates/base.html:141 templates/customer/dashboard.html:2
-#: templates/customer/dashboard.html:6
-msgid "My Tickets"
-msgstr "Meine Tickets"
+#: templates/_ai_assistant.html:31
+msgid "The text in the editor was written by AI. Please check it before sending."
+msgstr "Der Text im Editor stammt von der KI. Bitte vor dem Senden prüfen."
 
-#: templates/base.html:172 templates/login.html:2 templates/login.html:10
-msgid "Login"
-msgstr "Anmeldung"
+#: templates/_ai_assistant.html:33
+msgid "Restore previous text"
+msgstr "Vorherigen Text wiederherstellen"
 
-#: templates/base.html:201
-msgid "Toggle dark mode"
-msgstr "Dunkelmodus umschalten"
+#: templates/_ai_script.html:16 templates/_ai_script.html:17 templates/dashboard.html:724
+msgid "Stop"
+msgstr "Stoppen"
 
-#: templates/base.html:217
-msgid "Preview mode"
-msgstr "Vorschaumodus"
+#: templates/_ai_script.html:17 templates/dashboard.html:724 templates/ticket.html:893
+msgid "AI is thinking…"
+msgstr "KI denkt nach…"
 
-#: templates/base.html:219
-msgid "Customer"
-msgstr "Kontakt"
+#: templates/_ai_script.html:26 templates/dashboard.html:738
+msgid "AI error"
+msgstr "KI-Fehler"
 
-#: templates/base.html:341
-msgid "View as Customer"
-msgstr "Als Kontakt ansehen"
+#: templates/_ai_script.html:31 templates/dashboard.html:29 templates/ticket.html:104
+msgid "Close"
+msgstr "Schließen"
 
-#: templates/base.html:348
-msgid "Select customer"
-msgstr "Kontakt auswählen"
+#: templates/_confirm.html:10
+msgid "Confirm change"
+msgstr "Änderung bestätigen"
 
-#: templates/base.html:350
-msgid "choose…"
-msgstr "auswählen …"
+#: templates/_confirm.html:14
+msgid "Notify the submitter by e-mail"
+msgstr "Einreicher per E-Mail benachrichtigen"
 
-#: templates/admin/employees.html:244 templates/admin/employees.html:297
-#: templates/base.html:357 templates/manager/customers.html:253
-#: templates/manager/customers.html:300 templates/ticket.html:182
+#: templates/_confirm.html:20 templates/_ticket_edit.html:11 templates/admin/employees.html:257 templates/admin/employees.html:323 templates/base.html:413 templates/manager/contacts.html:283 templates/manager/contacts.html:335 templates/ticket.html:220
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: templates/base.html:359
-msgid "View as"
-msgstr "Ansehen als"
+#: templates/_confirm.html:21
+msgid "Confirm"
+msgstr "Bestätigen"
 
-#: templates/dashboard.html:6 templates/manager/customers.html:197
-msgid "Tickets"
-msgstr "Tickets"
+#: templates/_draft_notice.html:2
+msgid "Your unsent draft has been restored. Attached files have to be selected again."
+msgstr "Ihr nicht gesendeter Entwurf wurde wiederhergestellt. Angehängte Dateien müssen erneut ausgewählt werden."
 
-#: templates/customer/dashboard.html:8 templates/dashboard.html:8
-msgid "New Ticket"
-msgstr "Neues Ticket"
+#: templates/_draft_notice.html:3
+msgid "Discard draft"
+msgstr "Entwurf verwerfen"
 
-#: templates/dashboard.html:40 templates/ticket.html:417
-msgid "Unassigned"
-msgstr "Nicht zugewiesen"
+#: templates/_ticket_edit.html:10 templates/admin/employees.html:328 templates/ai_settings.html:73 templates/manager/contacts.html:340 templates/ticket.html:216 templates/ticket.html:472 templates/ticket.html:630 templates/ticket.html:750
+msgid "Save"
+msgstr "Speichern"
 
-#: templates/dashboard.html:42
-msgid "Open tickets with no staff member assigned yet."
-msgstr "Offene Tickets, denen noch kein Mitarbeiter zugewiesen wurde."
+#: templates/admin/employees.html:2 templates/admin/employees.html:9 templates/base.html:60 templates/submit.html:78 templates/ticket.html:594
+msgid "Employees"
+msgstr "Mitarbeiter"
 
-#: templates/dashboard.html:54
-msgid "Resolved this week"
-msgstr "Diese Woche gelöst"
+#: templates/admin/employees.html:6
+msgid "AI functions are switched off for the whole app (AI_ENABLED); the switches take effect once they are on."
+msgstr "Die KI-Funktionen sind für die ganze App ausgeschaltet (AI_ENABLED); die Schalter wirken, sobald sie eingeschaltet sind."
 
-#: templates/dashboard.html:56
-msgid "Tickets marked Resolved or Closed in the last 7 days."
-msgstr ""
-"Tickets, die in den letzten 7 Tagen als gelöst oder geschlossen markiert "
-"wurden.Tickets, die in den letzten 7 Tagen als Gelöst oder Geschlossen "
-"markiert wurden."
+#: templates/admin/employees.html:16
+msgid "Create Employee"
+msgstr "Mitarbeiter erstellen"
 
-#: templates/dashboard.html:71
-msgid "Ticket Activity – Past 12 Months"
-msgstr "Ticketaktivität – Letzte 12 Monate"
+#: templates/admin/employees.html:20 templates/admin/employees.html:82 templates/admin/employees.html:280 templates/manager/contacts.html:17 templates/manager/contacts.html:69 templates/manager/contacts.html:217 templates/manager/contacts.html:306 templates/setup.html:15
+msgid "Name"
+msgstr "Name"
 
-#: templates/dashboard.html:77 templates/dashboard.html:78
-msgid "Team"
-msgstr "Team"
+#: templates/admin/employees.html:25 templates/admin/employees.html:284 templates/contact/login.html:14 templates/login.html:15 templates/manager/contacts.html:22 templates/manager/contacts.html:70 templates/manager/contacts.html:310 templates/setup.html:20
+msgid "Email"
+msgstr "E-Mail"
 
-#: templates/dashboard.html:84
-msgid "Hide this chart. You can re-enable it from the dashboard."
-msgstr "Dieses Diagramm ausblenden. Es kann im Dashboard wieder aktiviert werden."
+#: templates/admin/employees.html:32 templates/admin/employees.html:292
+msgid "Admin privileges"
+msgstr "Administratorrechte"
 
-#: templates/dashboard.html:85
-msgid "Hide activity heatmap"
-msgstr "Aktivitäts-Heatmap ausblenden"
+#: templates/admin/employees.html:34 templates/admin/employees.html:294
+msgid "Full access: employee management, system configuration, deleting tickets, and everything managers and staff can do."
+msgstr "Vollzugriff: Mitarbeiterverwaltung, Systemkonfiguration, Tickets löschen und alle Funktionen von Managern und Mitarbeitern."
 
-#: templates/dashboard.html:98
-msgid "Mon"
-msgstr "Mo"
+#: templates/admin/employees.html:40 templates/admin/employees.html:299
+msgid "Manager privileges"
+msgstr "Manager-Rechte"
 
-#: templates/dashboard.html:99
-msgid "Wed"
-msgstr "Mi"
+#: templates/admin/employees.html:42 templates/admin/employees.html:301
+msgid "Can manage contacts (including creating projects inline), and edit staff employees. Cannot access system settings."
+msgstr "Kann Kontakte verwalten (inkl. Projekte beim Kontakt anlegen) und Mitarbeiter ohne Sonderrechte bearbeiten. Kein Zugriff auf Systemeinstellungen."
 
-#: templates/dashboard.html:100
-msgid "Fri"
-msgstr "Fr"
+#: templates/admin/employees.html:47
+msgid "AI functions"
+msgstr "KI-Funktionen"
 
-#: templates/dashboard.html:123
-msgid "ticket"
-msgstr "Ticket"
+#: templates/admin/employees.html:51 templates/admin/employees.html:105 templates/admin/employees.html:308
+msgid "Responsible for projects"
+msgstr "Verantwortlich für Projekte"
 
-#: templates/dashboard.html:123
-msgid "tickets"
-msgstr "Tickets"
+#: templates/admin/employees.html:58 templates/admin/employees.html:316
+msgid "Unassigned tickets of these projects count as theirs. Hold Ctrl/Cmd to select several."
+msgstr "Noch nicht zugewiesene Tickets dieser Projekte zählen als deren eigene. Für mehrere Strg/Cmd gedrückt halten."
 
-#: templates/dashboard.html:134
-msgid "Less"
-msgstr "Weniger"
+#: templates/admin/employees.html:62 templates/manager/contacts.html:48 templates/ticket.html:722
+msgid "Create"
+msgstr "Erstellen"
 
-#: templates/dashboard.html:140
-msgid "More"
-msgstr "Mehr"
+#: templates/admin/employees.html:72
+msgid "All Employees"
+msgstr "Alle Mitarbeiter"
 
-#: templates/dashboard.html:150
-msgid "Show activity heatmap"
-msgstr "Aktivitäts-Heatmap anzeigen"
+#: templates/admin/employees.html:83 templates/admin/employees.html:289
+msgid "Role"
+msgstr "Rolle"
 
-#: templates/customer/dashboard.html:70 templates/dashboard.html:170
-msgid "All"
-msgstr "Alle"
+#: templates/admin/employees.html:85 templates/ticket.html:646
+msgid "GitHub"
+msgstr "GitHub"
 
-#: templates/dashboard.html:176
-msgid "Mine"
-msgstr "Meine"
-
-#: templates/dashboard.html:178
-msgid "Tickets assigned to you."
-msgstr "Tickets, die Ihnen zugewiesen sind."
-
-#: templates/dashboard.html:187
-msgid "Watched"
-msgstr "Beobachtet"
-
-#: templates/dashboard.html:189
-msgid "Tickets you are watching for updates, but are not assigned to."
-msgstr "Tickets, die Sie beobachten, ohne der Bearbeiter zu sein."
-
-#: templates/customer/dashboard.html:108 templates/dashboard.html:206
-msgid "Search tickets…"
-msgstr "Tickets suchen…"
-
-#: templates/customer/dashboard.html:130 templates/dashboard.html:216
-msgid "All Statuses"
-msgstr "Alle Status"
-
-#: templates/customer/dashboard.html:119 templates/dashboard.html:224
-msgid "All Projects"
-msgstr "Alle Projekte"
-
-#: templates/dashboard.html:233
-msgid "All Assignees"
-msgstr "Alle Bearbeiter"
-
-#: templates/dashboard.html:245
-msgid "Remove date filter"
-msgstr "Datumsfilter entfernen"
-
-#: templates/customer/dashboard.html:139 templates/dashboard.html:251
-#: templates/search.html:82
-msgid "Clear"
-msgstr "Zurücksetzen"
-
-#: templates/customer/dashboard.html:147 templates/dashboard.html:259
-#, fuzzy
-msgid "Resolved & closed hidden — click to show"
-msgstr "Keine gelösten oder geschlossenen Tickets."
-
-#: templates/customer/dashboard.html:147 templates/dashboard.html:259
-msgid "All statuses shown — click to hide resolved & closed"
-msgstr ""
-"Alle Status werden angezeigt – klicken, um gelöste und geschlossene "
-"Tickets auszublenden"
-
-#: templates/customer/dashboard.html:160 templates/dashboard.html:272
-#: templates/search.html:111 templates/submit.html:26
-msgid "Subject"
-msgstr "Betreff"
-
-#: templates/dashboard.html:273 templates/search.html:112
-msgid "Submitter"
-msgstr "Einsender"
-
-#: templates/admin/employees.html:67 templates/customer/dashboard.html:161
-#: templates/dashboard.html:274 templates/manager/customers.html:69
-#: templates/search.html:27 templates/search.html:113 templates/ticket.html:390
-msgid "Status"
-msgstr "Status"
-
-#: templates/dashboard.html:275 templates/search.html:39
-#: templates/search.html:114 templates/ticket.html:412
-msgid "Assignee"
-msgstr "Bearbeiter"
-
-#: templates/customer/dashboard.html:163 templates/dashboard.html:276
-msgid "Age"
-msgstr "Alter"
-
-#: templates/customer/dashboard.html:186 templates/dashboard.html:297
-msgid "Has attachments"
-msgstr "Hat Anhänge"
-
-#: templates/dashboard.html:301
-msgid "The customer has replied and is waiting for a staff response."
-msgstr "Der Kontakt hat geantwortet und wartet auf eine Rückmeldung."
-
-#: templates/dashboard.html:302
-msgid "Reply pending"
-msgstr "Antwort ausstehend"
-
-#: templates/dashboard.html:306
-msgid "Watching"
-msgstr "Wird beobachtet"
-
-#: templates/customer/dashboard.html:208 templates/dashboard.html:340
-#: templates/search.html:116 templates/ticket.html:675
-msgid "Updated"
-msgstr "Aktualisiert"
-
-#: templates/admin/employees.html:68 templates/customer/dashboard.html:208
-#: templates/dashboard.html:340 templates/manager/customers.html:70
-#: templates/search.html:115 templates/ticket.html:674
+#: templates/admin/employees.html:87 templates/contact/dashboard.html:219 templates/dashboard.html:494 templates/manager/contacts.html:73 templates/search.html:115 templates/ticket.html:758
 msgid "Created"
 msgstr "Erstellt"
 
-#: templates/dashboard.html:353
-msgid "No tickets are currently assigned to you."
-msgstr "Ihnen sind derzeit keine Tickets zugewiesen."
+#: templates/admin/employees.html:102
+msgid "you"
+msgstr "Sie"
 
-#: templates/dashboard.html:355
-msgid "You are not watching any tickets yet."
-msgstr "Sie beobachten noch keine Tickets."
+#: templates/admin/employees.html:112 templates/base.html:54
+msgid "Admin"
+msgstr "Admin"
 
-#: templates/customer/dashboard.html:228 templates/customer/dashboard.html:233
-#: templates/dashboard.html:357
+#: templates/admin/employees.html:116
+msgid "Staff"
+msgstr "Mitarbeiter"
+
+#: templates/admin/employees.html:122
+#, python-format
+msgid "AI functions for %(name)s"
+msgstr "KI-Funktionen für %(name)s"
+
+#: templates/admin/employees.html:129
+msgid "Are you sure?"
+msgstr "Sind Sie sicher?"
+
+#: templates/admin/employees.html:136
+msgid "Remove GitHub link"
+msgstr "GitHub-Verknüpfung entfernen"
+
+#: templates/admin/employees.html:137
+msgid "Remove GitHub login link. Password login is unaffected."
+msgstr "GitHub-Anmeldeverknüpfung entfernen. Die Passwortanmeldung bleibt davon unberührt.GitHub-Anmeldeverknüpfung entfernen. Die Passwort-Anmeldung bleibt davon unberührt."
+
+#: templates/admin/employees.html:143
+msgid "GitHub username"
+msgstr "GitHub-Benutzername"
+
+#: templates/admin/employees.html:146 templates/ticket.html:986
+msgid "Link"
+msgstr "Verknüpfen"
+
+#: templates/admin/employees.html:147
+msgid "Link this employee's GitHub account so they can log in with GitHub OAuth."
+msgstr "GitHub-Konto dieses Mitarbeiters verknüpfen, damit er sich per GitHub-OAuth anmelden kann.GitHub-Konto des Mitarbeiters verknüpfen, damit er sich per GitHub OAuth anmelden kann."
+
+#: templates/admin/employees.html:155 templates/manager/contacts.html:100
+msgid "Active"
+msgstr "Aktiv"
+
+#: templates/admin/employees.html:157 templates/manager/contacts.html:102
+msgid "Inactive"
+msgstr "Inaktiv"
+
+#: templates/admin/employees.html:159 templates/manager/contacts.html:104
+msgid "Recorded to the hour, since this was introduced."
+msgstr "Wird stundengenau erfasst, erst seit Einführung dieser Funktion."
+
+#: templates/admin/employees.html:160 templates/manager/contacts.html:105
+#, python-format
+msgid "seen %(date)s"
+msgstr "zuletzt %(date)s"
+
+#: templates/admin/employees.html:160 templates/manager/contacts.html:105
+msgid "not seen yet"
+msgstr "noch nicht da gewesen"
+
+#: templates/admin/employees.html:170 templates/admin/employees.html:187 templates/manager/contacts.html:123
+#, python-format
+msgid "Edit %(name)s"
+msgstr "%(name)s bearbeiten"
+
+#: templates/admin/employees.html:171 templates/admin/employees.html:188 templates/manager/contacts.html:124 templates/ticket.html:187
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: templates/admin/employees.html:195 templates/manager/contacts.html:130
+#, python-format
+msgid "Deactivate %(name)s? They will not be able to log in."
+msgstr "%(name)s deaktivieren? Sie können sich dann nicht mehr anmelden."
+
+#: templates/admin/employees.html:195 templates/manager/contacts.html:130
+#, python-format
+msgid "Activate %(name)s? This will restore their login access."
+msgstr "%(name)s aktivieren? Der Anmeldezugang wird wiederhergestellt."
+
+#: templates/admin/employees.html:197 templates/admin/employees.html:199 templates/manager/contacts.html:134
+msgid "Deactivate"
+msgstr "Deaktivieren"
+
+#: templates/admin/employees.html:197 templates/admin/employees.html:199 templates/manager/contacts.html:136
+msgid "Activate"
+msgstr "Aktivieren"
+
+#: templates/admin/employees.html:199
+msgid "Blocks login without deleting the account or its tickets. Reversible."
+msgstr "Sperrt die Anmeldung, ohne das Konto oder die zugehörigen Tickets zu löschen. Rükgängig machbar.Sperrt die Anmeldung, ohne das Konto oder seine Tickets zu löschen. Rückgängig machbar."
+
+#: templates/admin/employees.html:199
+msgid "Restores login access for this employee."
+msgstr "Stellt den Anmeldezugang für diesen Mitarbeiter wieder her."
+
+#: templates/admin/employees.html:206 templates/manager/contacts.html:143
+#, python-format
+msgid "Permanently delete %(name)s? This cannot be undone."
+msgstr "%(name)s dauerhaft löschen? Dies kann nicht rückgängig gemacht werden."
+
+#: templates/admin/employees.html:208 templates/admin/employees.html:261 templates/manager/contacts.html:287 templates/ticket.html:197
+msgid "Delete"
+msgstr "Löschen"
+
+#: templates/admin/employees.html:209
+msgid "Permanently delete this employee. Cannot be undone."
+msgstr "Diesen Mitarbeiter dauerhaft löschen. Dieser Vorgang kann nicht rükgängig gemacht werden.Diesen Mitarbeiter dauerhaft löschen. Kann nicht rückgängig gemacht werden."
+
+#: templates/admin/employees.html:225
+msgid "No employees yet."
+msgstr "Noch keine Mitarbeiter."
+
+#: templates/admin/employees.html:233 templates/manager/contacts.html:177
+msgid "Delete selected"
+msgstr "Ausgewählte löschen"
+
+#: templates/admin/employees.html:248
+msgid "Delete selected employees?"
+msgstr "Ausgewählte Mitarbeiter löschen?"
+
+#: templates/admin/employees.html:253
+msgid "The following employees will be permanently deleted:"
+msgstr "Die folgenden Mitarbeiter werden dauerhaft gelöscht:"
+
+#: templates/admin/employees.html:274
+msgid "Edit Employee"
+msgstr "Mitarbeiter bearbeiten"
+
+#: templates/admin/employees.html:325
+msgid "Send a password reset link to this employee?"
+msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Mitarbeiter senden?"
+
+#: templates/admin/employees.html:326 templates/manager/contacts.html:338
+msgid "Send Reset Link"
+msgstr "Link zum Zurücksetzen senden"
+
+#: templates/admin/mail_domains.html:2 templates/admin/mail_domains.html:4 templates/base.html:71
+msgid "Mail Domains"
+msgstr "Mail-Domains"
+
+#: templates/admin/mail_domains.html:5
+msgid "Mails from these domains open tickets, even if the sender has no contact account. Subdomains have to be listed separately. Do not list public providers such as gmail.com."
+msgstr "Mails von diesen Domains erzeugen Tickets, auch wenn der Absender kein Konto hat. Subdomains müssen einzeln eingetragen werden. Tragen Sie keine öffentlichen Anbieter wie gmail.com ein."
+
+#: templates/admin/mail_domains.html:7
+msgid "Mails from every sender are accepted at the moment, so the list only decides the project. Set INBOUND_CONTACTS_ONLY=true to restrict them."
+msgstr "Derzeit werden Mails aller Absender angenommen, die Liste bestimmt also nur das Projekt. Zum Einschränken INBOUND_CONTACTS_ONLY=true setzen."
+
+#: templates/admin/mail_domains.html:13
+msgid "Add domains"
+msgstr "Domains hinzufügen"
+
+#: templates/admin/mail_domains.html:16 templates/manager/contacts.html:196
+msgid "Add"
+msgstr "Hinzufügen"
+
+#: templates/admin/mail_domains.html:22
+msgid "With a project, mails from senders of the domain who are in no project yet go into it. Contacts who see all tickets of that project can read them."
+msgstr "Ist ein Projekt gewählt, landen Mails von Absendern der Domain, die noch in keinem Projekt sind, darin. Kontakte, die alle Tickets dieses Projekts sehen, können sie lesen."
+
+#: templates/admin/mail_domains.html:32 templates/dashboard.html:230 templates/dashboard.html:248 templates/submit.html:52 templates/ticket.html:458
+msgid "No project"
+msgstr "Kein Projekt"
+
+#: templates/admin/mail_domains.html:40
+msgid "Remove"
+msgstr "Entfernen"
+
+#: templates/admin/mail_domains.html:44
+msgid "No domains listed."
+msgstr "Keine Domains eingetragen."
+
+#: templates/admin/mail_test.html:2 templates/base.html:76
+msgid "Mail Test"
+msgstr "E-Mail-Test"
+
+#: templates/admin/mail_test.html:5
+msgid "Mail Configuration Test"
+msgstr "Mail-Konfigurationstest"
+
+#: templates/admin/mail_test.html:7 templates/admin/tests.html:14
+msgid "Back"
+msgstr "Zurück"
+
+#: templates/admin/mail_test.html:13
+msgid "Active Configuration"
+msgstr "Aktive Konfiguration"
+
+#: templates/admin/mail_test.html:22
+msgid "(not set)"
+msgstr "(nicht gesetzt)"
+
+#: templates/admin/mail_test.html:42
+msgid "Result:"
+msgstr "Ergebnis:"
+
+#: templates/admin/mail_test.html:48 templates/admin/mail_test.html:58
+msgid "Send Test Email"
+msgstr "Test-E-Mail senden"
+
+#: templates/admin/mail_test.html:52
+msgid "Recipient"
+msgstr "Empfänger"
+
+#: templates/admin/mail_test.html:55
+msgid "Uses a direct SMTP connection — bypasses Flask-Mail so you see exact errors."
+msgstr "Nutzt eine direkte SMTP-Verbindung ohne Flask-Mail, damit Sie die genauen Fehler sehen."
+
+#: templates/admin/mantis_sync.html:357
+msgid "Maintenance"
+msgstr "Wartung"
+
+#: templates/admin/mantis_sync.html:360 templates/admin/mantis_sync.html:366
+msgid "Renumber Tickets"
+msgstr "Tickets umnummerieren"
+
+#: templates/admin/mantis_sync.html:361
+msgid "Reassigns ticket IDs consecutively (1, 2, 3, …) removing any gaps. Cannot be undone."
+msgstr "Weist Ticket-IDs lückenlos neu zu (1, 2, 3, …). Kann nicht rückgängig gemacht werden."
+
+#: templates/admin/mantis_sync.html:364
+msgid "Renumber all tickets consecutively? Existing ticket IDs will change. This cannot be undone."
+msgstr "Alle Tickets lückenlos umnummerieren? Bestehende Ticket-IDs ändern sich. Dies kann nicht rückgängig gemacht werden."
+
+#: templates/admin/tests.html:2 templates/admin/tests.html:6 templates/base.html:81
+msgid "System Tests"
+msgstr "Systemtests"
+
+#: templates/admin/tests.html:10
+msgid "Re-run"
+msgstr "Erneut ausführen"
+
+#: templates/admin/tests.html:22
+msgid "The tests write test data to the database and clean it up afterwards."
+msgstr "Die Tests schreiben Testdaten in die Datenbank und räumen sie danach wieder auf."
+
+#: templates/admin/tests.html:23
+msgid "Run tests"
+msgstr "Tests ausführen"
+
+#: templates/admin/tests.html:37
+msgid "Passed"
+msgstr "Bestanden"
+
+#: templates/admin/tests.html:45
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+#: templates/admin/tests.html:53
+msgid "Warnings"
+msgstr "Warnungen"
+
+#: templates/admin/tests.html:61
+msgid "Info"
+msgstr "Info"
+
+#: templates/admin/tests.html:70
+msgid "Review the details below."
+msgstr "Prüfen Sie die folgenden Details."
+
+#: templates/admin/tests.html:75
+msgid "All checks passed with warnings. Review them below."
+msgstr "Alle Prüfungen bestanden, jedoch mit Warnungen. Prüfen Sie diese unten."
+
+#: templates/admin/tests.html:80
+msgid "All checks passed."
+msgstr "Alle Prüfungen bestanden."
+
+#: templates/admin/tests.html:117
+msgid "Toggle details"
+msgstr "Details ein-/ausblenden"
+
+#: templates/admin/tests.html:152
+msgid "Functional Tests"
+msgstr "Funktionstests"
+
+#: templates/admin/tests.html:153
+msgid "writes to DB, cleaned up automatically"
+msgstr "Schreibt in die DB, wird automatisch bereinigt"
+
+#: templates/ai_settings.html:11
+msgid "Your personal system prompts, one for each AI function. They apply only to you; an empty field means the default. The app always adds the ticket, your direction and, for replies, the draft and the chosen tone."
+msgstr "Ihre persönlichen Systemprompts, je einer pro KI-Funktion. Sie gelten nur für Sie; ein leeres Feld bedeutet Standard. Die App ergänzt immer Ticket, Richtung und bei Antworten Entwurf und gewählten Tonfall."
+
+#: templates/ai_settings.html:18
+msgid "Closing and signature"
+msgstr "Abschluss und Signatur"
+
+#: templates/ai_settings.html:21
+msgid "Your name in the closing"
+msgstr "Ihr Name in der Abschlussformel"
+
+#: templates/ai_settings.html:24
+msgid "Suggested replies get a fitting greeting and closing with this name. If empty, your user name is used."
+msgstr "Vorgeschlagene Antworten erhalten eine passende Begrüßung und Abschlussformel mit diesem Namen. Bleibt das Feld leer, gilt Ihr Benutzername."
+
+#: templates/ai_settings.html:25
+msgid "Your signature"
+msgstr "Ihre Signatur"
+
+#: templates/ai_settings.html:27
+msgid "Appended unchanged below every suggested or revised reply. If empty, nothing is appended."
+msgstr "Wird unverändert unter jede vorgeschlagene oder überarbeitete Antwort gesetzt. Bleibt das Feld leer, wird nichts angehängt."
+
+#: templates/ai_settings.html:35
+msgid "Your own"
+msgstr "Eigener"
+
+#: templates/ai_settings.html:35
+msgid "Default"
+msgstr "Standard"
+
+#: templates/ai_settings.html:41
+msgid "Greeting"
+msgstr "Begrüßung"
+
+#: templates/ai_settings.html:41
+msgid "Closing formula"
+msgstr "Abschlussformel"
+
+#: templates/ai_settings.html:46
+msgid "Automatic, from how the contact writes"
+msgstr "Automatisch, passend zur Anrede des Kontakts"
+
+#: templates/ai_settings.html:50
+msgid "Pick a suggestion or type your own. A filled field always applies for this tone; empty means automatic."
+msgstr "Vorschlag wählen oder selbst eintragen. Ein ausgefülltes Feld gilt für diesen Tonfall immer; leer bedeutet automatisch."
+
+#: templates/ai_settings.html:52
+msgid "System prompt"
+msgstr "Systemprompt"
+
+#: templates/ai_settings.html:54
+msgid "Leave empty to use the default."
+msgstr "Leer lassen, um den Standard zu verwenden."
+
+#: templates/ai_settings.html:57
+msgid "Use default as starting point"
+msgstr "Standard als Vorlage übernehmen"
+
+#: templates/ai_settings.html:58
+msgid "Back to default"
+msgstr "Zurück zum Standard"
+
+#: templates/ai_settings.html:61
+msgid "Show default"
+msgstr "Standard anzeigen"
+
+#: templates/ai_settings.html:83
+msgid "Replace your text with the default?"
+msgstr "Eigenen Text durch den Standard ersetzen?"
+
+#: templates/base.html:39 templates/dashboard.html:3 templates/ticket.html:12
+msgid "Dashboard"
+msgstr "Dashboard"
+
+#: templates/base.html:46 templates/manager/contacts.html:2 templates/manager/contacts.html:6 templates/manager/contacts.html:219 templates/submit.html:81 templates/ticket.html:601
+msgid "Contacts"
+msgstr "Kontakte"
+
+#: templates/base.html:65
+msgid "MantisBT Sync"
+msgstr "MantisBT-Sync"
+
+#: templates/base.html:85
+msgid "View as…"
+msgstr "Ansicht als…"
+
+#: templates/base.html:107
+msgid "Contact…"
+msgstr "Kontakt …"
+
+#: templates/base.html:117 templates/base.html:252
+msgid "Return to Admin"
+msgstr "Zurück zur Administration"
+
+#: templates/base.html:143 templates/base.html:175
+msgid "Logout"
+msgstr "Abmelden"
+
+#: templates/base.html:154 templates/contact/dashboard.html:2 templates/contact/dashboard.html:6
+msgid "My Tickets"
+msgstr "Meine Tickets"
+
+#: templates/base.html:187 templates/login.html:2 templates/login.html:9
+msgid "Login"
+msgstr "Anmeldung"
+
+#: templates/base.html:225
+msgid "Toggle dark mode"
+msgstr "Dunkelmodus umschalten"
+
+#: templates/base.html:241
+msgid "Preview mode"
+msgstr "Vorschaumodus"
+
+#: templates/base.html:243 templates/ticket_status.html:73
+msgid "Contact"
+msgstr "Kontakt"
+
+#: templates/base.html:397
+msgid "View as Contact"
+msgstr "Als Kontakt ansehen"
+
+#: templates/base.html:404
+msgid "Select contact"
+msgstr "Kontakt auswählen"
+
+#: templates/base.html:406
+msgid "choose…"
+msgstr "auswählen …"
+
+#: templates/base.html:415
+msgid "View as"
+msgstr "Ansehen als"
+
+#: templates/contact/dashboard.html:8 templates/dashboard.html:19 templates/submit.html:14
+msgid "New Ticket"
+msgstr "Neues Ticket"
+
+#: templates/contact/dashboard.html:47 templates/contact/dashboard.html:88
+msgid "Awaiting reply"
+msgstr "Antwort ausstehend"
+
+#: templates/contact/dashboard.html:60 templates/contact/dashboard.html:97
+msgid "Resolved / Closed"
+msgstr "Gelöst / Geschlossen"
+
+#: templates/contact/dashboard.html:82 templates/dashboard.html:276
+msgid "All"
+msgstr "Alle"
+
+#: templates/contact/dashboard.html:106
+msgid "Project Tickets"
+msgstr "Projekttickets"
+
+#: templates/contact/dashboard.html:120 templates/dashboard.html:309
+msgid "Search tickets…"
+msgstr "Tickets suchen…"
+
+#: templates/contact/dashboard.html:131 templates/dashboard.html:225 templates/dashboard.html:241
+msgid "All Projects"
+msgstr "Alle Projekte"
+
+#: templates/contact/dashboard.html:145 templates/contact/dashboard.html:148 templates/dashboard.html:323
+msgid "All Statuses"
+msgstr "Alle Status"
+
+#: templates/contact/dashboard.html:147 templates/dashboard.html:322
+msgid "Open & In Progress"
+msgstr "Offen & in Bearbeitung"
+
+#: templates/contact/dashboard.html:158 templates/dashboard.html:351 templates/dashboard.html:510 templates/search.html:82
+msgid "Clear"
+msgstr "Zurücksetzen"
+
+#: templates/contact/dashboard.html:173
+msgid "Replies"
+msgstr "Antworten"
+
+#: templates/contact/dashboard.html:174 templates/dashboard.html:371
+msgid "Age"
+msgstr "Alter"
+
+#: templates/contact/dashboard.html:189 templates/dashboard.html:412
+msgid "Has attachments"
+msgstr "Hat Anhänge"
+
+#: templates/contact/dashboard.html:193
+msgid "Reply from support"
+msgstr "Antwort vom Support"
+
+#: templates/contact/dashboard.html:219 templates/dashboard.html:494 templates/search.html:116 templates/ticket.html:759
+msgid "Updated"
+msgstr "Aktualisiert"
+
+#: templates/contact/dashboard.html:232
+msgid "No tickets are awaiting your reply."
+msgstr "Keine Tickets warten auf Ihre Antwort."
+
+#: templates/contact/dashboard.html:234
+msgid "No resolved or closed tickets."
+msgstr "Keine gelösten oder geschlossenen Tickets."
+
+#: templates/contact/dashboard.html:237
+msgid "You are not assigned to any projects."
+msgstr "Sie sind keinem Projekt zugewiesen."
+
+#: templates/contact/dashboard.html:239 templates/contact/dashboard.html:244 templates/dashboard.html:507
 msgid "No tickets match your filters."
 msgstr "Keine Tickets entsprechen Ihren Filtern."
 
-#: templates/dashboard.html:359
-msgid "No open tickets."
-msgstr "Keine offenen Tickets."
+#: templates/contact/dashboard.html:241
+msgid "No open tickets in your projects."
+msgstr "Keine offenen Tickets in Ihren Projekten."
 
-#: templates/customer/dashboard.html:247 templates/dashboard.html:368
+#: templates/contact/dashboard.html:246
+msgid "You haven't submitted any tickets yet."
+msgstr "Sie haben noch keine Tickets eingereicht."
+
+#: templates/contact/dashboard.html:248
+msgid "Submit your first ticket"
+msgstr "Erstes Ticket einreichen"
+
+#: templates/contact/dashboard.html:258 templates/dashboard.html:527
 msgid "No tickets"
 msgstr "Keine Tickets"
 
-#: templates/customer/dashboard.html:249 templates/dashboard.html:370
+#: templates/contact/dashboard.html:260 templates/dashboard.html:529
 #, python-format
 msgid "%(total)s tickets"
 msgstr "%(total)s Tickets"
 
-#: templates/customer/dashboard.html:253 templates/dashboard.html:374
-#: templates/search.html:171
+#: templates/contact/dashboard.html:264 templates/dashboard.html:533 templates/search.html:171
 #, python-format
 msgid "%(first)s–%(last)s of %(total)s tickets"
 msgstr "%(first)s–%(last)s von %(total)s Tickets"
 
-#: templates/customer/dashboard.html:286 templates/dashboard.html:407
+#: templates/contact/dashboard.html:297 templates/dashboard.html:566
 msgid "Recent Activity"
 msgstr "Letzte Aktivitäten"
 
-#: templates/dashboard.html:448 templates/ticket.html:231
-msgid "changed status"
+#: templates/contact/dashboard.html:342
+msgid "Status changed"
 msgstr "Status geändert"
 
-#: templates/dashboard.html:451 templates/dashboard.html:458
-#: templates/dashboard.html:466 templates/dashboard.html:470
-#: templates/dashboard.html:473 templates/dashboard.html:500
-#: templates/ticket.html:238 templates/ticket.html:249
-#: templates/ticket.html:259 templates/ticket.html:265
-#: templates/ticket.html:271 templates/ticket.html:310
-msgid "System"
-msgstr "System"
+#: templates/contact/dashboard.html:345
+msgid "You replied"
+msgstr "Sie haben geantwortet"
 
-#: templates/dashboard.html:453 templates/ticket.html:240
-msgid "assigned to"
-msgstr "zugewiesen an"
+#: templates/contact/dashboard.html:347
+msgid "File attached"
+msgstr "Datei angehängt"
 
-#: templates/dashboard.html:455 templates/ticket.html:242
-msgid "removed assignment"
+#: templates/contact/dashboard.html:350
+msgid "Assigned to"
+msgstr "Zugewiesen an"
+
+#: templates/contact/dashboard.html:352
+msgid "Assignment removed"
 msgstr "Zuweisung entfernt"
 
-#: templates/dashboard.html:460 templates/ticket.html:273
-msgid "set project to"
-msgstr "Projekt gesetzt auf"
+#: templates/contact/dashboard.html:356
+msgid "Added to project"
+msgstr "Zum Projekt hinzugefügt"
 
-#: templates/dashboard.html:462
-msgid "removed project"
-msgstr "Projekt entfernt"
+#: templates/contact/dashboard.html:358
+msgid "Removed from project"
+msgstr "Vom Projekt entfernt"
 
-#: templates/dashboard.html:467 templates/ticket.html:251
-msgid "linked"
-msgstr "verknüpft"
+#: templates/contact/dashboard.html:362
+msgid "You submitted this ticket"
+msgstr "Sie haben dieses Ticket eingereicht"
 
-#: templates/dashboard.html:468 templates/ticket.html:253
-msgid "removed GitHub link"
-msgstr "GitHub-Verknüpfung entfernt"
-
-#: templates/dashboard.html:471 templates/ticket.html:260
-msgid "created GitHub issue"
-msgstr "GitHub-Issue erstellt"
-
-#: templates/dashboard.html:474 templates/ticket.html:266
-msgid "attached"
-msgstr "angehängt"
-
-#: templates/dashboard.html:479 templates/ticket.html:283
-msgid "replied"
-msgstr "hat geantwortet"
-
-#: templates/customer/dashboard.html:336 templates/dashboard.html:484
-#: templates/ticket.html:295
+#: templates/contact/dashboard.html:365 templates/ticket.html:329
 msgid "submitted this ticket"
 msgstr "hat dieses Ticket eingereicht"
 
-#: templates/customer/dashboard.html:341 templates/customer/dashboard.html:347
-#: templates/dashboard.html:490 templates/dashboard.html:496
-#: templates/ticket.html:304
+#: templates/contact/dashboard.html:370 templates/contact/dashboard.html:376 templates/ticket.html:339
 msgid "added a message"
 msgstr "hat eine Nachricht hinzugefügt"
 
-#: templates/customer/dashboard.html:343 templates/dashboard.html:492
-#: templates/ticket.html:300 templates/ticket_status.html:82
+#: templates/contact/dashboard.html:372 templates/dashboard.html:624 templates/ticket.html:335 templates/ticket_status.html:102
 msgid "Support Team"
 msgstr "Support-Team"
 
-#: templates/customer/dashboard.html:345 templates/dashboard.html:494
-#: templates/ticket.html:302
+#: templates/contact/dashboard.html:374 templates/ticket.html:337
 msgid "added an internal message"
 msgstr "hat eine interne Nachricht hinzugefügt"
 
-#: templates/dashboard.html:502 templates/ticket.html:312
-msgid "added"
-msgstr "hinzugefügt"
+#: templates/contact/dashboard.html:380
+msgid "You rated this ticket"
+msgstr "Sie haben dieses Ticket bewertet"
 
-#: templates/dashboard.html:502 templates/ticket.html:312
-msgid "as watcher"
-msgstr "als Beobachter"
-
-#: templates/dashboard.html:504 templates/ticket.html:314
-msgid "removed watcher"
-msgstr "hat Beobachter entfernt"
-
-#: templates/dashboard.html:510 templates/ticket.html:321
-msgid "rated this ticket"
-msgstr "hat dieses Ticket bewertet"
-
-#: templates/customer/dashboard.html:375 templates/dashboard.html:530
-#: templates/ticket.html:339
+#: templates/contact/dashboard.html:394 templates/dashboard.html:670
 msgid "No activity yet."
 msgstr "Noch keine Aktivität."
+
+#: templates/contact/login.html:2 templates/contact/login.html:10
+msgid "Contact Login"
+msgstr "Portal-Anmeldung"
+
+#: templates/contact/login.html:20 templates/login.html:21 templates/setup.html:25 templates/setup_password.html:18
+msgid "Password"
+msgstr "Passwort"
+
+#: templates/contact/login.html:26 templates/login.html:31
+msgid "Log In"
+msgstr "Anmelden"
+
+#: templates/contact/login.html:31
+msgid "Employee Login"
+msgstr "Mitarbeiter-Anmeldung"
+
+#: templates/dashboard.html:8 templates/manager/contacts.html:218
+msgid "Tickets"
+msgstr "Tickets"
+
+#: templates/dashboard.html:12
+msgid "Show activity heatmap"
+msgstr "Aktivitäts-Heatmap anzeigen"
+
+#: templates/dashboard.html:16
+msgid "Find overdue tickets"
+msgstr "Überfällige Tickets finden"
+
+#: templates/dashboard.html:16
+msgid "The AI checks the active tickets of this view and project"
+msgstr "Die KI prüft die aktiven Tickets dieser Ansicht und dieses Projekts"
+
+#: templates/dashboard.html:28
+msgid "Overdue tickets"
+msgstr "Überfällige Tickets"
+
+#: templates/dashboard.html:34
+msgid "Generated by AI. It can be wrong or miss tickets, so please check it."
+msgstr "Von KI erzeugt. Sie kann falsch liegen oder Tickets übersehen, bitte prüfen."
+
+#: templates/dashboard.html:46
+msgid "Ticket Activity – Past 12 Months"
+msgstr "Ticketaktivität – Letzte 12 Monate"
+
+#: templates/dashboard.html:52 templates/dashboard.html:53
+msgid "Team"
+msgstr "Team"
+
+#: templates/dashboard.html:59
+msgid "Hide this chart. You can re-enable it from the dashboard."
+msgstr "Dieses Diagramm ausblenden. Es kann im Dashboard wieder aktiviert werden."
+
+#: templates/dashboard.html:60
+msgid "Hide activity heatmap"
+msgstr "Aktivitäts-Heatmap ausblenden"
+
+#: templates/dashboard.html:73
+msgid "Mon"
+msgstr "Mo"
+
+#: templates/dashboard.html:74
+msgid "Wed"
+msgstr "Mi"
+
+#: templates/dashboard.html:75
+msgid "Fri"
+msgstr "Fr"
+
+#: templates/dashboard.html:98
+msgid "ticket"
+msgstr "Ticket"
+
+#: templates/dashboard.html:98
+msgid "tickets"
+msgstr "Tickets"
+
+#: templates/dashboard.html:109
+msgid "Less"
+msgstr "Weniger"
+
+#: templates/dashboard.html:115
+msgid "More"
+msgstr "Mehr"
+
+#: templates/dashboard.html:133
+msgid "Active tickets where the contact wrote last."
+msgstr "Aktive Tickets, in denen der Kontakt zuletzt geschrieben hat."
+
+#: templates/dashboard.html:133 templates/dashboard.html:399
+msgid "Reply pending"
+msgstr "Antwort ausstehend"
+
+#: templates/dashboard.html:173
+msgid "Open tickets with no staff member assigned yet."
+msgstr "Offene Tickets, denen noch kein Mitarbeiter zugewiesen wurde."
+
+#: templates/dashboard.html:173 templates/dashboard.html:705 templates/submit.html:67 templates/ticket.html:498
+msgid "Unassigned"
+msgstr "Nicht zugewiesen"
+
+#: templates/dashboard.html:188
+msgid "Tickets marked Resolved or Closed in the last 7 days."
+msgstr "Tickets, die in den letzten 7 Tagen als gelöst oder geschlossen markiert wurden.Tickets, die in den letzten 7 Tagen als Gelöst oder Geschlossen markiert wurden."
+
+#: templates/dashboard.html:188
+msgid "Resolved this week"
+msgstr "Diese Woche gelöst"
+
+#: templates/dashboard.html:212 templates/dashboard.html:213 templates/manager/contacts.html:32 templates/manager/contacts.html:71 templates/manager/contacts.html:191 templates/manager/contacts.html:319
+msgid "Projects"
+msgstr "Projekte"
+
+#: templates/dashboard.html:217
+msgid "Find project…"
+msgstr "Projekt suchen…"
+
+#: templates/dashboard.html:218
+msgid "No project found"
+msgstr "Kein Projekt gefunden"
+
+#: templates/dashboard.html:232 templates/dashboard.html:255
+msgid "Without matches"
+msgstr "Ohne Treffer"
+
+#: templates/dashboard.html:280
+msgid "Tickets assigned to you and unassigned tickets of your projects."
+msgstr "Ihnen zugewiesene Tickets und nicht zugewiesene Tickets Ihrer Projekte."
+
+#: templates/dashboard.html:282
+msgid "Mine"
+msgstr "Meine"
+
+#: templates/dashboard.html:289
+msgid "Your own tickets, tickets you watch and all tickets of your projects."
+msgstr "Ihre eigenen Tickets, beobachtete Tickets und alle Tickets Ihrer Projekte."
+
+#: templates/dashboard.html:291
+msgid "Watched"
+msgstr "Beobachtet"
+
+#: templates/dashboard.html:310
+msgid "Press / to search"
+msgstr "Mit / suchen"
+
+#: templates/dashboard.html:333
+msgid "All Assignees"
+msgstr "Alle Bearbeiter"
+
+#: templates/dashboard.html:345
+msgid "Remove date filter"
+msgstr "Datumsfilter entfernen"
+
+#: templates/dashboard.html:368 templates/search.html:112
+msgid "Submitter"
+msgstr "Einsender"
+
+#: templates/dashboard.html:370 templates/search.html:39 templates/search.html:114 templates/submit.html:65 templates/ticket.html:493 templates/ticket.html:497
+msgid "Assignee"
+msgstr "Bearbeiter"
+
+#: templates/dashboard.html:390 templates/search.html:125 templates/ticket.html:44
+msgid "Internal ticket: contacts neither see it nor get e-mails about it"
+msgstr "Internes Ticket: Kontakte sehen es nicht und bekommen dazu keine E-Mails"
+
+#: templates/dashboard.html:398
+msgid "The contact has replied and is waiting for a staff response."
+msgstr "Der Kontakt hat geantwortet und wartet auf eine Rückmeldung."
+
+#: templates/dashboard.html:403
+msgid "Watching"
+msgstr "Wird beobachtet"
+
+#: templates/dashboard.html:416
+#, python-format
+msgid "Entries in the thread: %(n)d (contact: %(c)d, team: %(t)d)"
+msgstr "Einträge im Verlauf: %(n)d (Kontakt: %(c)d, Team: %(t)d)"
+
+#: templates/dashboard.html:447 templates/ticket.html:431
+#, python-format
+msgid "Change the status of ticket #%(id)s to “%(status)s”? The submitter gets no e-mail about it; watching employees are notified."
+msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Der Einreicher erhält dazu keine E-Mail; beobachtende Mitarbeiter werden benachrichtigt."
+
+#: templates/dashboard.html:447 templates/ticket.html:431
+#, python-format
+msgid "Change the status of ticket #%(id)s to “%(status)s”? Watchers are notified."
+msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Beobachter werden benachrichtigt."
+
+#: templates/dashboard.html:447 templates/ticket.html:431
+#, python-format
+msgid "Change the status of ticket #%(id)s to “%(status)s”? Watching employees are notified."
+msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Beobachtende Mitarbeiter werden benachrichtigt."
+
+#: templates/dashboard.html:451
+msgid "Change status…"
+msgstr "Status ändern…"
+
+#: templates/dashboard.html:452
+#, python-format
+msgid "Change status of ticket #%(id)s"
+msgstr "Status von Ticket #%(id)s ändern"
+
+#: templates/dashboard.html:467 templates/ticket.html:490
+#, python-format
+msgid "Assign ticket #%(id)s to “%(name)s”? The assignee will be notified by e-mail."
+msgstr "Ticket #%(id)s „%(name)s“ zuweisen? Der Bearbeiter wird per E-Mail benachrichtigt."
+
+#: templates/dashboard.html:468
+#, python-format
+msgid "Take over ticket #%(id)s?"
+msgstr "Ticket #%(id)s übernehmen?"
+
+#: templates/dashboard.html:469 templates/ticket.html:491
+#, python-format
+msgid "Remove the assignment of ticket #%(id)s?"
+msgstr "Zuweisung von Ticket #%(id)s aufheben?"
+
+#: templates/dashboard.html:473
+#, python-format
+msgid "Assign ticket #%(id)s"
+msgstr "Ticket #%(id)s zuweisen"
+
+#: templates/dashboard.html:475
+msgid "Unassigned: you are responsible for this project."
+msgstr "Nicht zugewiesen: Sie sind für dieses Projekt verantwortlich."
+
+#: templates/dashboard.html:475
+msgid "via project"
+msgstr "über Projekt"
+
+#: templates/dashboard.html:476
+msgid "Assign to…"
+msgstr "Zuweisen an…"
+
+#: templates/dashboard.html:480 templates/ticket.html:511 templates/ticket.html:880
+msgid "Take over"
+msgstr "Übernehmen"
+
+#: templates/dashboard.html:488
+msgid "Remove assignment"
+msgstr "Zuweisung aufheben"
+
+#: templates/dashboard.html:514
+msgid "No tickets are currently assigned to you."
+msgstr "Ihnen sind derzeit keine Tickets zugewiesen."
+
+#: templates/dashboard.html:516
+msgid "You are not watching any tickets yet."
+msgstr "Sie beobachten noch keine Tickets."
+
+#: templates/dashboard.html:518
+msgid "No open tickets."
+msgstr "Keine offenen Tickets."
+
+#: templates/dashboard.html:626 templates/ticket.html:269 templates/ticket.html:280 templates/ticket.html:290 templates/ticket.html:296 templates/ticket.html:302 templates/ticket.html:345 templates/ticket.html:364
+msgid "System"
+msgstr "System"
+
+#: templates/dashboard.html:636 templates/ticket.html:273
+msgid "removed assignment"
+msgstr "Zuweisung entfernt"
+
+#: templates/dashboard.html:637
+msgid "took over"
+msgstr "übernommen"
+
+#: templates/dashboard.html:638
+#, python-format
+msgid "for %(name)s"
+msgstr "an %(name)s"
+
+#: templates/dashboard.html:640
+msgid "removed project"
+msgstr "Projekt entfernt"
+
+#: templates/dashboard.html:642 templates/ticket.html:282
+msgid "linked"
+msgstr "verknüpft"
+
+#: templates/dashboard.html:642 templates/ticket.html:284
+msgid "removed GitHub link"
+msgstr "GitHub-Verknüpfung entfernt"
+
+#: templates/dashboard.html:644 templates/ticket.html:291
+msgid "created GitHub issue"
+msgstr "GitHub-Issue erstellt"
+
+#: templates/dashboard.html:648
+msgid "Answer"
+msgstr "Antwort"
+
+#: templates/dashboard.html:650
+msgid "new ticket"
+msgstr "neues Ticket"
+
+#: templates/dashboard.html:652
+msgid "Internal note"
+msgstr "Interne Notiz"
+
+#: templates/dashboard.html:652
+msgid "Message"
+msgstr "Nachricht"
+
+#: templates/dashboard.html:654
+msgid "Watcher"
+msgstr "Beobachter"
+
+#: templates/dashboard.html:656
+msgid "made internal"
+msgstr "intern gemacht"
+
+#: templates/dashboard.html:656
+msgid "released to contacts"
+msgstr "für Kontakte freigegeben"
+
+#: templates/dashboard.html:708
+msgid "d"
+msgstr "T."
+
+#: templates/dashboard.html:709
+msgid "contact waiting, days:"
+msgstr "Kontakt wartet, Tage:"
+
+#: templates/dashboard.html:709
+msgid "days without a new message:"
+msgstr "Tage ohne neue Nachricht:"
+
+#: templates/dashboard.html:716
+msgid "No overdue tickets found."
+msgstr "Keine überfälligen Tickets gefunden."
+
+#: templates/dashboard.html:717
+msgid "Tickets checked:"
+msgstr "Geprüfte Tickets:"
+
+#: templates/dashboard.html:718
+msgid "only those waiting longest"
+msgstr "nur die am längsten wartenden"
 
 #: templates/error.html:9
 msgid "Go Home"
@@ -1132,30 +2033,131 @@ msgstr "Zur Startseite"
 msgid "Contents"
 msgstr "Inhalt"
 
-#: templates/admin/employees.html:22 templates/admin/employees.html:64
-#: templates/admin/employees.html:271 templates/customer/login.html:14
-#: templates/login.html:14 templates/manager/customers.html:22
-#: templates/manager/customers.html:67 templates/manager/customers.html:280
-#: templates/setup.html:20
-msgid "Email"
-msgstr "E-Mail"
-
-#: templates/customer/login.html:20 templates/login.html:20
-#: templates/setup.html:25 templates/setup_password.html:18
-msgid "Password"
-msgstr "Passwort"
-
-#: templates/login.html:26
+#: templates/login.html:27
 msgid "Remember me"
 msgstr "Angemeldet bleiben"
 
-#: templates/customer/login.html:26 templates/login.html:30
-msgid "Log In"
-msgstr "Anmelden"
-
-#: templates/login.html:39
+#: templates/login.html:40
 msgid "Login with GitHub"
 msgstr "Mit GitHub anmelden"
+
+#: templates/manager/contacts.html:13
+msgid "Create Contact"
+msgstr "Kontakt anlegen"
+
+#: templates/manager/contacts.html:27 templates/manager/contacts.html:314
+msgid "Further e-mail addresses"
+msgstr "Weitere E-Mail-Adressen"
+
+#: templates/manager/contacts.html:29 templates/manager/contacts.html:316
+msgid "Private or old addresses, one per line. Mails from them count like mails from the main address, and the account sees their tickets."
+msgstr "Private oder alte Adressen, eine je Zeile. Mails von dort zählen wie Mails von der Hauptadresse, und das Konto sieht deren Tickets."
+
+#: templates/manager/contacts.html:34
+msgid "Projects organise contacts by company or team and can be used to filter tickets on the dashboard."
+msgstr "Projekte organisieren Kontakte nach Unternehmen oder Team und können zum Filtern von Tickets im Dashboard verwendet werden."
+
+#: templates/manager/contacts.html:42 templates/manager/contacts.html:326
+msgid "Hold Ctrl/Cmd to select multiple."
+msgstr "Strg/Cmd gedrückt halten, um mehrere auszuwählen."
+
+#: templates/manager/contacts.html:44 templates/manager/contacts.html:328
+msgid "No projects yet. Create one in the Projects section below."
+msgstr "Noch keine Projekte. Erstellen Sie eines im Abschnitt Projekte unten."
+
+#: templates/manager/contacts.html:58
+msgid "All Contacts"
+msgstr "Alle Kontakte"
+
+#: templates/manager/contacts.html:74
+msgid "Created by"
+msgstr "Erstellt von"
+
+#: templates/manager/contacts.html:108
+#, python-format
+msgid "invited %(date)s"
+msgstr "eingeladen %(date)s"
+
+#: templates/manager/contacts.html:145
+#, python-format
+msgid "Delete %(name)s"
+msgstr "%(name)s löschen"
+
+#: templates/manager/contacts.html:158
+msgid "No contacts yet."
+msgstr "Noch keine Kontakte."
+
+#: templates/manager/contacts.html:166
+msgid "Select contacts not yet invited"
+msgstr "Noch nicht Eingeladene markieren"
+
+#: templates/manager/contacts.html:171
+msgid "Invite selected"
+msgstr "Ausgewählte einladen"
+
+#: templates/manager/contacts.html:194
+msgid "New project name…"
+msgstr "Neuer Projektname…"
+
+#: templates/manager/contacts.html:204
+#, python-format
+msgid "Delete all %(n)d unused project(s)? This cannot be undone."
+msgstr "Alle %(n)d ungenutzten Projekt(e) löschen? Dies kann nicht rückgängig gemacht werden."
+
+#: templates/manager/contacts.html:206
+msgid "Remove All Unused"
+msgstr "Alle Ungenutzten entfernen"
+
+#: templates/manager/contacts.html:220
+msgid "Whether contacts of the project see each other's tickets"
+msgstr "Ob die Kontakte des Projekts die Tickets der anderen sehen"
+
+#: templates/manager/contacts.html:220 templates/manager/contacts.html:235
+msgid "See all tickets"
+msgstr "Sehen alle Tickets"
+
+#: templates/manager/contacts.html:236
+#, python-format
+msgid "Contacts of \"%(name)s\" then see only their own tickets; watching ends."
+msgstr "Die Kontakte von „%(name)s“ sehen dann nur noch ihre eigenen Tickets; das Beobachten endet."
+
+#: templates/manager/contacts.html:236
+#, python-format
+msgid "All contacts of \"%(name)s\" then see each other's tickets. Continue?"
+msgstr "Alle Kontakte von „%(name)s“ sehen dann die Tickets der anderen. Fortfahren?"
+
+#: templates/manager/contacts.html:242
+#, python-format
+msgid "Delete project \"%(name)s\"? This cannot be undone."
+msgstr "Projekt „%(name)s“ löschen? Dies kann nicht rückgängig gemacht werden."
+
+#: templates/manager/contacts.html:248
+msgid "Has tickets"
+msgstr "Hat Tickets"
+
+#: templates/manager/contacts.html:261
+msgid "No projects yet."
+msgstr "Noch keine Projekte."
+
+#: templates/manager/contacts.html:274
+msgid "Delete selected contacts?"
+msgstr "Ausgewählte Kontakte löschen?"
+
+#: templates/manager/contacts.html:279
+msgid "The following contacts will be permanently deleted:"
+msgstr "Die folgenden Kontakte werden dauerhaft gelöscht:"
+
+#: templates/manager/contacts.html:300
+msgid "Edit Contact"
+msgstr "Kontakt bearbeiten"
+
+#: templates/manager/contacts.html:337
+msgid "Send a password reset link to this contact?"
+msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Kontakt senden?"
+
+#: templates/manager/contacts.html:378
+msgid "Send a link to set the password to the selected contacts not yet invited? Number: "
+msgstr "Den ausgewählten, noch nicht eingeladenen Kontakten einen Link zum Setzen des Passworts schicken? Anzahl: "
 
 #: templates/search.html:2 templates/search.html:78
 msgid "Search"
@@ -1176,11 +2178,6 @@ msgstr "Beliebiger Status"
 #: templates/search.html:41
 msgid "Anyone"
 msgstr "Beliebig"
-
-#: templates/search.html:52 templates/submit.html:38 templates/submit.html:50
-#: templates/ticket.html:543
-msgid "Project"
-msgstr "Projekt"
 
 #: templates/search.html:54
 msgid "All projects"
@@ -1223,26 +2220,13 @@ msgstr "Ersteinrichtung"
 msgid "Create the initial admin account."
 msgstr "Erstellen Sie das erste Administrator-Konto."
 
-#: templates/admin/employees.html:17 templates/admin/employees.html:63
-#: templates/admin/employees.html:267 templates/manager/customers.html:17
-#: templates/manager/customers.html:66 templates/manager/customers.html:196
-#: templates/manager/customers.html:276 templates/setup.html:15
-msgid "Name"
-msgstr "Name"
-
 #: templates/setup.html:29 templates/setup_password.html:22
-msgid ""
-"Min. 12 characters, including uppercase, lowercase, digit and special "
-"character."
+msgid "Min. 12 characters, including uppercase, lowercase, digit and special character."
 msgstr "Mind. 12 Zeichen, mit Groß-, Kleinbuchstaben, Ziffer und Sonderzeichen."
 
 #: templates/setup.html:33
 msgid "Create Admin Account"
 msgstr "Admin-Konto erstellen"
-
-#: templates/setup_password.html:2 templates/setup_password.html:9
-msgid "Set up your password"
-msgstr "Passwort einrichten"
 
 #: templates/setup_password.html:13
 #, python-format
@@ -1257,321 +2241,482 @@ msgstr "Passwort bestätigen"
 msgid "Set Password"
 msgstr "Passwort setzen"
 
-#: templates/submit.html:2
+#: templates/submit.html:3
 msgid "Submit a Ticket"
 msgstr "Ticket einreichen"
 
-#: templates/submit.html:11
+#: templates/submit.html:16
 msgid "Submit a Support Ticket"
 msgstr "Support-Ticket einreichen"
 
-#: templates/submit.html:12
+#: templates/submit.html:17
 msgid "Fill in the form below and we'll get back to you by email."
 msgstr "Füllen Sie das Formular aus und wir melden uns per E-Mail bei Ihnen."
 
-#: templates/submit.html:19
+#: templates/submit.html:28
+msgid "On behalf of"
+msgstr "Im Namen von"
+
+#: templates/submit.html:30
+msgid "Contact or e-mail address; empty: myself"
+msgstr "Kontakt oder E-Mail-Adresse; leer: für mich"
+
+#: templates/submit.html:37
+msgid "This person becomes the submitter. It does not assign the ticket."
+msgstr "Diese Person wird Einreicher des Tickets. Zugewiesen wird es damit nicht."
+
+#: templates/submit.html:41
 msgid "Your Email"
 msgstr "Ihre E-Mail-Adresse"
 
-#: templates/submit.html:21
+#: templates/submit.html:43
 msgid "you@example.com"
 msgstr "sie@beispiel.de"
 
-#: templates/submit.html:28
+#: templates/submit.html:74 templates/ticket.html:521
+msgid "Watchers"
+msgstr "Beobachter"
+
+#: templates/submit.html:77 templates/ticket.html:592
+msgid "Add watcher…"
+msgstr "Beobachter hinzufügen…"
+
+#: templates/submit.html:100
 msgid "Brief description of your issue"
 msgstr "Kurze Beschreibung Ihres Problems"
 
-#: templates/submit.html:32
+#: templates/submit.html:108
 msgid "Description"
 msgstr "Beschreibung"
 
-#: templates/submit.html:40 templates/submit.html:52 templates/ticket.html:551
-msgid "No project"
-msgstr "Kein Projekt"
+#: templates/submit.html:121
+msgid "Internal: contacts do not see it"
+msgstr "Intern: Kontakte sehen es nicht"
 
-#: templates/submit.html:62
+#: templates/submit.html:126
+msgid "Tell the contact by e-mail"
+msgstr "Kontakt per E-Mail benachrichtigen"
+
+#: templates/submit.html:131
+msgid "Create Ticket"
+msgstr "Ticket anlegen"
+
+#: templates/submit.html:131
 msgid "Submit Ticket"
 msgstr "Ticket einreichen"
 
-#: templates/submit.html:76
+#: templates/submit.html:147
 msgid "Please describe your issue in detail…"
 msgstr "Bitte beschreiben Sie Ihr Problem ausführlich…"
 
-#: templates/ticket.html:2 templates/ticket.html:12
-#: templates/ticket_status.html:14
+#: templates/ticket.html:3 templates/ticket.html:13 templates/ticket_status.html:14
 #, python-format
 msgid "Ticket #%(id)s"
 msgstr "Ticket #%(id)s"
 
-#: templates/ticket.html:77
+#: templates/ticket.html:29
+msgid "The AI sums up problem, status and next step"
+msgstr "Die KI fasst Problem, Stand und nächsten Schritt zusammen"
+
+#: templates/ticket.html:32 templates/ticket_status.html:138
+msgid "Reply"
+msgstr "Antworten"
+
+#: templates/ticket.html:35
+msgid "Let contacts see this ticket?"
+msgstr "Dieses Ticket für Kontakte sichtbar machen?"
+
+#: templates/ticket.html:38
+msgid "Hide this ticket from contacts?"
+msgstr "Dieses Ticket vor Kontakten verbergen?"
+
+#: templates/ticket.html:38
+#, python-format
+msgid "Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them."
+msgstr "Bisher sehen konnten es: %(names)s. Was sie schon gelesen oder per E-Mail erhalten haben, bleibt ihnen."
+
+#: templates/ticket.html:44
+msgid "Make internal"
+msgstr "Intern machen"
+
+#: templates/ticket.html:49 templates/ticket.html:50 templates/ticket_status.html:32 templates/ticket_status.html:33
+msgid "Edit ticket"
+msgstr "Ticket bearbeiten"
+
+#: templates/ticket.html:96
 msgid "Token"
 msgstr "Token"
 
-#: templates/ticket.html:99
-msgid "Messages"
-msgstr "Nachrichten"
+#: templates/ticket.html:109
+msgid "Generated by AI. It can be wrong, so please check it."
+msgstr "Von KI erstellt. Sie kann sich irren, bitte prüfen."
 
-#: templates/ticket.html:130
-msgid "[deleted]"
-msgstr "[gelöscht]"
-
-#: templates/ticket.html:135
-msgid "Visible to customer"
-msgstr "Für den Kontakt sichtbar"
-
-#: templates/ticket.html:139
-msgid "Internal"
-msgstr "Intern"
-
-#: templates/ticket.html:144
-msgid "edited"
-msgstr "bearbeitet"
-
-#: templates/admin/employees.html:134 templates/admin/employees.html:152
-#: templates/manager/customers.html:115 templates/ticket.html:150
-msgid "Edit"
-msgstr "Bearbeiten"
-
-#: templates/ticket.html:158
-msgid "Delete this message?"
-msgstr "Diese Nachricht löschen?"
-
-#: templates/admin/employees.html:175 templates/admin/employees.html:248
-#: templates/manager/customers.html:257 templates/ticket.html:160
-msgid "Delete"
-msgstr "Löschen"
-
-#: templates/admin/employees.html:302 templates/manager/customers.html:305
-#: templates/ticket.html:178 templates/ticket.html:559
-#: templates/ticket.html:583
-msgid "Save"
-msgstr "Speichern"
-
-#: templates/ticket.html:211
+#: templates/ticket.html:134
 msgid "Activity"
 msgstr "Aktivität"
 
-#: templates/ticket.html:243 templates/ticket.html:276
+#: templates/ticket.html:167
+msgid "Support mailbox"
+msgstr "Support-Postfach"
+
+#: templates/ticket.html:167
+msgid "[deleted]"
+msgstr "[gelöscht]"
+
+#: templates/ticket.html:172
+msgid "Visible to contact"
+msgstr "Für den Kontakt sichtbar"
+
+#: templates/ticket.html:176
+msgid "Internal"
+msgstr "Intern"
+
+#: templates/ticket.html:181
+msgid "edited"
+msgstr "bearbeitet"
+
+#: templates/ticket.html:195
+msgid "Delete this message?"
+msgstr "Diese Nachricht löschen?"
+
+#: templates/ticket.html:256
+msgid "changed status"
+msgstr "Status geändert"
+
+#: templates/ticket.html:271
+msgid "assigned to"
+msgstr "zugewiesen an"
+
+#: templates/ticket.html:274 templates/ticket.html:307
 msgid "was"
 msgstr "war"
 
-#: templates/ticket.html:275
+#: templates/ticket.html:297
+msgid "attached"
+msgstr "angehängt"
+
+#: templates/ticket.html:304
+msgid "set project to"
+msgstr "Projekt gesetzt auf"
+
+#: templates/ticket.html:306
 msgid "removed project assignment"
 msgstr "Projektzuweisung entfernt"
 
-#: templates/ticket.html:348
+#: templates/ticket.html:314
+msgid "replied"
+msgstr "hat geantwortet"
+
+#: templates/ticket.html:320
+#, python-format
+msgid "created this ticket for %(name)s"
+msgstr "hat dieses Ticket für %(name)s angelegt"
+
+#: templates/ticket.html:347
+msgid "added"
+msgstr "hinzugefügt"
+
+#: templates/ticket.html:347
+msgid "as watcher"
+msgstr "als Beobachter"
+
+#: templates/ticket.html:349
+msgid "removed watcher"
+msgstr "hat Beobachter entfernt"
+
+#: templates/ticket.html:356
+msgid "rated this ticket"
+msgstr "hat dieses Ticket bewertet"
+
+#: templates/ticket.html:365
+msgid "made the ticket internal"
+msgstr "hat das Ticket intern gemacht"
+
+#: templates/ticket.html:365
+msgid "released the ticket to contacts"
+msgstr "hat das Ticket für Kontakte freigegeben"
+
+#: templates/ticket.html:383
 msgid "Add Message"
 msgstr "Nachricht hinzufügen"
 
-#: templates/ticket.html:357 templates/ticket_status.html:127
+#: templates/ticket.html:396 templates/ticket_status.html:161
 msgid "Attach file"
 msgstr "Datei anhängen"
 
-#: templates/ticket.html:366
-msgid "Visible to customer (sends email)"
+#: templates/ticket.html:405
+msgid "Visible to contact (sends email)"
 msgstr "Für den Kontakt sichtbar (sendet E-Mail)"
 
-#: templates/ticket.html:370
-msgid "Send"
-msgstr "Senden"
+#: templates/ticket.html:408
+msgid "Ctrl+Enter"
+msgstr "Strg+Enter"
 
-#: templates/ticket.html:384
+#: templates/ticket.html:409 templates/ticket.html:410 templates/ticket_status.html:168
+msgid "Send to contact"
+msgstr "An Kontakt senden"
+
+#: templates/ticket.html:410
+msgid "Save internal note"
+msgstr "Interne Notiz speichern"
+
+#: templates/ticket.html:424
 msgid "Workflow"
 msgstr "Workflow"
 
-#: templates/ticket.html:392
-msgid ""
-"Open → In Progress → Resolved → Closed. Every status change sends an "
-"email to the submitter."
-msgstr ""
-"Offen → In Bearbeitung → Gelöst → Geschlossen. Jede Statusänderung sendet"
-" eine E-Mail an den Einsender."
+#: templates/ticket.html:435
+msgid "Open → In Progress → Resolved → Closed. A status change made here sends an e-mail to the submitter."
+msgstr "Offen → In Bearbeitung → Gelöst → Geschlossen. Eine hier vorgenommene Statusänderung schickt dem Einreicher eine E-Mail."
 
-#: templates/ticket.html:402
+#: templates/ticket.html:444
 msgid "Update Status"
 msgstr "Status aktualisieren"
 
-#: templates/ticket.html:414
-msgid ""
-"The assigned employee is notified when a customer replies and when first "
-"assigned. Status changes and staff messages notify watchers instead."
+#: templates/ticket.html:450
+msgid "Assign this ticket to a project. All contacts in that project can see the ticket in their Project Tickets tab."
+msgstr "Dieses Ticket einem Projekt zuweisen. Alle Kontakte in diesem Projekt können das Ticket im Tab „Projekttickets\" sehen."
+
+#: templates/ticket.html:453
+#, python-format
+msgid "Assign ticket #%(id)s to project “%(name)s”? All contacts in that project can then see it."
+msgstr "Ticket #%(id)s dem Projekt „%(name)s“ zuordnen? Alle Kontakte dieses Projekts können es dann sehen."
+
+#: templates/ticket.html:454
+#, python-format
+msgid "Remove ticket #%(id)s from its project?"
+msgstr "Ticket #%(id)s aus seinem Projekt entfernen?"
+
+#: templates/ticket.html:466
+msgid "Suggest project"
+msgstr "Projekt vorschlagen"
+
+#: templates/ticket.html:477
+msgid "Visible to all contacts in"
+msgstr "Sichtbar für alle Kontakte in"
+
+#: templates/ticket.html:482
+msgid "Responsible"
+msgstr "Verantwortlich"
+
+#: templates/ticket.html:495
+msgid "The assigned employee is notified when a contact replies and when first assigned. Status changes and staff messages notify watchers instead."
 msgstr "Der Bearbeiter wird benachrichtigt, wenn ein Kontakt antwortet oder bei der Zuweisung. Statusänderungen und Mitarbeiternachrichten gehen stattdessen an Beobachter."
 
-#: templates/ticket.html:421
+#: templates/ticket.html:502
 msgid "admin"
 msgstr "Admin"
 
-#: templates/ticket.html:426
+#: templates/ticket.html:506
 msgid "Assign"
 msgstr "Zuweisen"
 
-#: templates/ticket.html:436
+#: templates/ticket.html:531
 msgid "Stop receiving email updates for this ticket."
 msgstr "E-Mail-Benachrichtigungen für dieses Ticket abbestellen."
 
-#: templates/ticket.html:437
+#: templates/ticket.html:532 templates/ticket_status.html:27
 msgid "Unwatch"
 msgstr "Nicht mehr beobachten"
 
-#: templates/ticket.html:441
+#: templates/ticket.html:536
 msgid "Receive email updates for this ticket without being its assignee."
-msgstr ""
-"E-Mail-Benachrichtigungen für dieses Ticket erhalten, ohne zugewiesen zu "
-"sein.E-Mail-Benachrichtigungen für dieses Ticket erhalten, ohne der "
-"Bearbeiter zu sein."
+msgstr "E-Mail-Benachrichtigungen für dieses Ticket erhalten, ohne zugewiesen zu sein.E-Mail-Benachrichtigungen für dieses Ticket erhalten, ohne der Bearbeiter zu sein."
 
-#: templates/ticket.html:442
+#: templates/ticket.html:537 templates/ticket_status.html:27
 msgid "Watch"
 msgstr "Beobachten"
 
-#: templates/ticket.html:456
-msgid "Watchers"
-msgstr "Beobachter"
-
-#: templates/ticket.html:471
+#: templates/ticket.html:550
 msgid "STAFF"
 msgstr "MITARBEITER"
 
-#: templates/ticket.html:478 templates/ticket.html:495
+#: templates/ticket.html:557 templates/ticket.html:574
 msgid "Remove watcher"
 msgstr "Beobachter entfernen"
 
-#: templates/ticket.html:479 templates/ticket.html:496
+#: templates/ticket.html:558 templates/ticket.html:575
 msgid "Remove this watcher?"
 msgstr "Diesen Beobachter entfernen?"
 
-#: templates/ticket.html:488
-msgid "CUSTOMERS"
+#: templates/ticket.html:567
+msgid "CONTACTS"
 msgstr "KONTAKTE"
 
-#: templates/ticket.html:506
+#: templates/ticket.html:585
 msgid "No watchers yet."
 msgstr "Noch keine Beobachter."
 
-#: templates/ticket.html:513
-msgid "Add watcher…"
-msgstr "Beobachter hinzufügen…"
-
-#: templates/ticket.html:531
+#: templates/ticket.html:591 templates/ticket.html:609
 msgid "Add Watcher"
 msgstr "Beobachter hinzufügen"
 
-#: templates/ticket.html:545
-msgid ""
-"Assign this ticket to a project. All customers in that project can see "
-"the ticket in their Project Tickets tab."
-msgstr "Dieses Ticket einem Projekt zuweisen. Alle Kontakte in diesem Projekt können das Ticket im Tab „Projekttickets\" sehen."
-
-#: templates/ticket.html:565
-msgid "Visible to all customers in"
-msgstr "Sichtbar für alle Kontakte in"
-
-#: templates/ticket.html:573
+#: templates/ticket.html:618
 msgid "Internal Title"
 msgstr "Interner Titel"
 
-#: templates/ticket.html:575
-msgid ""
-"Staff-only label shown in the ticket list instead of the customer's "
-"subject. Also used as the GitHub issue title."
+#: templates/ticket.html:620
+msgid "Staff-only label shown in the ticket list instead of the contact's subject. Also used as the GitHub issue title."
 msgstr "Nur für Mitarbeiter sichtbare Bezeichnung, die in der Ticket-Liste statt des Betreffs des Kontakts angezeigt wird. Wird auch als GitHub-Issue-Titel verwendet."
 
-#: templates/ticket.html:580
+#: templates/ticket.html:628
 msgid "Optional — used as GitHub issue title"
 msgstr "Optional – wird als GitHub-Issue-Titel verwendet"
 
-#: templates/admin/employees.html:66 templates/ticket.html:591
-msgid "GitHub"
-msgstr "GitHub"
+#: templates/ticket.html:638
+msgid "Suggested by AI – please save to apply."
+msgstr "Vorschlag der KI – zum Übernehmen speichern."
 
-#: templates/ticket.html:612
+#: templates/ticket.html:667
 msgid "Unlink"
 msgstr "Trennen"
 
-#: templates/ticket.html:627
+#: templates/ticket.html:682
 msgid "Sync status from GitHub"
 msgstr "Status von GitHub synchronisieren"
 
-#: templates/ticket.html:629
-msgid ""
-"Automatically sets the ticket to Resolved when the linked PR or issue is "
-"closed or merged."
-msgstr ""
-"Setzt das Ticket automatisch auf Gelöst, wenn der verknüpfte PR oder das "
-"Issue geschlossen oder gemergt wird."
+#: templates/ticket.html:684
+msgid "Automatically sets the ticket to Resolved when the linked PR or issue is closed or merged."
+msgstr "Setzt das Ticket automatisch auf Gelöst, wenn der verknüpfte PR oder das Issue geschlossen oder gemergt wird."
 
-#: templates/ticket.html:636
+#: templates/ticket.html:692
 msgid "Link PR / Issue"
 msgstr "PR / Issue verknüpfen"
 
-#: templates/ticket.html:641
+#: templates/ticket.html:696
+msgid "Search PRs and issues…"
+msgstr "PRs und Issues suchen…"
+
+#: templates/ticket.html:697
 #, python-format
 msgid "repo: query  —  or search all of %(org)s…"
 msgstr "repo: Suchbegriff  —  oder alles in %(org)s durchsuchen…"
 
-#: templates/ticket.html:641
-msgid "Search PRs and issues…"
-msgstr "PRs und Issues suchen…"
+#: templates/ticket.html:700
+msgid "Find matching issue/PR"
+msgstr "Passendes Issue/PR suchen"
 
-#: templates/ticket.html:653
+#: templates/ticket.html:713
 msgid "Create New Issue"
 msgstr "Neues Issue erstellen"
 
-#: templates/ticket.html:657
+#: templates/ticket.html:717
 msgid "Loading repos…"
 msgstr "Repos werden geladen…"
 
-msgid "Create Issue"
-msgstr "Issue erstellen"
+#: templates/ticket.html:720
+msgid "Suggest repository"
+msgstr "Repo vorschlagen"
 
-#: templates/admin/tests.html:52 templates/ticket.html:671
-msgid "Info"
-msgstr "Info"
+#: templates/ticket.html:736
+msgid "Details"
+msgstr "Details"
 
-#: templates/ticket.html:673
+#: templates/ticket.html:740 templates/ticket.html:745
+msgid "Language"
+msgstr "Sprache"
+
+#: templates/ticket.html:742
+msgid "Language of the e-mails to the submitter about this ticket."
+msgstr "Sprache der E-Mails an den Einreicher zu diesem Ticket."
+
+#: templates/ticket.html:757
 msgid "ID"
 msgstr "ID"
 
-#: templates/ticket.html:678
-msgid "Customer Rating"
+#: templates/ticket.html:762
+msgid "Contact Rating"
 msgstr "Bewertung des Kontakts"
 
-#: templates/ticket.html:689
+#: templates/ticket.html:773
 msgid "Public link"
 msgstr "Öffentlicher Link"
 
-#: templates/ticket.html:691
-msgid ""
-"Share with the customer to let them view and reply to this ticket without"
-" logging in."
+#: templates/ticket.html:775
+msgid "Share with the contact to let them view and reply to this ticket without logging in."
 msgstr "An den Kontakt weitergeben, damit er das Ticket ohne Anmeldung einsehen und beantworten kann."
 
-#: templates/ticket.html:699
+#: templates/ticket.html:777
+msgid "Open link"
+msgstr "Öffnen"
+
+#: templates/ticket.html:780
+msgid "Copied"
+msgstr "Kopiert"
+
+#: templates/ticket.html:781
+msgid "Copy link"
+msgstr "Link kopieren"
+
+#: templates/ticket.html:786
 #, python-format
 msgid "Permanently delete ticket #%(id)s and all its messages and attachments? This cannot be undone."
 msgstr "Ticket #%(id)s mit allen Nachrichten und Anhängen dauerhaft löschen? Dies kann nicht rückgängig gemacht werden."
 
-#: templates/ticket.html:701
+#: templates/ticket.html:788
 msgid "Delete Ticket"
 msgstr "Ticket löschen"
 
-#: templates/ticket.html:752
+#: templates/ticket.html:843
 msgid "Write your message…"
 msgstr "Nachricht schreiben…"
 
-#: templates/ticket.html:929
+#: templates/ticket.html:871
+msgid "Set to in progress"
+msgstr "In Bearbeitung setzen"
+
+#: templates/ticket.html:874
+msgid "Mark as resolved"
+msgstr "Als gelöst markieren"
+
+#: templates/ticket.html:877
+msgid "Close ticket"
+msgstr "Ticket schließen"
+
+#: templates/ticket.html:928 templates/ticket.html:946
+msgid "Suggestion"
+msgstr "Vorschlag"
+
+#: templates/ticket.html:930
+msgid "No clearly fitting repository found. Please choose one yourself."
+msgstr "Kein eindeutig passendes Repository gefunden. Bitte selbst auswählen."
+
+#: templates/ticket.html:950
+msgid "Apply suggestion"
+msgstr "Vorschlag übernehmen"
+
+#: templates/ticket.html:954
+msgid "No clearly fitting project found."
+msgstr "Kein eindeutig passendes Projekt gefunden."
+
+#: templates/ticket.html:991
+msgid "No matching issue or pull request found."
+msgstr "Kein passendes Issue oder Pull Request gefunden."
+
+#: templates/ticket.html:996
+msgid "Suggestion: open a new issue in"
+msgstr "Vorschlag: neues Issue anlegen in"
+
+#: templates/ticket.html:1005
+msgid "Create Issue"
+msgstr "Issue erstellen"
+
+#: templates/ticket.html:1006
+msgid "Create a new issue in this repository?"
+msgstr "Neues Issue in diesem Repository anlegen?"
+
+#: templates/ticket.html:1251
 msgid "Searching…"
 msgstr "Suche läuft…"
 
-#: templates/ticket.html:937
+#: templates/ticket.html:1259
 msgid "No results"
 msgstr "Keine Ergebnisse"
 
-#: templates/ticket.html:957 templates/ticket.html:983
+#: templates/ticket.html:1280 templates/ticket.html:1308
 msgid "Search failed"
 msgstr "Suche fehlgeschlagen"
 
-#: templates/ticket.html:980
+#: templates/ticket.html:1305
 msgid "Select repo"
 msgstr "Repo auswählen"
 
@@ -1592,7 +2737,7 @@ msgid "Submit a new ticket"
 msgstr "Neues Ticket einreichen"
 
 #: templates/ticket_closed.html:25
-msgid "Log in to your customer account"
+msgid "Log in to your contact account"
 msgstr "Beim Konto anmelden"
 
 #: templates/ticket_status.html:2
@@ -1604,1357 +2749,79 @@ msgstr "Ticket #%(id)s Status"
 msgid "Submit"
 msgstr "Einreichen"
 
-#: templates/ticket_status.html:37
-msgid "Submitted"
-msgstr "Eingereicht"
-
-#: templates/ticket_status.html:46
-msgid "Conversation"
-msgstr "Konversation"
-
-#: templates/ticket_status.html:53
-msgid "You"
-msgstr "Sie"
-
-#: templates/ticket_status.html:110
-msgid "No updates yet. We'll email you when there's activity."
-msgstr "Noch keine Aktualisierungen. Wir benachrichtigen Sie per E-Mail."
-
-#: templates/ticket_status.html:118
-msgid "Reply"
-msgstr "Antworten"
-
-#: templates/ticket_status.html:128
-msgid "optional"
-msgstr "optional"
-
-#: templates/ticket_status.html:134
-msgid "Send Reply"
-msgstr "Antwort senden"
-
-#: templates/ticket_status.html:143
-msgid "Mark this ticket as resolved?"
-msgstr "Dieses Ticket als gelöst markieren?"
-
-#: templates/ticket_status.html:145
-msgid "Mark as Resolved"
-msgstr "Als gelöst markieren"
-
-#: templates/ticket_status.html:152
-#, python-format
-msgid "This ticket is %(status)s — replies are disabled."
-msgstr "Dieses Ticket ist %(status)s – Antworten sind deaktiviert."
-
-#: templates/ticket_status.html:160
-msgid "How did we do?"
-msgstr "Wie haben wir abgeschnitten?"
-
-#: templates/ticket_status.html:164
-msgid ""
-"Your ticket has been resolved. We'd love to hear how satisfied you are "
-"with our support."
-msgstr ""
-"Ihr Ticket wurde gelöst. Wir würden uns freuen zu hören, wie zufrieden "
-"Sie mit unserem Support sind."
-
-#: templates/ticket_status.html:177
-msgid "Optional comment…"
-msgstr "Optionaler Kommentar…"
-
-#: templates/ticket_status.html:180
-msgid "Submit Rating"
-msgstr "Bewertung senden"
-
-#: templates/ticket_status.html:188
-msgid "Your rating"
-msgstr "Ihre Bewertung"
-
-#: templates/ticket_status.html:207
-msgid "Bookmark this page to check your ticket status anytime."
-msgstr "Setzen Sie diese Seite als Lesezeichen, um den Status jederzeit zu prüfen."
-
-#: templates/ticket_status.html:221
-msgid "Write your reply…"
-msgstr "Ihre Antwort schreiben…"
-
-#: templates/admin/employees.html:13
-msgid "Create Employee"
-msgstr "Mitarbeiter erstellen"
-
-#: templates/admin/employees.html:29 templates/admin/employees.html:279
-msgid "Admin privileges"
-msgstr "Administratorrechte"
-
-#: templates/admin/employees.html:31 templates/admin/employees.html:281
-msgid ""
-"Full access: employee management, system configuration, deleting tickets,"
-" and everything managers and staff can do."
-msgstr ""
-"Vollzugriff: Mitarbeiterverwaltung, Systemkonfiguration, Tickets löschen "
-"und alle Funktionen von Managern und Mitarbeitern."
-
-#: templates/admin/employees.html:37 templates/admin/employees.html:286
-msgid "Manager privileges"
-msgstr "Manager-Rechte"
-
-#: templates/admin/employees.html:39 templates/admin/employees.html:288
-msgid ""
-"Can manage customers (including creating projects inline), and edit staff"
-" employees. Cannot access system settings."
-msgstr "Kann Kontakte verwalten (inkl. Projekte beim Kontakt anlegen) und Mitarbeiter ohne Sonderrechte bearbeiten. Kein Zugriff auf Systemeinstellungen."
-
-#: templates/admin/employees.html:43 templates/manager/customers.html:43
-msgid "Create"
-msgstr "Erstellen"
-
-#: templates/admin/employees.html:53
-msgid "All Employees"
-msgstr "Alle Mitarbeiter"
-
-#: templates/admin/employees.html:65 templates/admin/employees.html:276
-msgid "Role"
-msgstr "Rolle"
-
-#: templates/admin/employees.html:90
-msgid "Staff"
-msgstr "Mitarbeiter"
-
-#: templates/admin/employees.html:96
-msgid "Are you sure?"
-msgstr "Sind Sie sicher?"
-
-#: templates/admin/employees.html:103
-msgid "Remove GitHub link"
-msgstr "GitHub-Verknüpfung entfernen"
-
-#: templates/admin/employees.html:104
-msgid "Remove GitHub login link. Password login is unaffected."
-msgstr ""
-"GitHub-Anmeldeverknüpfung entfernen. Die Passwortanmeldung bleibt davon "
-"unberührt.GitHub-Anmeldeverknüpfung entfernen. Die Passwort-Anmeldung "
-"bleibt davon unberührt."
-
-#: templates/admin/employees.html:111
-msgid "GitHub username"
-msgstr "GitHub-Benutzername"
-
-#: templates/admin/employees.html:113
-msgid "Link this employee's GitHub account so they can log in with GitHub OAuth."
-msgstr ""
-"GitHub-Konto dieses Mitarbeiters verknüpfen, damit er sich per GitHub-"
-"OAuth anmelden kann.GitHub-Konto des Mitarbeiters verknüpfen, damit er "
-"sich per GitHub OAuth anmelden kann."
-
-msgid "Link"
-msgstr "Verknüpfen"
-
-#: templates/admin/employees.html:121 templates/manager/customers.html:98
-msgid "Active"
-msgstr "Aktiv"
-
-#: templates/admin/employees.html:123 templates/manager/customers.html:100
-msgid "Inactive"
-msgstr "Inaktiv"
-
-#: templates/admin/employees.html:133 templates/admin/employees.html:151
-#: templates/manager/customers.html:114
-#, python-format
-msgid "Edit %(name)s"
-msgstr "%(name)s bearbeiten"
-
-#: templates/admin/employees.html:138
-msgid "you"
-msgstr "Sie"
-
-#: templates/admin/employees.html:159 templates/manager/customers.html:121
-#, python-format
-msgid "Deactivate %(name)s? They will not be able to log in."
-msgstr "%(name)s deaktivieren? Sie können sich dann nicht mehr anmelden."
-
-#: templates/admin/employees.html:159 templates/manager/customers.html:121
-#, python-format
-msgid "Activate %(name)s? This will restore their login access."
-msgstr "%(name)s aktivieren? Der Anmeldezugang wird wiederhergestellt."
-
-#: templates/admin/employees.html:162
-msgid "Blocks login without deleting the account or its tickets. Reversible."
-msgstr ""
-"Sperrt die Anmeldung, ohne das Konto oder die zugehörigen Tickets zu "
-"löschen. Rükgängig machbar.Sperrt die Anmeldung, ohne das Konto oder "
-"seine Tickets zu löschen. Rückgängig machbar."
-
-#: templates/admin/employees.html:162
-msgid "Restores login access for this employee."
-msgstr "Stellt den Anmeldezugang für diesen Mitarbeiter wieder her."
-
-#: templates/admin/employees.html:164 templates/manager/customers.html:125
-msgid "Deactivate"
-msgstr "Deaktivieren"
-
-#: templates/admin/employees.html:166 templates/manager/customers.html:127
-msgid "Activate"
-msgstr "Aktivieren"
-
-#: templates/admin/employees.html:173 templates/manager/customers.html:134
-#, python-format
-msgid "Permanently delete %(name)s? This cannot be undone."
-msgstr "%(name)s dauerhaft löschen? Dies kann nicht rückgängig gemacht werden."
-
-#: templates/admin/employees.html:176
-msgid "Permanently delete this employee. Cannot be undone."
-msgstr ""
-"Diesen Mitarbeiter dauerhaft löschen. Dieser Vorgang kann nicht rükgängig"
-" gemacht werden.Diesen Mitarbeiter dauerhaft löschen. Kann nicht "
-"rückgängig gemacht werden."
-
-#: templates/admin/employees.html:192
-msgid "No employees yet."
-msgstr "Noch keine Mitarbeiter."
-
-#: templates/admin/employees.html:200 templates/manager/customers.html:157
-msgid "Delete selected"
-msgstr "Ausgewählte löschen"
-
-#: templates/admin/employees.html:212
-msgid "Maintenance"
-msgstr "Wartung"
-
-#: templates/admin/employees.html:215 templates/admin/employees.html:221
-msgid "Renumber Tickets"
-msgstr "Tickets umnummerieren"
-
-#: templates/admin/employees.html:216
-msgid ""
-"Reassigns ticket IDs consecutively (1, 2, 3, …) removing any gaps. Cannot"
-" be undone."
-msgstr "Weist Ticket-IDs lückenlos neu zu (1, 2, 3, …). Kann nicht rückgängig gemacht werden."
-
-#: templates/admin/employees.html:219
-msgid ""
-"Renumber all tickets consecutively? Existing ticket IDs will change. This"
-" cannot be undone."
-msgstr "Alle Tickets lückenlos umnummerieren? Bestehende Ticket-IDs ändern sich. Dies kann nicht rückgängig gemacht werden."
-
-#: templates/admin/employees.html:235
-msgid "Delete selected employees?"
-msgstr "Ausgewählte Mitarbeiter löschen?"
-
-#: templates/admin/employees.html:240
-msgid "The following employees will be permanently deleted:"
-msgstr "Die folgenden Mitarbeiter werden dauerhaft gelöscht:"
-
-#: templates/admin/employees.html:261
-msgid "Edit Employee"
-msgstr "Mitarbeiter bearbeiten"
-
-#: templates/admin/employees.html:299
-msgid "Send a password reset link to this employee?"
-msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Mitarbeiter senden?"
-
-#: templates/admin/employees.html:300 templates/manager/customers.html:303
-msgid "Send Reset Link"
-msgstr "Link zum Zurücksetzen senden"
-
-#: templates/admin/mail_test.html:5
-msgid "Mail Configuration Test"
-msgstr "Mail-Konfigurationstest"
-
-#: templates/admin/mail_test.html:7 templates/admin/tests.html:12
-msgid "Back"
-msgstr "Zurück"
-
-#: templates/admin/mail_test.html:13
-msgid "Active Configuration"
-msgstr "Aktive Konfiguration"
-
-#: templates/admin/mail_test.html:22
-msgid "(not set)"
-msgstr "(nicht gesetzt)"
-
-#: templates/admin/mail_test.html:42
-msgid "Result:"
-msgstr "Ergebnis:"
-
-#: templates/admin/mail_test.html:48 templates/admin/mail_test.html:58
-msgid "Send Test Email"
-msgstr "Test-E-Mail senden"
-
-#: templates/admin/mail_test.html:52
-msgid "Recipient"
-msgstr "Empfänger"
-
-#: templates/admin/mail_test.html:55
-msgid "Uses a direct SMTP connection — bypasses Flask-Mail so you see exact errors."
-msgstr "Nutzt eine direkte SMTP-Verbindung ohne Flask-Mail, damit Sie die genauen Fehler sehen."
-
-#: templates/admin/tests.html:9
-msgid "Re-run"
-msgstr "Erneut ausführen"
-
-#: templates/admin/tests.html:28
-msgid "Passed"
-msgstr "Bestanden"
-
-#: templates/admin/tests.html:36
-msgid "Failed"
-msgstr "Fehlgeschlagen"
-
-#: templates/admin/tests.html:44
-msgid "Warnings"
-msgstr "Warnungen"
-
-#: templates/admin/tests.html:61
-msgid "Review the details below."
-msgstr "Prüfen Sie die folgenden Details."
-
-#: templates/admin/tests.html:66
-msgid "All checks passed with warnings. Review them below."
-msgstr "Alle Prüfungen bestanden, jedoch mit Warnungen. Prüfen Sie diese unten."
-
-#: templates/admin/tests.html:71
-msgid "All checks passed."
-msgstr "Alle Prüfungen bestanden."
-
-#: templates/admin/tests.html:108
-msgid "Toggle details"
-msgstr "Details ein-/ausblenden"
-
-#: templates/admin/tests.html:143
-msgid "Functional Tests"
-msgstr "Funktionstests"
-
-#: templates/admin/tests.html:144
-msgid "writes to DB, cleaned up automatically"
-msgstr "Schreibt in die DB, wird automatisch bereinigt"
-
-#: templates/customer/dashboard.html:39 templates/customer/dashboard.html:76
-msgid "Awaiting reply"
-msgstr "Antwort ausstehend"
-
-#: templates/customer/dashboard.html:49 templates/customer/dashboard.html:85
-msgid "Resolved / Closed"
-msgstr "Gelöst / Geschlossen"
-
-#: templates/customer/dashboard.html:94
-msgid "Project Tickets"
-msgstr "Projekttickets"
-
-#: templates/customer/dashboard.html:162
-msgid "Replies"
-msgstr "Antworten"
-
-#: templates/customer/dashboard.html:190
-msgid "Reply from support"
-msgstr "Antwort vom Support"
-
-#: templates/customer/dashboard.html:221
-msgid "No tickets are awaiting your reply."
-msgstr "Keine Tickets warten auf Ihre Antwort."
-
-#: templates/customer/dashboard.html:223
-msgid "No resolved or closed tickets."
-msgstr "Keine gelösten oder geschlossenen Tickets."
-
-#: templates/customer/dashboard.html:226
-msgid "You are not assigned to any projects."
-msgstr "Sie sind keinem Projekt zugewiesen."
-
-#: templates/customer/dashboard.html:230
-msgid "No open tickets in your projects."
-msgstr "Keine offenen Tickets in Ihren Projekten."
-
-#: templates/customer/dashboard.html:235
-msgid "You haven't submitted any tickets yet."
-msgstr "Sie haben noch keine Tickets eingereicht."
-
-#: templates/customer/dashboard.html:237
-msgid "Submit your first ticket"
-msgstr "Erstes Ticket einreichen"
-
-#: templates/customer/dashboard.html:313
-msgid "Status changed"
-msgstr "Status geändert"
-
-#: templates/customer/dashboard.html:316
-msgid "You replied"
-msgstr "Sie haben geantwortet"
-
-#: templates/customer/dashboard.html:318
-msgid "File attached"
-msgstr "Datei angehängt"
-
-#: templates/customer/dashboard.html:321
-msgid "Assigned to"
-msgstr "Zugewiesen an"
-
-#: templates/customer/dashboard.html:323
-msgid "Assignment removed"
-msgstr "Zuweisung entfernt"
-
-#: templates/customer/dashboard.html:327
-msgid "Added to project"
-msgstr "Zum Projekt hinzugefügt"
-
-#: templates/customer/dashboard.html:329
-msgid "Removed from project"
-msgstr "Vom Projekt entfernt"
-
-#: templates/customer/dashboard.html:333
-msgid "You submitted this ticket"
-msgstr "Sie haben dieses Ticket eingereicht"
-
-#: templates/customer/dashboard.html:351
-msgid "You rated this ticket"
-msgstr "Sie haben dieses Ticket bewertet"
-
-#: templates/customer/login.html:2 templates/customer/login.html:10
-msgid "Customer Login"
-msgstr "Portal-Anmeldung"
-
-#: templates/customer/login.html:31
-msgid "Employee Login"
-msgstr "Mitarbeiter-Anmeldung"
-
-#: templates/manager/customers.html:13
-msgid "Create Customer"
-msgstr "Kontakt anlegen"
-
-#: templates/manager/customers.html:27 templates/manager/customers.html:68
-#: templates/manager/customers.html:170 templates/manager/customers.html:284
-msgid "Projects"
-msgstr "Projekte"
-
-#: templates/manager/customers.html:29
-msgid ""
-"Projects organise customers by company or team and can be used to filter "
-"tickets on the dashboard."
-msgstr "Projekte organisieren Kontakte nach Unternehmen oder Team und können zum Filtern von Tickets im Dashboard verwendet werden."
-
-#: templates/manager/customers.html:37 templates/manager/customers.html:291
-msgid "Hold Ctrl/Cmd to select multiple."
-msgstr "Strg/Cmd gedrückt halten, um mehrere auszuwählen."
-
-#: templates/manager/customers.html:39 templates/manager/customers.html:293
-msgid "No projects yet. Create one in the Projects section below."
-msgstr "Noch keine Projekte. Erstellen Sie eines im Abschnitt Projekte unten."
-
-#: templates/manager/customers.html:53
-msgid "All Customers"
-msgstr "Alle Kontakte"
-
-#: templates/manager/customers.html:71
-msgid "Created by"
-msgstr "Erstellt von"
-
-#: templates/manager/customers.html:136
-#, python-format
-msgid "Delete %(name)s"
-msgstr "%(name)s löschen"
-
-#: templates/manager/customers.html:149
-msgid "No customers yet."
-msgstr "Noch keine Kontakte."
-
-#: templates/manager/customers.html:173
-msgid "New project name…"
-msgstr "Neuer Projektname…"
-
-#: templates/manager/customers.html:175
-msgid "Add"
-msgstr "Hinzufügen"
-
-#: templates/manager/customers.html:183
-#, python-format
-msgid "Delete all %(n)d unused project(s)? This cannot be undone."
-msgstr ""
-"Alle %(n)d ungenutzten Projekt(e) löschen? Dies kann nicht rückgängig "
-"gemacht werden."
-
-#: templates/manager/customers.html:185
-msgid "Remove All Unused"
-msgstr "Alle Ungenutzten entfernen"
-
-#: templates/manager/customers.html:212
-#, python-format
-msgid "Delete project \"%(name)s\"? This cannot be undone."
-msgstr "Projekt „%(name)s“ löschen? Dies kann nicht rückgängig gemacht werden."
-
-#: templates/manager/customers.html:218
-msgid "Has tickets"
-msgstr "Hat Tickets"
-
-#: templates/manager/customers.html:231
-msgid "No projects yet."
-msgstr "Noch keine Projekte."
-
-#: templates/manager/customers.html:244
-msgid "Delete selected customers?"
-msgstr "Ausgewählte Kontakte löschen?"
-
-#: templates/manager/customers.html:249
-msgid "The following customers will be permanently deleted:"
-msgstr "Die folgenden Kontakte werden dauerhaft gelöscht:"
-
-#: templates/manager/customers.html:270
-msgid "Edit Customer"
-msgstr "Kontakt bearbeiten"
-
-#: templates/manager/customers.html:302
-msgid "Send a password reset link to this customer?"
-msgstr "Einen Link zum Zurücksetzen des Passworts an diesen Kontakt senden?"
-
-#~ msgid "Employee \"%(name)s\" created."
-#~ msgstr "Mitarbeiter \"%(name)s\" erstellt."
-
-#~ msgid "All Assignees"
-#~ msgstr "Alle Bearbeiter"
-
-#~ msgid "Assigned to me"
-#~ msgstr "Mir zugewiesen"
-
-#~ msgid "Username"
-#~ msgstr "Benutzername"
-
-#~ msgid "Attachments"
-#~ msgstr "Anhänge"
-
-#~ msgid "No attachments yet."
-#~ msgstr "Noch keine Anhänge."
-
-#~ msgid "Upload"
-#~ msgstr "Hochladen"
-
-#~ msgid "Attach"
-#~ msgstr "Anhängen"
-
-#~ msgid "GitHub account linked successfully."
-#~ msgstr "GitHub-Konto erfolgreich verknüpft."
-
-#~ msgid "This GitHub account is already linked to another employee."
-#~ msgstr ""
-#~ "Dieses GitHub-Konto ist bereits mit "
-#~ "einem anderen Mitarbeiter verknüpft."
-
-#~ msgid "GitHub PR URL updated."
-#~ msgstr "GitHub-PR-URL aktualisiert."
-
-#~ msgid "GitHub PR"
-#~ msgstr "GitHub PR"
-
-#~ msgid "Set PR URL"
-#~ msgstr "PR-URL setzen"
-
-#~ msgid "No PR linked"
-#~ msgstr "Kein PR verknüpft"
-
-#~ msgid "GitHub Link"
-#~ msgstr "GitHub-Verknüpfung"
-
-#~ msgid "Awaiting your reply"
-#~ msgstr "Ihre Antwort ausstehend"
-
-#~ msgid "Support replied — awaiting your response"
-#~ msgstr "Support hat geantwortet – Ihre Antwort steht aus"
-
-#~ msgid "1 ticket"
-#~ msgstr "1 Ticket"
-
-#~ msgid "%(n)s tickets"
-#~ msgstr "%(n)s Tickets"
-
-#~ msgid "Create GitHub Issue"
-#~ msgstr "GitHub-Issue erstellen"
-
-#~ msgid "Welcome to Taskify – Your Customer Account"
-#~ msgstr "Willkommen bei Taskify – Ihr Kundenkonto"
-
-#~ msgid "Customer \"%(name)s\" created."
-#~ msgstr "Kunde \"%(name)s\" erstellt."
-
-#~ msgid "Link GitHub"
-#~ msgstr "GitHub verknüpfen"
-
-
-
-#~ msgid "You can track your ticket status at:"
-#~ msgstr "Den Status Ihres Tickets können Sie hier verfolgen:"
-
-
-
-#~ msgid "View your ticket at:"
-#~ msgstr "Ihr Ticket finden Sie unter:"
-
-#~ msgid ""
-#~ "The assigned employee receives email "
-#~ "notifications for all activity on this"
-#~ " ticket."
-#~ msgstr ""
-#~ "Der zugewiesene Mitarbeiter erhält E-Mail-"
-#~ "Benachrichtigungen für alle Aktivitäten an "
-#~ "diesem Ticket."
-
-#~ msgid ""
-#~ "Permanently delete this employee. Must "
-#~ "be deactivated first. Cannot be undone."
-#~ msgstr ""
-#~ "Diesen Mitarbeiter dauerhaft löschen. Muss "
-#~ "zuerst deaktiviert werden. Kann nicht "
-#~ "rückgängig gemacht werden."
-
-#~ msgid "Please log in to access this page."
-#~ msgstr "Bitte melden Sie sich an, um diese Seite aufzurufen."
-
-#~ msgid "Employee Manual"
-#~ msgstr "Mitarbeiterhandbuch"
-
-#~ msgid "Manager Manual"
-#~ msgstr "Manager-Handbuch"
-
-#~ msgid "Admin Manual"
-#~ msgstr "Admin-Handbuch"
-
-#~ msgid "Permanently delete this employee? This cannot be undone."
-#~ msgstr ""
-#~ "Diesen Mitarbeiter dauerhaft löschen? Dies "
-#~ "kann nicht rückgängig gemacht werden."
-
-#~ msgid "Customer replied"
-#~ msgstr "Kunde hat geantwortet"
-
-#~ msgid "Change Status"
-#~ msgstr "Status ändern"
-
-#~ msgid "New Password"
-#~ msgstr "Neues Passwort"
-
-#~ msgid "Leave blank to keep current"
-#~ msgstr "Leer lassen, um das aktuelle Passwort beizubehalten"
-
-#~ msgid "%(n)d project(s) created"
-#~ msgstr "%(n)d Projekt(e) erstellt"
-
-#~ msgid "Host, database name, and user are required."
-#~ msgstr "Host, Datenbankname und Benutzer sind erforderlich."
-
-#~ msgid "Nothing selected for sync."
-#~ msgstr "Keine Einträge zur Synchronisation ausgewählt."
-
-#~ msgid "Dry run complete (no changes saved): %(details)s."
-#~ msgstr "Testlauf abgeschlossen (keine Änderungen gespeichert): %(details)s."
-
-#~ msgid "%(n)d customer(s) already existed"
-#~ msgstr "%(n)d Kunde(n) bereits vorhanden"
-
-#~ msgid "%(n)d employee(s) already existed"
-#~ msgstr "%(n)d Mitarbeiter bereits vorhanden"
-
-#~ msgid "%(n)d ticket(s) already imported"
-#~ msgstr "%(n)d Ticket(s) bereits importiert"
-
-#~ msgid ""
-#~ "Closed and resolved tickets are hidden"
-#~ " by default. Click to show closed "
-#~ "tickets."
-#~ msgstr ""
-#~ "Geschlossene Tickets werden standardmäßig "
-#~ "ausgeblendet. Klicken Sie hier, um sie"
-#~ " anzuzeigen."
-
-#~ msgid "Closed & resolved hidden"
-#~ msgstr "Geschlossen ausgeblendet"
-
-#~ msgid "Active Statuses"
-#~ msgstr "Alle Status"
-
-#~ msgid "Avg. Rating"
-#~ msgstr "Ø Bewertung"
-
-
-#, python-format
-msgid "Assign ticket #%(id)s"
-msgstr "Ticket #%(id)s zuweisen"
-
-msgid "Assign to…"
-msgstr "Zuweisen an…"
-
-msgid "Some attachments were too large to send by email. You can view them at:"
-msgstr "Einige Anhänge waren zu groß für den E-Mail-Versand. Sie sind hier abrufbar:"
-
-msgid "Change the status of ticket #%(id)s to “%(status)s”? The submitter (and any watchers) will be notified by e-mail."
-msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Der Einreicher (und ggf. Beobachter) werden per E-Mail benachrichtigt."
-
-msgid "Change status of ticket #%(id)s"
-msgstr "Status von Ticket #%(id)s ändern"
-
-msgid "Change status…"
-msgstr "Status ändern…"
-
-msgid "Assign ticket #%(id)s to “%(name)s”? The assignee will be notified by e-mail."
-msgstr "Ticket #%(id)s „%(name)s“ zuweisen? Der Bearbeiter wird per E-Mail benachrichtigt."
-
-msgid "Take over ticket #%(id)s?"
-msgstr "Ticket #%(id)s übernehmen?"
-
-msgid "Remove the assignment of ticket #%(id)s?"
-msgstr "Zuweisung von Ticket #%(id)s aufheben?"
-
-msgid "Remove assignment"
-msgstr "Zuweisung aufheben"
-
-msgid "Confirm change"
-msgstr "Änderung bestätigen"
-
-msgid "Confirm"
-msgstr "Bestätigen"
-
-#: templates/_draft_notice.html:2
-msgid "Your unsent draft has been restored. Attached files have to be selected again."
-msgstr "Ihr nicht gesendeter Entwurf wurde wiederhergestellt. Angehängte Dateien müssen erneut ausgewählt werden."
-
-#: templates/_draft_notice.html:3
-msgid "Discard draft"
-msgstr "Entwurf verwerfen"
-
-msgid "Mail Domains"
-msgstr "Mail-Domains"
-
-msgid "Mails from these domains open tickets, even if the sender has no customer account. Subdomains have to be listed separately. Do not list public providers such as gmail.com."
-msgstr "Mails von diesen Domains erzeugen Tickets, auch wenn der Absender kein Konto hat. Subdomains müssen einzeln eingetragen werden. Tragen Sie keine öffentlichen Anbieter wie gmail.com ein."
-
-msgid "The list has no effect at the moment: mails from every sender are accepted. Set INBOUND_CUSTOMERS_ONLY=true to restrict them."
-msgstr "Die Liste wirkt derzeit nicht: Mails aller Absender werden angenommen. Zum Einschränken INBOUND_CUSTOMERS_ONLY=true setzen."
-
-msgid "Add domains"
-msgstr "Domains hinzufügen"
-
-msgid "Remove"
-msgstr "Entfernen"
-
-msgid "No domains listed."
-msgstr "Keine Domains eingetragen."
-
-#, python-format
-msgid "Added: %(domains)s"
-msgstr "Hinzugefügt: %(domains)s"
-
-#, python-format
-msgid "Not a valid domain: %(domains)s"
-msgstr "Keine gültige Domain: %(domains)s"
-
-#, python-format
-msgid "Removed: %(domain)s"
-msgstr "Entfernt: %(domain)s"
-
-#, python-format
-msgid "Entries in the thread: %(n)d (customer: %(c)d, team: %(t)d)"
-msgstr "Einträge im Verlauf: %(n)d (Kontakt: %(c)d, Team: %(t)d)"
-
-msgid "Support mailbox"
-msgstr "Support-Postfach"
-
-msgid "Signature"
-msgstr "Signatur"
-
-#, python-format
-msgid "Earlier mails (%(count)s)"
-msgstr "Frühere Mails (%(count)s)"
-
-#: templates/base.html
-msgid "Image"
-msgstr "Bild"
-
-msgid "AI"
-msgstr "KI"
-
-msgid "The AI sums up problem, status and next step"
-msgstr "Die KI fasst Problem, Stand und nächsten Schritt zusammen"
-
-msgid "Close"
-msgstr "Schließen"
-
-msgid "Generated by AI. It can be wrong, so please check it."
-msgstr "Von KI erstellt. Sie kann sich irren, bitte prüfen."
-
-msgid "Writing assistant"
-msgstr "Schreibassistent"
-
-msgid "The text in the editor was written by AI. Please check it before sending."
-msgstr "Der Text im Editor stammt von der KI. Bitte vor dem Senden prüfen."
-
-msgid "Ctrl+Enter"
-msgstr "Strg+Enter"
-
-msgid "Send to customer"
-msgstr "An Kontakt senden"
-
-msgid "Save internal note"
-msgstr "Interne Notiz speichern"
-
-msgid "Suggested by AI – please save to apply."
-msgstr "Vorschlag der KI – zum Übernehmen speichern."
-
-msgid "Copied"
-msgstr "Kopiert"
-
-msgid "Copy link"
-msgstr "Link kopieren"
-
-msgid "AI is thinking…"
-msgstr "KI denkt nach…"
-
-msgid "Stop"
-msgstr "Stoppen"
-
-msgid "Press / to search"
-msgstr "Mit / suchen"
-
-msgid "Active tickets where the customer wrote last."
-msgstr "Aktive Tickets, in denen der Kontakt zuletzt geschrieben hat."
-
-msgid "Your personal system prompts, one for each AI function. They apply only to you; an empty field means the default. The app always adds the ticket, your direction and, for replies, the draft and the chosen tone."
-msgstr "Ihre persönlichen Systemprompts, je einer pro KI-Funktion. Sie gelten nur für Sie; ein leeres Feld bedeutet Standard. Die App ergänzt immer Ticket, Richtung und bei Antworten Entwurf und gewählten Tonfall."
-
-msgid "How your own drafts should be reworked. If empty, your instructions for \"Suggest reply\" apply, if you have any. Internal notes are never passed on."
-msgstr "Wie Ihre eigenen Entwürfe überarbeitet werden sollen. Ist das Feld leer, gelten Ihre Vorgaben für „Antwort vorschlagen“, falls vorhanden. Interne Notizen werden nie weitergegeben."
-
-msgid "What the summary should contain and how it is laid out. The briefing also reads internal notes."
-msgstr "Was die Zusammenfassung enthalten soll und wie sie aufgebaut ist. Das Briefing liest auch interne Notizen."
-
-msgid "How internal titles should be worded, for example with a prefix or in a certain language."
-msgstr "Wie interne Titel formuliert sein sollen, etwa mit Präfix oder in einer bestimmten Sprache."
-
-#, python-format
-msgid "AI functions switched on for \"%(name)s\"."
-msgstr "KI-Funktionen für „%(name)s“ eingeschaltet."
-
-#, python-format
-msgid "AI functions switched off for \"%(name)s\"."
-msgstr "KI-Funktionen für „%(name)s“ ausgeschaltet."
-
-msgid "AI functions"
-msgstr "KI-Funktionen"
-
-#, python-format
-msgid "AI functions for %(name)s"
-msgstr "KI-Funktionen für %(name)s"
-
-msgid "AI functions are switched off for the whole app (AI_ENABLED); the switches take effect once they are on."
-msgstr "Die KI-Funktionen sind für die ganze App ausgeschaltet (AI_ENABLED); die Schalter wirken, sobald sie eingeschaltet sind."
-
-#, python-format
-msgid "Assign ticket #%(id)s to project “%(name)s”? All customers in that project can then see it."
-msgstr "Ticket #%(id)s dem Projekt „%(name)s“ zuordnen? Alle Kontakte dieses Projekts können es dann sehen."
-
-#, python-format
-msgid "Remove ticket #%(id)s from its project?"
-msgstr "Ticket #%(id)s aus seinem Projekt entfernen?"
-
-msgid "Apply suggestion"
-msgstr "Vorschlag übernehmen"
-
-#: app.py
-#, python-format
-msgid "+%(count)s more recipients"
-msgstr "+%(count)s weitere Empfänger"
-
-msgid "How new replies should read, for example greeting, form of address or length. Internal notes are never passed on."
-msgstr "Wie neue Antworten klingen sollen, etwa Begrüßung, Anrede oder Länge. Interne Notizen werden nie weitergegeben."
-
-msgid "Name or signature is too long."
-msgstr "Name oder Signatur ist zu lang."
-
-msgid "Your AI settings have been saved."
-msgstr "Ihre KI-Einstellungen wurden gespeichert."
-
-msgid "Closing and signature"
-msgstr "Abschluss und Signatur"
-
-msgid "Your name in the closing"
-msgstr "Ihr Name in der Abschlussformel"
-
-msgid "Suggested replies get a fitting greeting and closing with this name. If empty, your user name is used."
-msgstr "Vorgeschlagene Antworten erhalten eine passende Begrüßung und Abschlussformel mit diesem Namen. Bleibt das Feld leer, gilt Ihr Benutzername."
-
-msgid "Your signature"
-msgstr "Ihre Signatur"
-
-msgid "Appended unchanged below every suggested or revised reply. If empty, nothing is appended."
-msgstr "Wird unverändert unter jede vorgeschlagene oder überarbeitete Antwort gesetzt. Bleibt das Feld leer, wird nichts angehängt."
-
-msgid "Find overdue tickets"
-msgstr "Überfällige Tickets finden"
-
-msgid "The AI checks the active tickets of this view and project"
-msgstr "Die KI prüft die aktiven Tickets dieser Ansicht und dieses Projekts"
-
-msgid "Overdue tickets"
-msgstr "Überfällige Tickets"
-
-msgid "Generated by AI. It can be wrong or miss tickets, so please check it."
-msgstr "Von KI erzeugt. Sie kann falsch liegen oder Tickets übersehen, bitte prüfen."
-
-msgid "customer waiting, days:"
-msgstr "Kontakt wartet, Tage:"
-
-msgid "days without a new message:"
-msgstr "Tage ohne neue Nachricht:"
-
-msgid "No overdue tickets found."
-msgstr "Keine überfälligen Tickets gefunden."
-
-msgid "Tickets checked:"
-msgstr "Geprüfte Tickets:"
-
-msgid "only those waiting longest"
-msgstr "nur die am längsten wartenden"
-
-msgid "The answer of the AI could not be read. Please try again."
-msgstr "Die Antwort der KI konnte nicht gelesen werden. Bitte versuchen Sie es erneut."
-
-msgid "d"
-msgstr "T."
-
-msgid "Used when this tone is selected below the reply editor, including greeting and closing. Your instructions for replies take precedence."
-msgstr "Gilt, wenn dieser Tonfall unter dem Antwort-Editor gewählt ist, einschließlich Begrüßung und Abschluss. Ihre Vorgaben für Antworten haben Vorrang."
-
-msgid "Greeting"
-msgstr "Begrüßung"
-
-msgid "Closing formula"
-msgstr "Abschlussformel"
-
-msgid "Automatic, from how the customer writes"
-msgstr "Automatisch, passend zur Anrede des Kontakts"
-
-msgid "Pick a suggestion or type your own. A filled field always applies for this tone; empty means automatic."
-msgstr "Vorschlag wählen oder selbst eintragen. Ein ausgefülltes Feld gilt für diesen Tonfall immer; leer bedeutet automatisch."
-
-msgid "Ticket ID"
-msgstr "Ticket-ID"
-
-msgid "Thank you for submitting your support request."
-msgstr "Vielen Dank für Ihre Support-Anfrage."
-
-msgid "Your support ticket has been updated."
-msgstr "Ihr Support-Ticket wurde aktualisiert."
-
-msgid "Message from support:"
-msgstr "Nachricht vom Support:"
-
-msgid "A ticket you are watching has been updated."
-msgstr "Ein von Ihnen beobachtetes Ticket wurde aktualisiert."
-
-msgid "Some attachments were too large to send by email. You can view them online."
-msgstr "Einige Anhänge waren zu groß für den E-Mail-Versand. Sie sind online abrufbar."
-
-msgid "View ticket status"
-msgstr "Ticketstatus ansehen"
-
-msgid "View your ticket"
-msgstr "Ticket ansehen"
-
-msgid "View your tickets"
-msgstr "Tickets ansehen"
-
-#, python-format
-msgid "Customer replied – Ticket #%(id)s: %(subject)s"
-msgstr "Antwort vom Kontakt – Ticket #%(id)s: %(subject)s"
-
-msgid "The customer has replied to a ticket you are watching."
-msgstr "Der Kontakt hat auf ein von Ihnen beobachtetes Ticket geantwortet."
-
-#, python-format
-msgid "New message – Ticket #%(id)s: %(subject)s"
-msgstr "Neue Nachricht – Ticket #%(id)s: %(subject)s"
-
-msgid "A new message was added to a ticket you are watching."
-msgstr "Zu einem von Ihnen beobachteten Ticket gibt es eine neue Nachricht."
-
-#, python-format
-msgid "Status changed – Ticket #%(id)s: %(subject)s"
-msgstr "Status geändert – Ticket #%(id)s: %(subject)s"
-
-msgid "The status of a ticket you are watching has changed."
-msgstr "Der Status eines von Ihnen beobachteten Tickets hat sich geändert."
-
-msgid "The customer has replied to a ticket."
-msgstr "Der Kontakt hat auf ein Ticket geantwortet."
-
-msgid "From"
-msgstr "Von"
-
-#, python-format
-msgid "New ticket in %(project)s – #%(id)s: %(subject)s"
-msgstr "Neues Ticket in %(project)s – #%(id)s: %(subject)s"
-
-msgid "There is a new unassigned ticket in a project you are responsible for."
-msgstr "In einem Projekt, für das Sie verantwortlich sind, gibt es ein neues, nicht zugewiesenes Ticket."
-
-msgid "Submitted by"
-msgstr "Eingereicht von"
-
-#, python-format
-msgid "New ticket #%(id)s: %(subject)s"
-msgstr "Neues Ticket #%(id)s: %(subject)s"
-
-msgid "A new ticket has been created."
-msgstr "Ein neues Ticket wurde angelegt."
-
-#, python-format
-msgid "Assigned to you – Ticket #%(id)s: %(subject)s"
-msgstr "Ihnen zugewiesen – Ticket #%(id)s: %(subject)s"
-
-msgid "You have been assigned to a support ticket."
-msgstr "Ihnen wurde ein Support-Ticket zugewiesen."
-
-#, python-format
-msgid "You were mentioned – Ticket #%(id)s: %(subject)s"
-msgstr "Sie wurden erwähnt – Ticket #%(id)s: %(subject)s"
-
-msgid "You were mentioned in a message."
-msgstr "Sie wurden in einer Nachricht erwähnt."
-
-msgid "View ticket"
-msgstr "Ticket ansehen"
-
-msgid "Set password"
-msgstr "Passwort festlegen"
-
-#, python-format
-msgid "An account has been created for you on %(app)s."
-msgstr "Für Sie wurde ein Konto bei %(app)s angelegt."
-
-#, python-format
-msgid "Hello %(name)s,"
-msgstr "Hallo %(name)s,"
-
-msgid "The link is valid for 72 hours. If you did not expect this email, you can ignore it."
-msgstr "Der Link ist 72 Stunden gültig. Falls Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren."
-
-msgid "The e-mail was sent, but no copy could be put into \"Sent Items\"."
-msgstr "Die E-Mail wurde versendet, konnte aber nicht unter „Gesendete Elemente“ abgelegt werden."
-
-msgid "Language"
-msgstr "Sprache"
-
-msgid "Language updated."
-msgstr "Sprache geändert."
-
-msgid "Language of the e-mails to the submitter about this ticket."
-msgstr "Sprache der E-Mails an den Einreicher zu diesem Ticket."
-
-msgid "You can answer by replying to this e-mail. Please keep the subject unchanged."
-msgstr "Sie können antworten, indem Sie auf diese E-Mail antworten. Bitte lassen Sie den Betreff unverändert."
-
-msgid "Some attachments were too large to send by email."
-msgstr "Einige Anhänge waren zu groß für den Versand per E-Mail."
-
-msgid "Reply as"
-msgstr "Antworten als"
-
-msgid "As submitter"
-msgstr "Als Einreicher"
-
-msgid "As support"
-msgstr "Als Support"
-
-msgid "Description:"
-msgstr "Beschreibung:"
-
-msgid "Message from the customer:"
-msgstr "Nachricht des Kontakts:"
-
-msgid "Message to the customer:"
-msgstr "Nachricht an den Kontakt:"
-
-msgid "Internal note – not for the customer:"
-msgstr "Interne Notiz – nicht für den Kontakt:"
-
-msgid "Attachments and images are not sent by e-mail. You can see them in the ticket."
-msgstr "Anhänge und Bilder werden nicht per E-Mail verschickt. Sie sehen sie im Ticket."
-
-msgid "There is a new ticket in a project nobody is responsible for."
-msgstr "Es gibt ein neues Ticket in einem Projekt, für das niemand verantwortlich ist."
-
-msgid "There is a new ticket without a project."
-msgstr "Es gibt ein neues Ticket ohne Projekt."
-
+#: templates/ticket_status.html:26
 msgid "Get an e-mail for every new message"
 msgstr "Bei jeder neuen Nachricht eine E-Mail erhalten"
 
-msgid "Details"
-msgstr "Details"
+#: templates/ticket_status.html:50
+msgid "Submitted"
+msgstr "Eingereicht"
 
-msgid "You receive this e-mail because you watch this ticket. You can stop watching on the ticket page."
-msgstr "Sie erhalten diese E-Mail, weil Sie dieses Ticket beobachten. Auf der Ticketseite können Sie das Beobachten beenden."
+#: templates/ticket_status.html:63
+msgid "Conversation"
+msgstr "Konversation"
 
-msgid "Message from %(name)s:"
-msgstr "Nachricht von %(name)s:"
+#: templates/ticket_status.html:73
+msgid "You"
+msgstr "Sie"
 
-msgid "Only an admin may change another employee's name or e-mail."
-msgstr "Nur ein Admin darf Name oder E-Mail-Adresse anderer Mitarbeiter ändern."
+#: templates/ticket_status.html:130
+msgid "No updates yet. We'll email you when there's activity."
+msgstr "Noch keine Aktualisierungen. Wir benachrichtigen Sie per E-Mail."
 
-msgid "The tests write test data to the database and clean it up afterwards."
-msgstr "Die Tests schreiben Testdaten in die Datenbank und räumen sie danach wieder auf."
+#: templates/ticket_status.html:140
+msgid "Reply as"
+msgstr "Antworten als"
 
-msgid "Run tests"
-msgstr "Tests ausführen"
+#: templates/ticket_status.html:142
+msgid "As submitter"
+msgstr "Als Einreicher"
 
-msgid "Open link"
-msgstr "Öffnen"
+#: templates/ticket_status.html:143
+msgid "As support"
+msgstr "Als Support"
 
-msgid "Today"
-msgstr "Heute"
+#: templates/ticket_status.html:162
+msgid "optional"
+msgstr "optional"
 
-msgid "Yesterday"
-msgstr "Gestern"
+#: templates/ticket_status.html:168
+msgid "Send Reply"
+msgstr "Antwort senden"
 
-msgid "Further e-mail addresses"
-msgstr "Weitere E-Mail-Adressen"
+#: templates/ticket_status.html:177
+msgid "Mark this ticket as resolved?"
+msgstr "Dieses Ticket als gelöst markieren?"
 
-msgid "This further address cannot be used: %(email)s"
-msgstr "Diese weitere Adresse kann nicht verwendet werden: %(email)s"
-
-msgid "Private or old addresses, one per line. Mails from them count like mails from the main address, and the account sees their tickets."
-msgstr "Private oder alte Adressen, eine je Zeile. Mails von dort zählen wie Mails von der Hauptadresse, und das Konto sieht deren Tickets."
-
-msgid "Set to in progress"
-msgstr "In Bearbeitung setzen"
-
-msgid "Mark as resolved"
+#: templates/ticket_status.html:179
+msgid "Mark as Resolved"
 msgstr "Als gelöst markieren"
 
-msgid "Close ticket"
-msgstr "Ticket schließen"
+#: templates/ticket_status.html:194
+msgid "How did we do?"
+msgstr "Wie haben wir abgeschnitten?"
 
-msgid "took over"
-msgstr "übernommen"
+#: templates/ticket_status.html:198
+msgid "Your ticket has been resolved. We'd love to hear how satisfied you are with our support."
+msgstr "Ihr Ticket wurde gelöst. Wir würden uns freuen zu hören, wie zufrieden Sie mit unserem Support sind."
 
-msgid "for %(name)s"
-msgstr "an %(name)s"
+#: templates/ticket_status.html:211
+msgid "Optional comment…"
+msgstr "Optionaler Kommentar…"
 
-msgid "new ticket"
-msgstr "neues Ticket"
+#: templates/ticket_status.html:214
+msgid "Submit Rating"
+msgstr "Bewertung senden"
 
-msgid "Message"
-msgstr "Nachricht"
+#: templates/ticket_status.html:222
+msgid "Your rating"
+msgstr "Ihre Bewertung"
 
-msgid "Internal note"
-msgstr "Interne Notiz"
+#: templates/ticket_status.html:241
+msgid "Bookmark this page to check your ticket status anytime."
+msgstr "Setzen Sie diese Seite als Lesezeichen, um den Status jederzeit zu prüfen."
 
-msgid "Watcher"
-msgstr "Beobachter"
+#: templates/ticket_status.html:259
+msgid "Write your reply…"
+msgstr "Ihre Antwort schreiben…"
 
-msgid "Answer"
-msgstr "Antwort"
-
-msgid "seen %(date)s"
-msgstr "zuletzt %(date)s"
-
-msgid "not seen yet"
-msgstr "noch nicht da gewesen"
-
-msgid "Recorded to the hour, since this was introduced."
-msgstr "Wird stundengenau erfasst, erst seit Einführung dieser Funktion."
-
-msgid "No active customer selected."
-msgstr "Kein aktiver Kontakt ausgewählt."
-
-msgid "Invitations to %(n)d customers are being sent."
-msgstr "Die Einladungen an %(n)d Kontakte werden verschickt."
-
-msgid "invited %(date)s"
-msgstr "eingeladen %(date)s"
-
-msgid "Invite selected"
-msgstr "Ausgewählte einladen"
-
-msgid "Select imported customers not yet invited"
-msgstr "Importierte ohne Einladung markieren"
-
-msgid "Send a link to set the password to the selected customers? Number: "
-msgstr "Den ausgewählten Kontakten einen Link zum Setzen des Passworts schicken? Anzahl: "
-
-msgid "Let customers see this ticket?"
-msgstr "Dieses Ticket für Kontakte sichtbar machen?"
-
-msgid "Hide this ticket from customers?"
-msgstr "Dieses Ticket vor Kontakten verbergen?"
-
-msgid "Internal ticket: customers neither see it nor get e-mails about it"
-msgstr "Internes Ticket: Kontakte sehen es nicht und bekommen dazu keine E-Mails"
-
-msgid "Make internal"
-msgstr "Intern machen"
-
-msgid "made the ticket internal"
-msgstr "hat das Ticket intern gemacht"
-
-msgid "released the ticket to customers"
-msgstr "hat das Ticket für Kontakte freigegeben"
-
-msgid "Customers of \"%(name)s\" now see all its tickets."
-msgstr "Die Kontakte von „%(name)s“ sehen jetzt alle Tickets des Projekts."
-
-msgid "Customers of \"%(name)s\" now see only their own tickets."
-msgstr "Die Kontakte von „%(name)s“ sehen jetzt nur noch ihre eigenen Tickets."
-
-msgid "Whether customers of the project see each other's tickets"
-msgstr "Ob die Kontakte des Projekts die Tickets der anderen sehen"
-
-msgid "See all tickets"
-msgstr "Sehen alle Tickets"
-
-msgid "Customers of \"%(name)s\" then see only their own tickets; watching ends."
-msgstr "Die Kontakte von „%(name)s“ sehen dann nur noch ihre eigenen Tickets; das Beobachten endet."
-
-msgid "All customers of \"%(name)s\" then see each other's tickets. Continue?"
-msgstr "Alle Kontakte von „%(name)s“ sehen dann die Tickets der anderen. Fortfahren?"
-
-msgid "No customer selected who still needs an invitation."
-msgstr "Unter den ausgewählten Kontakten braucht keiner mehr eine Einladung."
-
-msgid "Select customers not yet invited"
-msgstr "Noch nicht Eingeladene markieren"
-
-msgid "Send a link to set the password to the selected customers not yet invited? Number: "
-msgstr "Den ausgewählten, noch nicht eingeladenen Kontakten einen Link zum Setzen des Passworts schicken? Anzahl: "
-
-msgid "all customers of %(project)s"
-msgstr "alle Kontakte von %(project)s"
-
-msgid "Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them."
-msgstr "Bisher sehen konnten es: %(names)s. Was sie schon gelesen oder per E-Mail erhalten haben, bleibt ihnen."
-
-msgid "We have opened a support ticket for you."
-msgstr "Wir haben ein Support-Ticket für Sie angelegt."
-
-msgid "\"For whom\" needs one e-mail address."
-msgstr "Bei „Für wen?“ wird genau eine E-Mail-Adresse gebraucht."
-
-msgid "Ticket #%(id)s has been created."
-msgstr "Ticket #%(id)s wurde angelegt."
-
-msgid "For whom?"
-msgstr "Für wen?"
-
-msgid "Customer or e-mail address; empty: myself"
-msgstr "Kontakt oder E-Mail-Adresse; leer: für mich"
-
-msgid "Internal: customers do not see it"
-msgstr "Intern: Kontakte sehen es nicht"
-
-msgid "Tell the customer by e-mail"
-msgstr "Kontakt per E-Mail benachrichtigen"
-
-msgid "Create Ticket"
-msgstr "Ticket anlegen"
-
-msgid "created this ticket for %(name)s"
-msgstr "hat dieses Ticket für %(name)s angelegt"
-
-msgid "With a project, mails from senders of the domain who are in no project yet go into it. Customers who see all tickets of that project can read them."
-msgstr "Ist ein Projekt gewählt, landen Mails von Absendern der Domain, die noch in keinem Projekt sind, darin. Kontakte, die alle Tickets dieses Projekts sehen, können sie lesen."
-
-msgid "Saved."
-msgstr "Gespeichert."
-
-msgid "Mails from every sender are accepted at the moment, so the list only decides the project. Set INBOUND_CUSTOMERS_ONLY=true to restrict them."
-msgstr "Derzeit werden Mails aller Absender angenommen, die Liste bestimmt also nur das Projekt. Zum Einschränken INBOUND_CUSTOMERS_ONLY=true setzen."
-
-msgid "made internal"
-msgstr "intern gemacht"
-
-msgid "released to customers"
-msgstr "für Kontakte freigegeben"
-
-msgid "Ticket updated."
-msgstr "Ticket geändert."
-
-msgid "Edit ticket"
-msgstr "Ticket bearbeiten"
-
-msgid "edited the ticket"
-msgstr "hat das Ticket bearbeitet"
-
-msgid "Enter a subject, a description or a direction first."
-msgstr "Bitte zuerst Betreff, Beschreibung oder Richtung eingeben."
-
-msgid "Write the description first."
-msgstr "Bitte zuerst die Beschreibung schreiben."
-
-msgid "Write description"
-msgstr "Beschreibung formulieren"
-
-msgid "Write a description from subject and direction"
-msgstr "Beschreibung aus Betreff und Richtung formulieren"
-
-msgid "Direction for the AI (optional), e.g. what happened and since when"
-msgstr "Richtung für die KI (optional), z. B. was passiert ist und seit wann"
-
-msgid "Suggest subject"
-msgstr "Betreff vorschlagen"
-
-msgid "This ticket can no longer be changed. Please send a reply instead."
-msgstr "Dieses Ticket kann nicht mehr geändert werden. Bitte senden Sie stattdessen eine Antwort."
-
-msgid "How the description of a new ticket should be written or revised, for example its structure."
-msgstr "Wie die Beschreibung eines neuen Tickets formuliert oder überarbeitet werden soll, zum Beispiel ihr Aufbau."
-
-msgid "How the subject of a new ticket should be worded."
-msgstr "Wie der Betreff eines neuen Tickets formuliert werden soll."
-
-msgid "Change the status of ticket #%(id)s to “%(status)s”? The submitter gets no e-mail about it; watching employees are notified."
-msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Der Einreicher erhält dazu keine E-Mail; beobachtende Mitarbeiter werden benachrichtigt."
-
-msgid "Open → In Progress → Resolved → Closed. A status change made here sends an e-mail to the submitter."
-msgstr "Offen → In Bearbeitung → Gelöst → Geschlossen. Eine hier vorgenommene Statusänderung schickt dem Einreicher eine E-Mail."
-
-msgid "Open → In Progress → Resolved → Closed. The submitter of this ticket gets no e-mail about status changes."
-msgstr "Offen → In Bearbeitung → Gelöst → Geschlossen. Der Einreicher dieses Tickets erhält bei Statusänderungen keine E-Mail."
-
-msgid "Find project…"
-msgstr "Projekt suchen…"
-
-msgid "No project found"
-msgstr "Kein Projekt gefunden"
-
-msgid "On behalf of"
-msgstr "Im Namen von"
-
-msgid "This person becomes the submitter. It does not assign the ticket."
-msgstr "Diese Person wird Einreicher des Tickets. Zugewiesen wird es damit nicht."
-
-msgid "Customers cannot watch an internal ticket: %(names)s"
-msgstr "Kontakte können kein internes Ticket beobachten: %(names)s"
-
-msgid "\"On behalf of\" needs one e-mail address."
-msgstr "„Im Namen von“ braucht genau eine E-Mail-Adresse."
-
-msgid "The submitter is notified by e-mail."
-msgstr "Der Einreicher wird per E-Mail benachrichtigt."
-
-msgid "Notify the submitter by e-mail"
-msgstr "Einreicher per E-Mail benachrichtigen"
-
-#, python-format
-msgid "Change the status of ticket #%(id)s to “%(status)s”? Watching employees are notified."
-msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Beobachtende Mitarbeiter werden benachrichtigt."
-
-msgid "Open → In Progress → Resolved → Closed. The submitter gets no automatic e-mail about status changes."
-msgstr "Offen → In Bearbeitung → Gelöst → Geschlossen. Der Einreicher bekommt zu Statuswechseln keine automatische E-Mail."
-
-msgid "The submitter gets no e-mail about it."
-msgstr "Der Einreicher bekommt dazu keine E-Mail."
-
-#, python-format
-msgid "Change the status of ticket #%(id)s to “%(status)s”? Watchers are notified."
-msgstr "Status von Ticket #%(id)s auf „%(status)s“ ändern? Beobachter werden benachrichtigt."
-
-#, python-format
-msgid "%(name)s may not watch this ticket: only the submitter and the contacts of a project that shares its tickets can see it."
-msgstr "%(name)s darf dieses Ticket nicht beobachten: Nur der Einreicher und die Kontakte eines Projekts, das seine Tickets teilt, können es sehen."
-
-#, python-format
-msgid "Not added as watchers, they may not see this ticket: %(names)s"
-msgstr "Nicht als Beobachter eingetragen, sie dürfen dieses Ticket nicht sehen: %(names)s"

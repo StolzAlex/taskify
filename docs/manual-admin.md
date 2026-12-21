@@ -2,7 +2,7 @@
 
 Admins have full access to everything available to managers and employees, plus the capabilities described here.
 
-The **Help** page lets you switch between all four manuals (Employee, Manager, Admin, Contact) using the button group in the top-right corner.
+The **Help** page lets you switch between all four manuals (Employee, Manager, Admin, Contact) using the button project in the top-right corner.
 
 ## Table of Contents
 
@@ -192,7 +192,7 @@ Tests are grouped into two categories:
 **Functional tests** — create and immediately delete real records in the database:
 - Ticket CRUD, status transitions, replies, assignment, watching
 - Employee creation, password change, activation toggle
-- Contact creation, group membership, activation toggle
+- Contact creation, project membership, activation toggle
 
 Functional test records use the reserved domain `@taskify-test.invalid` and are purged at the start of each run, so leftover records from aborted runs are cleaned up automatically.
 

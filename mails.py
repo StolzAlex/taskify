@@ -14,7 +14,7 @@ from flask import flash
 from flask_mail import Message as MailMessage
 from flask_babel import gettext as _, get_locale, force_locale
 from markupsafe import escape, Markup
-from models import db, Employee, Customer, CustomerEmail, Ticket, Attachment, TicketEvent, TicketWatch, InboundMail
+from models import db, Employee, Contact, ContactEmail, Ticket, Attachment, TicketEvent, TicketWatch, InboundMail
 import app as core
 from app import app, mail
 import inbound
@@ -76,7 +76,7 @@ def send_email(subject, recipients, body_text, body_html=None, silent=False, fil
                author=None, allow_own=False, headers=None, sent_copy=False, ticket=None):
     """Send an email and flash the result unless silent=True.
 
-    silent=True is used for background notifications (watchers, customer-side
+    silent=True is used for background notifications (watchers, contact-side
     triggers) where no employee UI is present to show the flash.
     ``allow_own`` is only for the new-ticket notification, which the pollers
     recognise and neither answer nor turn into a ticket.
@@ -201,7 +201,7 @@ _MAIL_ATTACHMENT_LIMIT = 10 * 1024 * 1024   # all files of one e-mail together
 
 
 class MailFiles:
-    """Files attached to a customer e-mail; ``skipped`` counts those over the limit."""
+    """Files attached to a contact e-mail; ``skipped`` counts those over the limit."""
     def __init__(self, files=None, skipped=0):
         self.files = files or []
         self.skipped = skipped
@@ -287,7 +287,7 @@ def _compose_mail(ticket, intro, url, button, status=False, message=None,
     """(text, HTML) of a mail; call within the recipient's locale. ``ticket`` may
     be None, ``details`` are further (label, value) lines. ``message`` is the plain
     text of an answer, ``message_html`` its formatted form. ``internal`` marks a
-    message the customer must not see."""
+    message the contact must not see."""
     status_text = core.status_label(ticket.status) if ticket and status else None
     message_label = message_label or _('Message from support:')
     ticket_label = _('Ticket ID')
@@ -325,7 +325,7 @@ def _ticket_subject(ticket):
     """The subject of every mail about a ticket, the same whatever happened, so
     that mail programs keep the thread together. Answers are matched by the number
     and either the mail headers or the title after it (``_tagged_ticket``)."""
-    project = f' ({ticket.group.name})' if ticket.group else ''
+    project = f' ({ticket.project.name})' if ticket.project else ''
     return f"#{ticket.id} {ticket.subject}{project}"
 
 
@@ -344,12 +344,12 @@ def _ticket_mail(ticket, intro, status=False, details=(), content=None):
             files = Attachment.query.filter_by(ticket_id=content.id, message_id=None).count()
         else:
             files = content.attachments.count()
-            if content.is_customer_reply:
-                label = _('Message from the customer:')
-            elif content.is_customer_visible:
-                label = _('Message to the customer:')
+            if content.is_contact_reply:
+                label = _('Message from the contact:')
+            elif content.is_contact_visible:
+                label = _('Message to the contact:')
             else:
-                label, internal = _('Internal note \u2013 not for the customer:'), True
+                label, internal = _('Internal note \u2013 not for the contact:'), True
         note = (_('Attachments and images are not sent by e-mail. You can see them in the ticket.')
                 if files or '<img' in (content.body or '') else None)
         extra = {'message': core._html_to_text(body).replace('\xa0', ' '),
@@ -367,7 +367,7 @@ def _watcher_mail(ticket, event, message=None):
     'reply', 'message' or 'status', ``message`` the new one."""
     with _staff_locale():
         if event == 'reply':
-            intro = _('The customer has replied to a ticket you are watching.')
+            intro = _('The contact has replied to a ticket you are watching.')
         elif event == 'message':
             intro = _('A new message was added to a ticket you are watching.')
         else:
@@ -378,18 +378,18 @@ def _watcher_mail(ticket, event, message=None):
 
 
 # Lets the self-tests decide for their own thread, whatever is configured
-_customer_auto_mails_override = ContextVar('customer_auto_mails', default=None)
+_contact_auto_mails_override = ContextVar('contact_auto_mails', default=None)
 
 
-def _customer_auto_mails():
-    override = _customer_auto_mails_override.get()
-    return app.config['CUSTOMER_AUTO_MAILS'] if override is None else override
+def _contact_auto_mails():
+    override = _contact_auto_mails_override.get()
+    return app.config['CONTACT_AUTO_MAILS'] if override is None else override
 
 
 def _wants_auto_mail(address):
     """Whether confirmations and status mails go to this submitter. Employees
-    get them even while CUSTOMER_AUTO_MAILS is off."""
-    return bool(_customer_auto_mails() or inbound._mail_employee(address.strip().lower()))
+    get them even while CONTACT_AUTO_MAILS is off."""
+    return bool(_contact_auto_mails() or inbound._mail_employee(address.strip().lower()))
 
 
 def _can_view_online(address):
@@ -398,8 +398,8 @@ def _can_view_online(address):
     if app.config['PUBLIC_TICKETS']:
         return True
     address = address.strip().lower()
-    customer = _customer_by_email(address)
-    return bool(inbound._mail_employee(address) or (customer and customer.is_active))
+    contact = _contact_by_email(address)
+    return bool(inbound._mail_employee(address) or (contact and contact.is_active))
 
 
 def _reply_hint():
@@ -421,7 +421,7 @@ def notify_submitter_confirmation(ticket, opened_for_them=False):
     if _kept_from(ticket, ticket.submitter_email):
         return
     if not _wants_auto_mail(ticket.submitter_email):
-        app.logger.info(f'No confirmation for ticket #{ticket.id}: CUSTOMER_AUTO_MAILS is off')
+        app.logger.info(f'No confirmation for ticket #{ticket.id}: CONTACT_AUTO_MAILS is off')
         return
     if _over_sender_limit(ticket):
         app.logger.warning(f'No confirmation for ticket #{ticket.id}: too many tickets '
@@ -461,7 +461,7 @@ def status_mail_choice(ticket):
     return '1' if _wants_auto_mail(ticket.submitter_email) else '0'
 
 
-app.add_template_global(_customer_auto_mails, 'customer_auto_mails')
+app.add_template_global(_contact_auto_mails, 'contact_auto_mails')
 
 
 def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
@@ -471,7 +471,7 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
     # Without an author nobody has written anything: a mere status mail
     # (submitter_gets_status_mail says the same beforehand)
     if not author and not _wants_auto_mail(ticket.submitter_email):
-        app.logger.info(f'No status mail for ticket #{ticket.id}: CUSTOMER_AUTO_MAILS is off')
+        app.logger.info(f'No status mail for ticket #{ticket.id}: CONTACT_AUTO_MAILS is off')
         return
     status_url = core.external_url('ticket_status', token=ticket.token)
     locale = getattr(ticket, 'locale', None) or 'en'
@@ -501,47 +501,47 @@ def notify_submitter_update(ticket, extra_message=None, files=None, author=None,
         )
 
 
-def _customer_by_email(address):
-    """The customer with this address, be it the main or a further one."""
+def _contact_by_email(address):
+    """The contact with this address, be it the main or a further one."""
     address = (address or '').strip().lower()
-    customer = Customer.query.filter(db.func.lower(Customer.email) == address).first()
-    if customer:
-        return customer
-    row = CustomerEmail.query.filter_by(email=address).first()
-    return row.customer if row else None
+    contact = Contact.query.filter(db.func.lower(Contact.email) == address).first()
+    if contact:
+        return contact
+    row = ContactEmail.query.filter_by(email=address).first()
+    return row.contact if row else None
 
 
 def _addresses_of(address):
     """All addresses of the person who uses ``address``, in lower case."""
-    customer = _customer_by_email(address)
-    return set(customer.all_emails) if customer else {(address or '').strip().lower()}
+    contact = _contact_by_email(address)
+    return set(contact.all_emails) if contact else {(address or '').strip().lower()}
 
 
 def _same_person(first, second):
     return (second or '').strip().lower() in _addresses_of(first)
 
 
-def _customer_map(addresses):
-    """{address: customer} for those of the lower-case ``addresses`` which are
+def _contact_map(addresses):
+    """{address: contact} for those of the lower-case ``addresses`` which are
     known; further addresses count like the main one."""
     addresses = list(addresses)
     if not addresses:
         return {}
-    found = {row.email: row.customer for row in
-             CustomerEmail.query.filter(CustomerEmail.email.in_(addresses))}
+    found = {row.email: row.contact for row in
+             ContactEmail.query.filter(ContactEmail.email.in_(addresses))}
     found.update({c.email.lower(): c for c in
-                  Customer.query.filter(db.func.lower(Customer.email).in_(addresses))})
+                  Contact.query.filter(db.func.lower(Contact.email).in_(addresses))})
     return found
 
 
-def _customer_events(ticket_ids):
-    """The latest activity on these tickets which their customer may know of:
+def _contact_events(ticket_ids):
+    """The latest activity on these tickets which their contact may know of:
     nothing about internal notes."""
     return (TicketEvent.query
             .filter(
                 TicketEvent.ticket_id.in_(ticket_ids),
-                TicketEvent.event_type.in_(['status', 'customer_reply', 'attachment', 'assignment',
-                                            'group', 'ticket_created', 'message_added',
+                TicketEvent.event_type.in_(['status', 'contact_reply', 'attachment', 'assignment',
+                                            'project', 'ticket_created', 'message_added',
                                             'email_received', 'rating']),
                 db.or_(TicketEvent.event_type != 'message_added',
                        db.func.coalesce(TicketEvent.to_value, '') != 'internal'))
@@ -550,16 +550,16 @@ def _customer_events(ticket_ids):
 
 
 @app.template_global()
-def customers_with_sight(ticket):
+def contacts_with_sight(ticket):
     """Who outside the staff can see this ticket, in words."""
     found = []
     submitter = ticket.submitter_email.strip().lower()
     if not inbound._mail_employee(submitter) and submitter != 'mantis-import@taskify.local':
         found.append(sender_name(ticket.submitter_email))
-    found += [w.customer.name for w in ticket.watches
-              if w.customer and w.customer.name not in found]
-    if ticket.group and ticket.group.shared_tickets:
-        found.append(_('all customers of %(project)s', project=ticket.group.name))
+    found += [w.contact.name for w in ticket.watches
+              if w.contact and w.contact.name not in found]
+    if ticket.project and ticket.project.shared_tickets:
+        found.append(_('all contacts of %(project)s', project=ticket.project.name))
     return found
 
 
@@ -574,9 +574,9 @@ def feed_day(when):
 
 @app.template_global()
 def sender_name(address):
-    """The name of the customer with this address, else the address."""
-    customer = _customer_by_email(address)
-    return customer.name if customer else address
+    """The name of the contact with this address, else the address."""
+    contact = _contact_by_email(address)
+    return contact.name if contact else address
 
 
 def notify_submitter_of_reply(ticket, message, skip=()):
@@ -605,20 +605,20 @@ def notify_submitter_of_reply(ticket, message, skip=()):
             files=files, silent=True)
 
 
-def notify_assignee_customer_reply(ticket, message=None):
+def notify_assignee_contact_reply(ticket, message=None):
     if ticket.assignee:
         recipients = [ticket.assignee.email]
     else:
-        responsible = ticket.group.responsible_employees if ticket.group else []
+        responsible = ticket.project.responsible_employees if ticket.project else []
         recipients = ([e.email for e in responsible if e.is_active]
                       or [e.email for e in Employee.query.filter_by(is_active=True).all()])
     if recipients:
         with _staff_locale():
             content = _ticket_mail(
                 ticket,
-                _('The customer has replied to a ticket.'),
+                _('The contact has replied to a ticket.'),
                 details=[(_('From'), ticket.submitter_email)], content=message)
-        # customer is the actor here — don't flash employee emails to them
+        # contact is the actor here — don't flash employee emails to them
         send_email(recipients=recipients, silent=True, ticket=ticket, **content)
     return recipients
 
@@ -631,8 +631,8 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None, everybody=Tr
     """
     if ticket.assignee or ticket.status not in ('open', 'in_progress'):
         return []
-    group = ticket.group
-    found = [e for e in group.responsible_employees if e.is_active] if group else []
+    project = ticket.project
+    found = [e for e in project.responsible_employees if e.is_active] if project else []
     fallback = not found
     if fallback:
         # The limit keeps a flood of tickets from reaching every mailbox
@@ -648,13 +648,13 @@ def notify_responsible_new_ticket(ticket, exclude_employee_id=None, everybody=Tr
     with _staff_locale():
         if not fallback:
             intro = _('There is a new unassigned ticket in a project you are responsible for.')
-        elif group:
+        elif project:
             intro = _('There is a new ticket in a project nobody is responsible for.')
         else:
             intro = _('There is a new ticket without a project.')
         content = _ticket_mail(
             ticket, intro,
-            details=[(_('Project'), group.name if group else '-'),
+            details=[(_('Project'), project.name if project else '-'),
                      (_('Submitted by'), ticket.submitter_email)],
             content=ticket)
     for address in recipients:
@@ -673,7 +673,7 @@ def notify_new_ticket_addresses(ticket, skip=()):
         content = _ticket_mail(
             ticket,
             _('A new ticket has been created.'),
-            details=[(_('Project'), ticket.group.name if ticket.group else '-'),
+            details=[(_('Project'), ticket.project.name if ticket.project else '-'),
                      (_('Submitted by'), ticket.submitter_email)],
             content=ticket)
     for address in recipients:
@@ -691,18 +691,18 @@ def notify_assignee_assigned(ticket, employee):
 
 
 def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=False,
-                    customer_extra_message=None, notify_customers=True, files=None,
-                    author=None, customer_extra_html=None, body_html=None, skip=(),
-                    from_customer=False, notify_employees=True):
+                    contact_extra_message=None, notify_contacts=True, files=None,
+                    author=None, contact_extra_html=None, body_html=None, skip=(),
+                    from_contact=False, notify_employees=True):
     """Notify all watchers of a ticket update.
 
     Employee watchers receive the internal ``subject``/``body`` email.
-    Customer watchers receive a customer-friendly localized email (like
-    notify_submitter_update) unless ``notify_customers=False`` (used for
-    internal-only messages that customers should not see). A visible message
+    Contact watchers receive a contact-friendly localized email (like
+    notify_submitter_update) unless ``notify_contacts=False`` (used for
+    internal-only messages that contacts should not see). A visible message
     reaches them in any case, a mere status change only with automatic mails on;
-    ``from_customer`` says that a customer wrote the message.
-    The ticket submitter is skipped for customer watcher emails because they
+    ``from_contact`` says that a contact wrote the message.
+    The ticket submitter is skipped for contact watcher emails because they
     already receive their own notification via notify_submitter_update.
     ``skip`` are addresses which got a mail about this already, or wrote it.
     """
@@ -711,11 +711,11 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
     submitter_emp = Employee.query.filter(Employee.email.ilike(ticket.submitter_email)).first()
     excluded_emp = {eid for eid in [exclude_employee_id, assignee_id,
                                     submitter_emp.id if submitter_emp else None] if eid}
-    # Exclude the submitter from customer-watcher emails (they get a direct notification)
-    submitter_cust = _customer_by_email(ticket.submitter_email)
+    # Exclude the submitter from contact-watcher emails (they get a direct notification)
+    submitter_cust = _contact_by_email(ticket.submitter_email)
     excluded_cust = {submitter_cust.id} if submitter_cust else set()
 
-    notify_customers = notify_customers and not ticket.is_internal
+    notify_contacts = notify_contacts and not ticket.is_internal
     watches = TicketWatch.query.filter_by(ticket_id=ticket.id).all()
     notified = []
     skipped = {address.strip().lower() for address in skip}
@@ -726,11 +726,11 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                 send_email(subject=subject, ticket=ticket, recipients=[w.employee.email], body_text=body,
                            body_html=body_html, silent=True)
                 notified.append(w.employee.username)
-        elif notify_customers and (author or customer_extra_message or _customer_auto_mails()) \
-                and w.customer_id is not None \
-                and w.customer_id not in excluded_cust and w.customer.is_active \
-                and core._customer_may_access(w.customer, ticket) \
-                and not skipped.intersection(w.customer.all_emails):
+        elif notify_contacts and (author or contact_extra_message or _contact_auto_mails()) \
+                and w.contact_id is not None \
+                and w.contact_id not in excluded_cust and w.contact.is_active \
+                and core._contact_may_access(w.contact, ticket) \
+                and not skipped.intersection(w.contact.all_emails):
             ticket_url = core.external_url('ticket_status', token=ticket.token)
             locale = getattr(ticket, 'locale', None) or 'en'
             with force_locale(locale):
@@ -741,19 +741,19 @@ def notify_watchers(ticket, subject, body, exclude_employee_id=None, silent=Fals
                          _reply_hint()]
                 cust_body, cust_html = _compose_mail(
                     ticket, _('A ticket you are watching has been updated.'), ticket_url,
-                    _('View ticket'), status=True, message=customer_extra_message,
-                    message_html=customer_extra_html, note=' '.join(filter(None, notes)),
-                    message_label=_('Message from the customer:') if from_customer else None)
+                    _('View ticket'), status=True, message=contact_extra_message,
+                    message_html=contact_extra_html, note=' '.join(filter(None, notes)),
+                    message_label=_('Message from the contact:') if from_contact else None)
             send_email(
                 subject=_ticket_subject(ticket), ticket=ticket,
-                recipients=[w.customer.email],
+                recipients=[w.contact.email],
                 body_text=cust_body,
                 body_html=cust_html,
                 silent=True,
                 files=files,
                 author=author,
             )
-            notified.append(w.customer.name)
+            notified.append(w.contact.name)
     if notified and not silent:
         flash(_('Watcher notification sent to: %(names)s.',
                 names=', '.join(notified)), 'info')
@@ -793,22 +793,22 @@ def _make_setup_token(user):
     return token
 
 
-def _invite_token(customer):
-    """A password token for a customer who is about to get it by mail."""
-    customer.invited_at = datetime.utcnow()
-    return _make_setup_token(customer)
+def _invite_token(contact):
+    """A password token for a contact who is about to get it by mail."""
+    contact.invited_at = datetime.utcnow()
+    return _make_setup_token(contact)
 
 
-def _invitation_failed(customer):
-    customer.invited_at = customer.setup_token = customer.setup_token_expires = None
+def _invitation_failed(contact):
+    contact.invited_at = contact.setup_token = contact.setup_token_expires = None
     db.session.commit()
 
 
-def _mail_invitation(customer, url):
+def _mail_invitation(contact, url):
     """Send the password link; a mail which fails leaves them not invited."""
-    sent = send_setup_email(customer.email, customer.name, url)
+    sent = send_setup_email(contact.email, contact.name, url)
     if not sent and not (app.config.get('MAIL_SUPPRESS_SEND') or app.config.get('TESTING')):
-        _invitation_failed(customer)
+        _invitation_failed(contact)
 
 
 def send_setup_email(user_email, user_name, setup_url):
@@ -825,14 +825,14 @@ def send_setup_email(user_email, user_name, setup_url):
 
 
 def _send_invitations(invites, base_url):
-    """Mail the password links of ``invites``, (customer id, token) pairs, one
+    """Mail the password links of ``invites``, (contact id, token) pairs, one
     after the other."""
     suppressed = app.config.get('MAIL_SUPPRESS_SEND') or app.config.get('TESTING')
     with app.test_request_context(base_url=base_url):
-        for number, (customer_id, token) in enumerate(invites):
-            customer = db.session.get(Customer, customer_id)
-            if not customer or customer.setup_token != token:
+        for number, (contact_id, token) in enumerate(invites):
+            contact = db.session.get(Contact, contact_id)
+            if not contact or contact.setup_token != token:
                 continue
             if number and not suppressed:
                 time.sleep(2)   # mail servers limit how fast one may send
-            _mail_invitation(customer, core.external_url('setup_password', token=token))
+            _mail_invitation(contact, core.external_url('setup_password', token=token))

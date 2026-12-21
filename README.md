@@ -1,6 +1,6 @@
 # Taskify — Support Ticket System
 
-A lightweight support ticket web app. Customers submit tickets via a public (or restricted) form and track progress via a private link. Employees manage tickets internally with rich-text messages, file attachments, assignments, status changes, and GitHub integration. Status updates are emailed to the submitter.
+A lightweight support ticket web app. Contacts submit tickets via a public (or restricted) form and track progress via a private link. Employees manage tickets internally with rich-text messages, file attachments, assignments, status changes, and GitHub integration. Status updates are emailed to the submitter.
 
 ---
 
@@ -13,7 +13,7 @@ A lightweight support ticket web app. Customers submit tickets via a public (or 
 | UI | Bootstrap 5 + Bootstrap Icons, Quill.js rich-text editor (served locally from `static/vendor`) |
 | Templates | Jinja2 (server-side, no build step) |
 | i18n | gettext/pybabel — English and German included |
-| Auth | Password-based (employees + customers) + GitHub OAuth SSO (employees) |
+| Auth | Password-based (employees + contacts) + GitHub OAuth SSO (employees) |
 
 ---
 
@@ -83,7 +83,7 @@ BEDROCK_MODEL_ID=eu.anthropic.claude-haiku-5-5
 
 Narrow the resources to the models you actually use.
 
-**Images:** reply suggestions and briefings also send the images embedded in the ticket, so that the model can read screenshots (up to 20, the newest first; small icons and images in folded signatures are left out, large ones are scaled down). Images of internal notes only go into briefings. Screenshots can show names, customer data or passwords; set `AI_IMAGES=false` to send text only, which is also necessary for models without image input. Ollama always gets text only.
+**Images:** reply suggestions and briefings also send the images embedded in the ticket, so that the model can read screenshots (up to 20, the newest first; small icons and images in folded signatures are left out, large ones are scaled down). Images of internal notes only go into briefings. Screenshots can show names, contact data or passwords; set `AI_IMAGES=false` to send text only, which is also necessary for models without image input. Ollama always gets text only.
 
 If a button reports an error, the details are in the server log (`journalctl -u taskify`). Ticket subjects, descriptions and messages, **including internal notes**, are sent to AWS. An inference profile may process them in other regions than the one configured.
 
@@ -119,7 +119,7 @@ All settings are loaded from a **`.env` file** in the project root (via `python-
 | `MAIL_SENT_COPY` | `true` | Copy employees' answers into "Sent Items" of `GRAPH_MAILBOX` |
 | `NEW_TICKET_NOTIFY` | *(empty)* | Addresses notified about every ticket created with the web form, comma separated; may be the support mailbox (see [Mail loops](#mail-loops)) |
 | `SUBMIT_RATE_LIMIT` | `5 per minute;20 per hour` | Anonymous ticket submissions per IP address and Gunicorn worker |
-| `CUSTOMER_AUTO_MAILS` | `true` | `false`: customers get no confirmations and status mails. Answers that employees write for them in Taskify, watcher copies of these and password mails are still sent; employees get everything as before |
+| `CONTACT_AUTO_MAILS` | `true` | `false`: contacts get no confirmations and status mails. Answers that employees write for them in Taskify, watcher copies of these and password mails are still sent; employees get everything as before |
 | `CONFIRMATION_LIMIT_PER_HOUR` | `5` | Tickets per sender and hour that still get a confirmation |
 | `DATABASE_URL` | `sqlite:///taskify.db` | SQLAlchemy DB URI |
 | `TASKIFY_DB_TYPE` / `_HOST` / `_PORT` / `_NAME` / `_USER` / `_PASS` | _(none)_ | Taskify's own database settings; ignored if `DATABASE_URL` is set. See the admin manual, *Database* |
@@ -243,7 +243,7 @@ The **Create GitHub Issue** card in the ticket sidebar (visible when `GITHUB_TOK
 
 ## Unsent drafts
 
-Text in the forms for a new ticket, a customer reply and a ticket message is kept in the browser (`localStorage`) until the server has stored it, so it survives a lost connection, an error page, an expired login or a reload. Drafts are separate for each signed-in person and expire after 7 days. Selected files are not kept, and edits of existing messages are not covered.
+Text in the forms for a new ticket, a contact reply and a ticket message is kept in the browser (`localStorage`) until the server has stored it, so it survives a lost connection, an error page, an expired login or a reload. Drafts are separate for each signed-in person and expire after 7 days. Selected files are not kept, and edits of existing messages are not covered.
 
 ## Incoming mail
 
@@ -257,11 +257,11 @@ By default only **unread** mails are fetched: whatever somebody has already open
 |---|---|---|
 | `GRAPH_SYNC_SINCE` | *(empty)* | `YYYY-MM-DD`: each poll also takes read mails from this date on. Mails older than 24 hours are imported without any notification |
 | `GRAPH_SYNC_LOOKBACK_DAYS` | `7` | A poll looks back no further than this; after a longer outage use `import-mail` |
-| `INBOUND_CUSTOMERS_ONLY` | `false` | Only active customer accounts open new tickets (IMAP too). Replies to a sender's own ticket are still accepted. Other mails stay untouched in the mailbox |
+| `INBOUND_CONTACTS_ONLY` | `false` | Only active contact accounts open new tickets (IMAP too). Replies to a sender's own ticket are still accepted. Other mails stay untouched in the mailbox |
 
-**Allowed domains:** under **Admin → Mail Domains** an admin can list domains such as `@example.com`. With `INBOUND_CUSTOMERS_ONLY=true`, their senders may open tickets without a customer account (exact domain, no subdomains; deactivated customers stay blocked). The list also applies to `import-mail`.
+**Allowed domains:** under **Admin → Mail Domains** an admin can list domains such as `@example.com`. With `INBOUND_CONTACTS_ONLY=true`, their senders may open tickets without a contact account (exact domain, no subdomains; deactivated contacts stay blocked). The list also applies to `import-mail`.
 
-All folders are searched except junk, deleted items and drafts. Mails of one Outlook conversation go into one ticket if they come from the submitter, from a colleague with the same domain, or from an active employee. A mail of an employee is visible to the customer if the submitter is in To or Cc and Exchange marks it as internally authenticated, else it is an internal note (always with IMAP). `flask --app app show-staff-answers --since 2026-11-01` (preview; `--apply` to change) corrects answers stored as notes earlier; nobody is mailed. If an employee starts a thread by writing to an outsider with the support mailbox in copy, the outsider (the first in To, else in Cc; not the sender's domain, not our own) becomes the submitter, the mail an answer visible to them, and nobody gets a confirmation; the project's responsible employees are told as usual. This needs Microsoft Graph and a mail Exchange marks as internally authenticated. With `INBOUND_CUSTOMERS_ONLY=true` the outsider must be a customer or from a listed domain, else the mail stays in the mailbox. The same applies to a new mail to an outsider written with the mailbox address itself; as for other sent answers this needs `GRAPH_SYNC_SINCE` or `import-mail`, and it includes every such mail that belongs to no ticket, also forwards and mails to suppliers. With IMAP the employee is the submitter, and an answer of the outsider yields a second ticket. `flask --app app merge-mail-threads` (preview; `--apply` to merge) repairs tickets that were split earlier and that nobody has worked on. Answers sent with the mailbox address (found in "Sent Items", or as a copy Exchange marks as internally authenticated) are added to the ticket of their conversation, visible to the customer if the submitter received them; this needs `GRAPH_SYNC_SINCE` or `import-mail`. Mails sent from other mailboxes are only seen if the support mailbox receives a copy.
+All folders are searched except junk, deleted items and drafts. Mails of one Outlook conversation go into one ticket if they come from the submitter, from a colleague with the same domain, or from an active employee. A mail of an employee is visible to the contact if the submitter is in To or Cc and Exchange marks it as internally authenticated, else it is an internal note (always with IMAP). `flask --app app show-staff-answers --since 2026-11-01` (preview; `--apply` to change) corrects answers stored as notes earlier; nobody is mailed. If an employee starts a thread by writing to an outsider with the support mailbox in copy, the outsider (the first in To, else in Cc; not the sender's domain, not our own) becomes the submitter, the mail an answer visible to them, and nobody gets a confirmation; the project's responsible employees are told as usual. This needs Microsoft Graph and a mail Exchange marks as internally authenticated. With `INBOUND_CONTACTS_ONLY=true` the outsider must be a contact or from a listed domain, else the mail stays in the mailbox. The same applies to a new mail to an outsider written with the mailbox address itself; as for other sent answers this needs `GRAPH_SYNC_SINCE` or `import-mail`, and it includes every such mail that belongs to no ticket, also forwards and mails to suppliers. With IMAP the employee is the submitter, and an answer of the outsider yields a second ticket. `flask --app app merge-mail-threads` (preview; `--apply` to merge) repairs tickets that were split earlier and that nobody has worked on. Answers sent with the mailbox address (found in "Sent Items", or as a copy Exchange marks as internally authenticated) are added to the ticket of their conversation, visible to the contact if the submitter received them; this needs `GRAPH_SYNC_SINCE` or `import-mail`. Mails sent from other mailboxes are only seen if the support mailbox receives a copy.
 
 To import past mails once (no mail is sent, the mailbox is not changed, tickets keep the mail's date):
 
@@ -270,7 +270,7 @@ flask --app app import-mail --since 2026-11-01            # preview, also lists 
 flask --app app import-mail --since 2026-11-01 --apply
 ```
 
-Create missing customers from the list of skipped senders, then run it again; nothing is imported twice.
+Create missing contacts from the list of skipped senders, then run it again; nothing is imported twice.
 
 Runs of empty lines are reduced to one, and Outlook's `<tel:…>` / `<mailto:…>` suffixes are removed. Quoted earlier mails are indented and collapsed in the view (in the ticket text they start open); a mail forwarded without comment and answers written between `>` lines stay as they are. The AI still reads everything. Long signatures (six lines or more after the closing and name, or after a `--` / `_____` rule) are shown collapsed; the stored text is not changed. For entries imported earlier: `flask --app app tidy-mail-text` (preview; `--apply` to change).
 
@@ -278,7 +278,7 @@ Texts are shown as typed in the editor: no gap between lines, empty lines as wri
 
 Tickets opened by mail or imported from Mantis get the language their text is written in (German or English), else `BABEL_DEFAULT_LOCALE`; the web form stores the language the page was shown in. Employees can change it on the ticket page. For tickets which exist already: `flask --app app set-ticket-language` (preview; `--apply` to change).
 
-All mails are sent as HTML with a plain-text version: to customers in the language of the ticket, to employees and for password setup in `BABEL_DEFAULT_LOCALE`. The layout is in `templates/mail/layout.html`; images of an answer are attached and named in the text.
+All mails are sent as HTML with a plain-text version: to contacts in the language of the ticket, to employees and for password setup in `BABEL_DEFAULT_LOCALE`. The layout is in `templates/mail/layout.html`; images of an answer are attached and named in the text.
 
 Answers of employees that are mailed to the submitter are also put into "Sent Items" of `GRAPH_MAILBOX` (`MAIL_SENT_COPY=false` switches this off). Sending stays with SMTP; the copy needs the application permission `Mail.ReadWrite` only. Confirmations, status mails and internal notifications are not copied.
 
@@ -294,33 +294,33 @@ Answers of employees that are mailed to the submitter are also put into "Sent It
 
 ### Login
 
-All users — employees and customers — log in at **`/login`** using their **email address** and password, or (employees only) via **GitHub OAuth**.
+All users — employees and contacts — log in at **`/login`** using their **email address** and password, or (employees only) via **GitHub OAuth**.
 
 ### Public ticket mode
 
 When `PUBLIC_TICKETS=true` (default), anyone can submit a ticket at `/` and track it at `/status/<token>` without logging in.
 
-A logged-in customer can open and answer a ticket only if they submitted it, watch it, or belong to its project and the project shares its tickets (*See all tickets*, off by default).
+A logged-in contact can open and answer a ticket only if they submitted it, watch it, or belong to its project and the project shares its tickets (*See all tickets*, off by default).
 
 When `PUBLIC_TICKETS=false`:
 
 - Mails to a submitter without an account carry no status link; they are invited to reply by e-mail if the sender address is read by Taskify.
-- `/` and `/status/<token>` require a customer or employee login.
+- `/` and `/status/<token>` require a contact or employee login.
 - Unauthenticated visitors are redirected to `/login` (the status link is preserved as `?next=` so they land back after login).
 
-### For customers (anonymous)
+### For contacts (anonymous)
 
 1. Visit **`/`** — fill in email, subject, and description to open a ticket.
 2. A confirmation email is sent with a private link: **`/status/<token>`**.
 3. Use that link to track status, read replies from support, and send follow-up messages.
 4. Replies are disabled once a ticket is `Resolved` or `Closed`.
-5. The public link shows a friendly 410 page for resolved/closed tickets. Only logged-in customer account holders can still view their own closed tickets.
+5. The public link shows a friendly 410 page for resolved/closed tickets. Only logged-in contact account holders can still view their own closed tickets.
 
-Employee names are never shown to customers.
+Employee names are never shown to contacts.
 
-### For customers (with a customer account)
+### For contacts (with a contact account)
 
-Managers create customer accounts at `/manager/customers`. The customer receives a welcome email with login credentials.
+Managers create contact accounts at `/manager/contacts`. The contact receives a welcome email with login credentials.
 
 1. Log in at **`/login`** with your email and password.
 2. When submitting a ticket, your email is pre-filled and locked.
@@ -338,29 +338,29 @@ Managers create customer accounts at `/manager/customers`. The customer receives
    - The chosen view is **saved per user** in the database and restored on next login.
    - Filter by status or project using the dropdowns (auto-submit on change). The project dropdown appears automatically when any projects exist.
 3. On a ticket detail page you can:
-   - **Add a message** using the Quill rich-text editor. Optionally attach a file inline. Check *Visible to customer* to send it as an email reply.
+   - **Add a message** using the Quill rich-text editor. Optionally attach a file inline. Check *Visible to contact* to send it as an email reply.
    - **Change status** — triggers an email notification to the submitter and all watchers.
    - **Assign** the ticket to an active employee.
-   - **Watch / Unwatch** — subscribe to email notifications for this ticket (status changes, customer replies, new internal messages). The sidebar button toggles your watch. Watched tickets appear in the **Watched** tab on the dashboard and are marked with an eye icon in the ticket table.
-   - **Set an internal title** — optional free-text title visible only to employees. When set, it is used as the GitHub issue title instead of the customer-facing subject.
-   - **Assign to a project** — select a project from the *Project* sidebar card. Its customers see the ticket in their **Project Tickets** tab only if the project shares its tickets (*See all tickets*, off by default).
+   - **Watch / Unwatch** — subscribe to email notifications for this ticket (status changes, contact replies, new internal messages). The sidebar button toggles your watch. Watched tickets appear in the **Watched** tab on the dashboard and are marked with an eye icon in the ticket table.
+   - **Set an internal title** — optional free-text title visible only to employees. When set, it is used as the GitHub issue title instead of the contact-facing subject.
+   - **Assign to a project** — select a project from the *Project* sidebar card. Its contacts see the ticket in their **Project Tickets** tab only if the project shares its tickets (*See all tickets*, off by default).
    - **Link a GitHub PR or Issue** — search via the sidebar card; supports `reponame: query` prefix.
    - **Create a GitHub Issue** — select a repo and click Create; the issue is linked automatically. Uses the internal title if set, otherwise falls back to the ticket subject.
    - If the linked GitHub issue is closed, the ticket status is synced to *Closed* on next page load.
 
 ### For managers
 
-Managers have access to **`/manager/customers`**:
-- Create customer accounts (sends a welcome email with credentials).
-- Assign customers to one or more **Projects** (multi-select; type a new name to create inline).
-- Edit a customer's name, email, project assignments, or password (pencil button).
-- Activate/deactivate or delete customer accounts.
+Managers have access to **`/manager/contacts`**:
+- Create contact accounts (sends a welcome email with credentials).
+- Assign contacts to one or more **Projects** (multi-select; type a new name to create inline).
+- Edit a contact's name, email, project assignments, or password (pencil button).
+- Activate/deactivate or delete contact accounts.
 
 ### For admins
 
 Admins have access to **`/admin/employees`**, **`/admin/mantis-sync`**, **`/admin/mail-test`**, and **`/admin/tests`**.
 
-**`/admin/mantis-sync`** — import projects, users, and tickets from a MantisBT MySQL/MariaDB database. A **Test Run** mode (on by default) calculates and previews all changes without saving anything. MantisBT access levels map to Taskify roles: Viewer/Reporter/Updater → Customer, Developer → Staff, Project Manager → Manager. Projects that already exist in Taskify are pre-unchecked in the selection.
+**`/admin/mantis-sync`** — import projects, users, and tickets from a MantisBT MySQL/MariaDB database. A **Test Run** mode (on by default) calculates and previews all changes without saving anything. MantisBT access levels map to Taskify roles: Viewer/Reporter/Updater → Contact, Developer → Staff, Project Manager → Manager. Projects that already exist in Taskify are pre-unchecked in the selection.
 - Create new employee accounts with optional **Admin** or **Manager** roles.
 - Edit an employee's name, email address, or password (pencil button).
 - Activate/deactivate or delete employee accounts.
@@ -368,7 +368,7 @@ Admins have access to **`/admin/employees`**, **`/admin/mantis-sync`**, **`/admi
 
 **`/admin/mail-test`** — displays the active mail configuration (password masked) and sends a raw SMTP test email to any address, bypassing Flask-Mail so the exact error is shown if delivery fails.
 
-**`/admin/tests`** — runs a full health check: database connectivity, configuration completeness, SMTP reachability, inbound-email thread status, GitHub API access, and functional tests (ticket/employee/customer CRUD, status transitions, assignment, watching, deletion cascade). Infrastructure checks are read-only; functional tests create and immediately delete sentinel records.
+**`/admin/tests`** — runs a full health check: database connectivity, configuration completeness, SMTP reachability, inbound-email thread status, GitHub API access, and functional tests (ticket/employee/contact CRUD, status transitions, assignment, watching, deletion cascade). Infrastructure checks are read-only; functional tests create and immediately delete sentinel records.
 
 Admins can also **delete any ticket** from the ticket detail page (sidebar → Delete Ticket). This permanently removes the ticket, all messages and attachments, the audit log, assignment, watches, and the upload directory on disk.
 
@@ -376,7 +376,7 @@ Admins can also **delete any ticket** from the ticket detail page (sidebar → D
 
 **Role summary:**
 
-| Role | Dashboard default | Manage customers | Manage employees |
+| Role | Dashboard default | Manage contacts | Manage employees |
 |---|---|---|---|
 | Staff | My Tickets | — | — |
 | Manager | All Tickets | Create, edit, activate/deactivate, delete | — |
@@ -386,16 +386,16 @@ Admins can also **delete any ticket** from the ticket detail page (sidebar → D
 
 ## Help pages
 
-Each role gets a tailored manual at **`/help`** (employees) and **`/customer/help`** (customers), rendered from Markdown with a sticky table-of-contents sidebar.
+Each role gets a tailored manual at **`/help`** (employees) and **`/contact/help`** (contacts), rendered from Markdown with a sticky table-of-contents sidebar.
 
 | Role | Default manual | Can switch to |
 |------|---------------|---------------|
 | Admin | `manual-admin` | All four manuals |
 | Manager | `manual-manager` | — |
 | Staff | `manual-employee` | — |
-| Customer | `manual-customers` | — |
+| Contact | `manual-contacts` | — |
 
-Admins see a button group in the help page header to switch between all four manuals (`?manual=<stem>` query param).
+Admins see a button project in the help page header to switch between all four manuals (`?manual=<stem>` query param).
 
 Manuals are bilingual. When the user's session language is German, the route serves `<name>.de.md` if it exists, falling back to the English file. Adding a third language requires only a new `<name>.<locale>.md` file — no code changes.
 
@@ -456,9 +456,9 @@ taskify/
 │   ├── manual-employee.md      # In-app help: employee (EN; .de.md for German)
 │   ├── manual-manager.md       # In-app help: manager extras
 │   ├── manual-admin.md         # In-app help: admin reference
-│   ├── manual-customers.md     # In-app help: contacts (the portal users)
+│   ├── manual-contacts.md     # In-app help: contacts (the portal users)
 │   └── claude/                 # Notes for Claude Code, read when needed
-├── templates/                  # Jinja2: base layout, ticket pages, admin/, customer/,
+├── templates/                  # Jinja2: base layout, ticket pages, admin/, contact/,
 │                               #   manager/, mail/ (e-mail layout)
 ├── static/
 │   ├── style.css, *.js         # Own styles and small page scripts
@@ -476,23 +476,23 @@ The full definitions are in `models.py`; table names carry `TASKIFY_TABLE_PREFIX
 Employee     — username, email, password_hash (nullable), is_admin, is_manager, is_active,
                ai_enabled, github_id/github_login, preferences (JSON), last_seen_at,
                setup token, mantis_imported
-Group        — name (unique), shared_tickets                [called "Project" in the UI]
-Customer     — email (unique), name, password_hash, is_active, created_by → Employee,
-               last_seen_at, invited_at, setup token, mantis_imported   [called "Contact"]
-               ↔ groups (many-to-many)
-CustomerEmail — customer, email: further addresses of a contact
+Project      — name (unique), shared_tickets            [contacts sit in projects; formerly "groups"]
+Contact      — email (unique), name, password_hash, is_active, created_by → Employee,
+               last_seen_at, invited_at, setup token, mantis_imported   [formerly "customers"]
+               ↔ projects (many-to-many, table contact_projects)
+ContactEmail — contact, email: further addresses of a contact
 Ticket       — token (UUID, status link), submitter_email, subject, body, status, locale,
-               internal_title, is_internal, group → Group (nullable), mantis_id,
+               internal_title, is_internal, project → Project (nullable), mantis_id,
                github_pr_url/github_pr_title/github_sync, satisfaction_*, created/updated_at
 Assignment   — ticket (unique), employee                      [one per ticket]
-Message      — ticket, employee (null = contact reply), body (HTML), is_customer_visible,
-               is_customer_reply, sender_email, author_name, from_mailbox, created/edited_at
+Message      — ticket, employee (null = contact reply), body (HTML), is_contact_visible,
+               is_contact_reply, sender_email, author_name, from_mailbox, created/edited_at
 TicketEvent  — ticket, employee (nullable), event_type, from_value, to_value   [activity log]
-TicketWatch  — ticket, employee or customer (one of the two)
+TicketWatch  — ticket, employee or contact (one of the two)
 Attachment   — ticket, message (nullable), filename (UUID on disk), original_filename, size
 InlineImage  — id (unguessable), ticket, ext                   [images within texts]
 InboundMail  — key, ticket, conversation, attempts, processed_at   [mails already handled]
-MailDomain   — domain, group → Group                           [Admin → Mail Domains]
+MailDomain   — domain, project → Project                           [Admin → Mail Domains]
 ```
 
 **Ticket statuses:** `open` → `in_progress` → `resolved` → `closed`
@@ -506,7 +506,7 @@ MailDomain   — domain, group → Group                           [Admin → Ma
 | Ticket submitted | Submitter — confirmation + status link |
 | Status changed | Submitter — new status; all watchers (except the employee who changed it) |
 | Employee adds any message | All watchers (except the author) |
-| Employee adds customer-visible message | Submitter — message content |
+| Employee adds contact-visible message | Submitter — message content |
 | Contact replies on status page or by mail | Assignee (or all active employees if unassigned); all watchers |
 | New ticket created | Responsible employees of its project (all active employees without project); `NEW_TICKET_NOTIFY` for web-form tickets |
 | Ticket assigned | The new assignee |
@@ -616,9 +616,22 @@ Before overwriting anything, the script saves a **safety snapshot** of the curre
 
 ---
 
+## Contacts and projects (renamed tables)
+
+Contacts used to be called customers and projects groups. On the first start of this version the app renames the tables and columns itself (`customers` → `contacts`, `groups` → `projects`, `customer_groups` → `contact_projects`, `customer_emails` → `contact_emails`, `employee_groups` → `employee_projects`, the columns `customer_id` → `contact_id`, `group_id` → `project_id`, `is_customer_visible` → `is_contact_visible`, `is_customer_reply` → `is_contact_reply`, and the kinds of history events). Nothing is lost and nothing needs to be done, but:
+
+- **Back up the database first** (`backup.sh`). The rename cannot be undone by the app; to go back, restore the backup and run the old version.
+- **Database servers:** MariaDB 10.5.2 or newer, or MySQL 8.0 or newer, is needed to rename columns; the app stops with a message on an older server. Tables of other applications in a shared database (such as MantisBT) are not touched. This has been tried on SQLite, MariaDB 11.8 and PostgreSQL 16, each with a table prefix.
+- A backup taken before the rename can be restored into this version; the rename runs again at the next start.
+- **Addresses:** `/customer/…` is now `/contact/…`, `/manager/customers` is `/manager/contacts`, `/manager/groups/…` is `/manager/projects/…`. The old ones redirect, so links in earlier mails and bookmarks keep working (`/status/<token>` did not change).
+- **Settings:** `CUSTOMER_AUTO_MAILS` and `INBOUND_CUSTOMERS_ONLY` are now `CONTACT_AUTO_MAILS` and `INBOUND_CONTACTS_ONLY`. The old names still work; an existing `.env` needs no change.
+- Contacts have to log in once more after the update (the name of their session entry changed).
+
+---
+
 ## Migrating an existing database
 
-The app creates missing tables and adds the newest columns itself on startup. Only a database from the first months of Taskify (before the satisfaction rating of tickets existed) lacks columns that the app does not add on its own: for such a database run those statements of the following list whose columns or tables are still missing, **before** the first start of a new version. A fresh install or any more recent database needs none of them. The statements are written for SQLite; on a database server adapt the types.
+The app creates missing tables and adds the newest columns itself on startup. Only a database from the first months of Taskify (before the satisfaction rating of tickets existed) lacks columns that the app does not add on its own: for such a database run those statements of the following list whose columns or tables are still missing, **before** the first start of a new version. A fresh install or any more recent database needs none of them. The statements are written for SQLite and use the table names of that time (`customers`, `groups`); the app renames them at its first start (see above). On a database server adapt the types.
 
 ```sql
 -- Added in the initial multi-feature release
@@ -688,7 +701,7 @@ CREATE TABLE IF NOT EXISTS ticket_watches (
     UNIQUE (ticket_id, employee_id)
 );
 
--- Added later: projects (stored as "groups" internally) and per-ticket project assignment
+-- Added later: projects (these tables were called groups; the app renames them, see above)
 CREATE TABLE IF NOT EXISTS groups (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     name       VARCHAR(120) UNIQUE NOT NULL,
@@ -773,7 +786,7 @@ After=network.target
 
 [Service]
 User=taskify
-Group=taskify
+Project=taskify
 WorkingDirectory=/opt/taskify
 EnvironmentFile=/opt/taskify/.env
 ExecStart=/opt/taskify/.venv/bin/gunicorn \
