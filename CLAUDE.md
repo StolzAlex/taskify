@@ -4,6 +4,7 @@ Support ticket system: Flask, SQLAlchemy, Jinja2 templates, Bootstrap, no build 
 
 ## Rules that always apply
 
+- **Plan carefully and check back before anything big.** Think a change through first: read the code it touches, name what could break and how you will check it. Make small, targeted changes. Do not make massive changes or overhauls on your own initiative (renaming across many files, restructuring modules, rewriting a page, changing the database schema or stored data, replacing a library, deleting features, changes to production or deploy). For those, put the plan to the user first (what, why, risks, how to test and undo it) and wait for the answer; the same when the request is vague or the scope grows while you work. A user's wish for the goal is not yet approval of a large way to reach it.
 - **Verify every change before reporting it done.** Run the tests and one pass through the changed function; report failures with their output.
 - **Never test against the real database or upload folder.** Use a throwaway database and upload directory (see `docs/claude/testing.md`). The app creates tables and writes files on import.
 - **New features get a check in the admin self-tests** (`selftests.py`), next to similar ones. Details in `docs/claude/testing.md`.
