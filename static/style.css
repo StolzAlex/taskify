@@ -1623,3 +1623,14 @@ tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 .w-3rem   { width: 3rem; }
 .minh-120 { min-height: 120px; }
 .minh-180 { min-height: 180px; }
+.minh-100 { min-height: 100px; }
+.tiny-caps { font-size: .7rem; letter-spacing: .04em; }
+/* @mention list, fixed so it works above any editor on the page */
+#mention-dropdown {
+  display: none; position: fixed; z-index: 1055; min-width: 180px;
+  max-height: 200px; overflow-y: auto;
+  background: var(--bs-body-bg); border: 1px solid var(--bs-border-color);
+  border-radius: 0.375rem; box-shadow: 0 4px 12px rgba(0,0,0,.15);
+}
+/* GitHub search results; ticket.js shows and hides it */
+#ghDropdown { display: none; max-height: 320px; overflow-y: auto; }

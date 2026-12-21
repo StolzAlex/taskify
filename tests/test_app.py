@@ -642,8 +642,7 @@ class SeparationTest(unittest.TestCase):
     STATIC = Path(__file__).resolve().parent.parent / 'static'
     # Mail programs ignore external style sheets: these stay inline
     KEEP_INLINE = {'mail/layout.html'}
-    PENDING = {'admin/employees.html', 'admin/mantis_sync.html', 'manager/contacts.html',
-               'ticket.html'}
+    PENDING = {'admin/employees.html', 'admin/mantis_sync.html', 'manager/contacts.html'}
     SCRIPT = re.compile(r'<script\b(?![^>]*\bsrc=)(?![^>]*type="application/json")[^>]*>', re.I)
     OTHER = (re.compile(r'<style\b', re.I), re.compile(r'\sstyle\s*=\s*["\']', re.I),
              re.compile(r'\son[a-z]{3,}\s*=\s*["\']', re.I), re.compile(r'javascript:', re.I))
@@ -740,6 +739,41 @@ class SeparationTest(unittest.TestCase):
             app.config['AI_ENABLED'] = True
             with app.app_context():
                 taskify._hard_delete_ticket(db.session.query(Ticket).filter_by(token=token).one().id)
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
+
+    def test_ticket_page_hands_its_data_to_the_script(self):
+        """The staff ticket page: addresses, texts and the draft key arrive in #pageData."""
+        app.config.update(AI_ENABLED=True, PUBLIC_TICKETS=True)
+        with app.app_context():
+            admin = Employee(username='sep-admin2', email='sep-admin2@example.invalid',
+                             is_admin=True, ai_enabled=True)
+            admin.set_password('x' * 12)
+            ticket = Ticket(submitter_email='sep2@example.invalid', subject='Sep2', body='<p>x</p>')
+            db.session.add_all([admin, ticket])
+            db.session.commit()
+            admin_id, ticket_id = admin.id, ticket.id
+        try:
+            c = app.test_client()
+            with c.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            data = self.json_blocks(c.get(f'/tickets/{ticket_id}').get_data(as_text=True))['pageData']
+            self.assertEqual(set(data), {'placeholder', 'draftKey', 'ticketId', 'githubTexts',
+                                         'ai', 'aiTexts'})
+            self.assertEqual(data['ticketId'], ticket_id)
+            self.assertEqual(set(data['githubTexts']), {'searching', 'noResults', 'failed', 'selectRepo'})
+            self.assertEqual(set(data['ai']), {'urls', 'texts', 'summaryActions'})
+            self.assertEqual(set(data['ai']['urls']),
+                             {'reply', 'summary', 'repo', 'project', 'github', 'title'})
+            self.assertIn('reply', data['ai']['summaryActions'])
+            self.assertEqual(set(data['ai']['summaryActions']),   # an open, unassigned ticket
+                             {'reply', 'in_progress', 'resolve', 'close', 'take'})
+            app.config['AI_ENABLED'] = False
+            self.assertIsNone(self.json_blocks(c.get(f'/tickets/{ticket_id}').get_data(as_text=True))['pageData']['ai'])
+        finally:
+            app.config['AI_ENABLED'] = True
+            with app.app_context():
+                taskify._hard_delete_ticket(ticket_id)
                 db.session.delete(db.session.get(Employee, admin_id))
                 db.session.commit()
 
