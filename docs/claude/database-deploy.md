@@ -26,7 +26,7 @@ Admin page `/admin/mantis-sync`: preview, then import. Roles map from Mantis lev
 
 ## Deploy (`./deploy.sh`)
 
-Run it only after `python -m unittest` and a real run of the change have succeeded.
+Run it only from an up-to-date `main` after the pull request is merged and `python -m unittest` and a real run of the change have succeeded. It deploys the checked-out working tree, so confirm `git branch --show-current` is `main` and `git status` is clean; never deploy a feature branch.
 
 1. `rsync -az --delete` of the project to `/opt/taskify` (files that are not in the project folder are removed on the server, except the excluded ones).
 2. On the server: stale HTML in the root is removed, packages updated, Ollama set up unless Bedrock, gunicorn timeout ensured, service enabled and restarted; it must report `active`.
