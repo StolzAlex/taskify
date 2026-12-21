@@ -4,7 +4,7 @@ Read this before changing anything the user can see.
 
 ## Texts
 
-- Wording: *Contact* and *Project* in anything visible (not "customer", "group", "publisher"). Code names stay as they are for now (`CLAUDE.md`).
+- Wording: *Contact* and *Project* in anything visible (not "customer", "group", "publisher"); code and database use the same words.
 - Python: `_('text')` from `flask_babel` (`_l` for lazy strings at module level). Templates: `{{ _('text') }}`. Use named placeholders (`%(name)s`), never string concatenation, so that both languages can reorder.
 - Languages: `en` and `de`. English is the source text, but **both** catalogues must contain every entry.
 
@@ -21,7 +21,7 @@ The compiled `.mo` files are committed and used in production. Check afterwards 
 
 ## Manuals
 
-`docs/manual-employee.md`, `manual-manager.md`, `manual-admin.md`, `manual-customers.md` (the contact guide), each with a `.de.md` twin, are rendered on `/help` and `/customer/help` according to the role (an admin previewing a role sees that role's manual). The list is `MANUALS` in `app.py`.
+`docs/manual-employee.md`, `manual-manager.md`, `manual-admin.md`, `manual-contacts.md` (the contact guide), each with a `.de.md` twin, are rendered on `/help` and `/contact/help` according to the role (an admin previewing a role sees that role's manual). The list is `MANUALS` in `app.py`.
 
 Change the English and German manual together, in the same wording style: second person, short sections, features described from the user's side. A new feature that changes behaviour belongs in the manual of the role that uses it, and in `README.md` if it adds a setting or a command (also `.env.example`).
 

@@ -20,9 +20,9 @@
           <a href="{{ url_for('submit') }}" class="btn btn-primary">
             <i class="bi bi-plus-lg me-1"></i>{{ _('Submit a new ticket') }}
           </a>
-          {% if not current_customer %}
-          <a href="{{ url_for('customer_login') }}" class="btn btn-outline-secondary">
-            <i class="bi bi-person-badge me-1"></i>{{ _('Log in to your customer account') }}
+          {% if not current_contact %}
+          <a href="{{ url_for('contact_login') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-person-badge me-1"></i>{{ _('Log in to your contact account') }}
           </a>
           {% endif %}
         </div>

@@ -47,13 +47,13 @@
           </select>
         </div>
 
-        {% if groups %}
+        {% if projects %}
         <div class="col-sm-6 col-md-3">
           <label class="form-label small text-muted mb-1">{{ _('Project') }}</label>
-          <select name="group" class="form-select form-select-sm">
+          <select name="project" class="form-select form-select-sm">
             <option value="">{{ _('All projects') }}</option>
-            {% for grp in groups %}
-            <option value="{{ grp.name }}" {{ 'selected' if group_filter == grp.name }}>
+            {% for grp in projects %}
+            <option value="{{ grp.name }}" {{ 'selected' if project_filter == grp.name }}>
               {{ grp.name }}
             </option>
             {% endfor %}
@@ -122,22 +122,22 @@
           <td class="text-muted small text-center">{{ ticket.id }}</td>
           <td>
             <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}" class="text-decoration-none fw-semibold">
-              {% if ticket.is_internal %}<i class="bi bi-lock-fill internal-lock me-1" title="{{ _('Internal ticket: customers neither see it nor get e-mails about it') }}"></i>{% endif %}{{ ticket.internal_title or ticket.subject }}
+              {% if ticket.is_internal %}<i class="bi bi-lock-fill internal-lock me-1" title="{{ _('Internal ticket: contacts neither see it nor get e-mails about it') }}"></i>{% endif %}{{ ticket.internal_title or ticket.subject }}
             </a>
             {% if ticket.internal_title and ticket.internal_title != ticket.subject %}
             <div class="small text-muted">{{ ticket.subject }}</div>
             {% endif %}
-            {% if ticket.group %}
+            {% if ticket.project %}
             <span class="badge bg-light text-dark border ms-1">
-              <i class="bi bi-folder me-1"></i>{{ ticket.group.name }}
+              <i class="bi bi-folder me-1"></i>{{ ticket.project.name }}
             </span>
             {% endif %}
           </td>
           <td class="small">
-            {% set cust = customer_map.get(ticket.submitter_email.lower()) %}
+            {% set cust = contact_map.get(ticket.submitter_email.lower()) %}
             {% if cust %}
               <div class="fw-semibold text-dark">{{ cust.name }}</div>
-              {% for grp in cust.groups %}
+              {% for grp in cust.projects %}
               <span class="badge bg-secondary me-1">{{ grp.name }}</span>
               {% endfor %}
               <div class="text-muted">{{ ticket.submitter_email }}</div>
@@ -173,19 +173,19 @@
     <nav>
       <ul class="pagination pagination-sm mb-0">
         <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
-          <a class="page-link" href="{{ url_for('search', q=q, status=status_filter, date_from=date_from, date_to=date_to, assignee=assignee_id, group=group_filter, page=pagination.prev_num) }}">‹</a>
+          <a class="page-link" href="{{ url_for('search', q=q, status=status_filter, date_from=date_from, date_to=date_to, assignee=assignee_id, project=project_filter, page=pagination.prev_num) }}">‹</a>
         </li>
         {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
           {% if p %}
           <li class="page-item {{ 'active' if p == pagination.page }}">
-            <a class="page-link" href="{{ url_for('search', q=q, status=status_filter, date_from=date_from, date_to=date_to, assignee=assignee_id, group=group_filter, page=p) }}">{{ p }}</a>
+            <a class="page-link" href="{{ url_for('search', q=q, status=status_filter, date_from=date_from, date_to=date_to, assignee=assignee_id, project=project_filter, page=p) }}">{{ p }}</a>
           </li>
           {% else %}
           <li class="page-item disabled"><span class="page-link">…</span></li>
           {% endif %}
         {% endfor %}
         <li class="page-item {{ 'disabled' if not pagination.has_next }}">
-          <a class="page-link" href="{{ url_for('search', q=q, status=status_filter, date_from=date_from, date_to=date_to, assignee=assignee_id, group=group_filter, page=pagination.next_num) }}">›</a>
+          <a class="page-link" href="{{ url_for('search', q=q, status=status_filter, date_from=date_from, date_to=date_to, assignee=assignee_id, project=project_filter, page=pagination.next_num) }}">›</a>
         </li>
       </ul>
     </nav>

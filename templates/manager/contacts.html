@@ -1,16 +1,16 @@
 {% extends 'base.html' %}
-{% block title %}{{ _('Customers') }} – {{ app_name }}{% endblock %}
+{% block title %}{{ _('Contacts') }} – {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">{{ _('Customers') }}</h1>
+  <h1 class="h3 mb-0">{{ _('Contacts') }}</h1>
 </div>
 
 <div class="row g-4">
-  <!-- Create customer form -->
+  <!-- Create contact form -->
   <div class="col-lg-4">
     <div class="card shadow-sm">
-      <div class="card-header"><h6 class="mb-0">{{ _('Create Customer') }}</h6></div>
+      <div class="card-header"><h6 class="mb-0">{{ _('Create Contact') }}</h6></div>
       <div class="card-body">
         <form method="post">
           <div class="mb-3">
@@ -31,11 +31,11 @@
           <div class="mb-3">
             <label class="form-label small fw-semibold">{{ _('Projects') }}
               <i class="bi bi-info-circle text-muted ms-1" data-bs-toggle="tooltip"
-                 data-bs-title="{{ _('Projects organise customers by company or team and can be used to filter tickets on the dashboard.') }}"></i>
+                 data-bs-title="{{ _('Projects organise contacts by company or team and can be used to filter tickets on the dashboard.') }}"></i>
             </label>
-            {% if all_groups %}
-            <select multiple class="form-select form-select-sm mb-1" name="group_ids" size="3">
-              {% for grp in all_groups %}
+            {% if all_projects %}
+            <select multiple class="form-select form-select-sm mb-1" name="project_ids" size="3">
+              {% for grp in all_projects %}
               <option value="{{ grp.id }}">{{ grp.name }}</option>
               {% endfor %}
             </select>
@@ -52,19 +52,19 @@
     </div>
   </div>
 
-  <!-- Customer list -->
+  <!-- Contact list -->
   <div class="col-lg-8">
     <div class="card shadow-sm">
-      <div class="card-header"><h6 class="mb-0">{{ _('All Customers') }}</h6></div>
+      <div class="card-header"><h6 class="mb-0">{{ _('All Contacts') }}</h6></div>
       <div class="card-body p-0">
-        {% if customers %}
+        {% if contacts %}
         <div class="table-responsive">
-        <table class="table table-hover table-sm align-middle mb-0" id="customerTable">
+        <table class="table table-hover table-sm align-middle mb-0" id="contactTable">
           <thead class="table-light">
             <tr>
                             <th style="width:36px">
-                <input type="checkbox" class="form-check-input" id="chkAllCustomers"
-                       onchange="toggleAll('chkCustomer', this.checked)">
+                <input type="checkbox" class="form-check-input" id="chkAllContacts"
+                       onchange="toggleAll('chkContact', this.checked)">
               </th>
               <th>{{ _('Name') }}</th>
               <th>{{ _('Email') }}</th>
@@ -76,19 +76,19 @@
             </tr>
           </thead>
           <tbody>
-            {% for cust in customers %}
+            {% for cust in contacts %}
             <tr class="{{ 'table-danger' if not cust.is_active else '' }}">
                             <td>
-                <input type="checkbox" class="form-check-input chkCustomer"
-                       name="chkCustomer" value="{{ cust.id }}"
+                <input type="checkbox" class="form-check-input chkContact"
+                       name="chkContact" value="{{ cust.id }}"
                        {% if cust.can_be_invited %}data-uninvited{% endif %}
-                       onchange="updateBulkBtn('chkCustomer', 'btnDeleteCustomers')">
+                       onchange="updateBulkBtn('chkContact', 'btnDeleteContacts')">
               </td>
               <td class="fw-semibold">{{ cust.name }}</td>
               <td class="text-muted small">{{ cust.email }}{% for row in cust.other_emails %}<div class="text-muted small">{{ row.email }}</div>{% endfor %}</td>
               <td class="small">
-                {% if cust.groups %}
-                  {% for grp in cust.groups %}
+                {% if cust.projects %}
+                  {% for grp in cust.projects %}
                   <span class="badge bg-secondary me-1">{{ grp.name }}</span>
                   {% endfor %}
                 {% else %}
@@ -113,19 +113,19 @@
                 {{ cust.created_by.username if cust.created_by else '—' }}
               </td>
               <td class="text-nowrap">
-                <button type="button" class="btn btn-sm btn-outline-secondary edit-customer-btn"
-                        data-action="{{ url_for('edit_customer', cust_id=cust.id) }}"
-                        data-reset-url="{{ url_for('send_reset_customer', cust_id=cust.id) }}"
+                <button type="button" class="btn btn-sm btn-outline-secondary edit-contact-btn"
+                        data-action="{{ url_for('edit_contact', cust_id=cust.id) }}"
+                        data-reset-url="{{ url_for('send_reset_contact', cust_id=cust.id) }}"
                         data-name="{{ cust.name|e }}"
                         data-email="{{ cust.email|e }}"
                         data-other-emails="{{ cust.other_emails|map(attribute='email')|join('\n') }}"
-                        data-group-ids="{{ cust.groups|map(attribute='id')|list|tojson }}"
+                        data-project-ids="{{ cust.projects|map(attribute='id')|list|tojson }}"
                         aria-label="{{ _('Edit %(name)s', name=cust.name) }}"
                         title="{{ _('Edit') }}">
                   <i class="bi bi-pencil"></i>
                 </button>
                 <form method="post"
-                      action="{{ url_for('toggle_customer', cust_id=cust.id) }}"
+                      action="{{ url_for('toggle_contact', cust_id=cust.id) }}"
                       class="d-inline"
                       onsubmit="return confirm({{ (_('Deactivate %(name)s? They will not be able to log in.', name=cust.name) if cust.is_active else _('Activate %(name)s? This will restore their login access.', name=cust.name))|js_attr }})">
                   <button type="submit"
@@ -138,7 +138,7 @@
                   </button>
                 </form>
                 <form method="post"
-                      action="{{ url_for('delete_customer', cust_id=cust.id) }}"
+                      action="{{ url_for('delete_contact', cust_id=cust.id) }}"
                       class="d-inline"
                       onsubmit="return confirm({{ (_('Permanently delete %(name)s? This cannot be undone.', name=cust.name))|js_attr }})">
                   <button type="submit" class="btn btn-sm btn-outline-danger ms-1"
@@ -155,25 +155,25 @@
         {% else %}
         <div class="card-body text-center text-muted py-5">
           <i class="bi bi-people fs-2 d-block mb-2 opacity-50"></i>
-          {{ _('No customers yet.') }}
+          {{ _('No contacts yet.') }}
         </div>
         {% endif %}
       </div>
-      {% if customers %}
+      {% if contacts %}
       <div class="card-footer d-flex flex-wrap justify-content-end gap-2 py-2">
-        {% if customers|selectattr('can_be_invited')|list %}
+        {% if contacts|selectattr('can_be_invited')|list %}
         <button type="button" class="btn btn-sm btn-link me-auto px-0" id="btnPickUninvited">
-          {{ _('Select customers not yet invited') }}
+          {{ _('Select contacts not yet invited') }}
         </button>
         {% endif %}
-        <form method="post" action="{{ url_for('invite_customers') }}" id="inviteForm">
-          <button type="submit" class="btn btn-sm btn-outline-primary" id="btnInviteCustomers" disabled>
+        <form method="post" action="{{ url_for('invite_contacts') }}" id="inviteForm">
+          <button type="submit" class="btn btn-sm btn-outline-primary" id="btnInviteContacts" disabled>
             <i class="bi bi-envelope me-1"></i>{{ _('Invite selected') }}
           </button>
         </form>
         {% if current_user.is_admin %}
-        <button type="button" class="btn btn-sm btn-outline-danger" id="btnDeleteCustomers"
-                disabled data-bs-toggle="modal" data-bs-target="#bulkDeleteCustomerModal">
+        <button type="button" class="btn btn-sm btn-outline-danger" id="btnDeleteContacts"
+                disabled data-bs-toggle="modal" data-bs-target="#bulkDeleteContactModal">
           <i class="bi bi-trash me-1"></i>{{ _('Delete selected') }}
         </button>
         {% endif %}
@@ -189,18 +189,18 @@
     <div class="card shadow-sm">
       <div class="card-header d-flex justify-content-between align-items-center gap-2">
         <h6 class="mb-0 flex-shrink-0"><i class="bi bi-folder me-1"></i>{{ _('Projects') }}</h6>
-        <form method="post" action="{{ url_for('create_group') }}" class="d-flex gap-2 flex-grow-1 justify-content-end">
+        <form method="post" action="{{ url_for('create_project') }}" class="d-flex gap-2 flex-grow-1 justify-content-end">
           <input type="text" name="name" class="form-control form-control-sm" style="max-width:220px;"
                  placeholder="{{ _('New project name\u2026') }}" required>
           <button type="submit" class="btn btn-sm btn-outline-primary flex-shrink-0">
             <i class="bi bi-plus-lg me-1"></i>{{ _('Add') }}
           </button>
         </form>
-        {% if all_groups %}
+        {% if all_projects %}
         {% set unused_count = namespace(n=0) %}
-        {% for grp in all_groups %}{% if group_ticket_counts[grp.id] == 0 %}{% set unused_count.n = unused_count.n + 1 %}{% endif %}{% endfor %}
+        {% for grp in all_projects %}{% if project_ticket_counts[grp.id] == 0 %}{% set unused_count.n = unused_count.n + 1 %}{% endif %}{% endfor %}
         {% if unused_count.n %}
-        <form method="post" action="{{ url_for('delete_unused_groups') }}" class="flex-shrink-0"
+        <form method="post" action="{{ url_for('delete_unused_projects') }}" class="flex-shrink-0"
               onsubmit="return confirm({{ (_('Delete all %(n)d unused project(s)? This cannot be undone.', n=unused_count.n))|js_attr }})">
           <button type="submit" class="btn btn-sm btn-outline-danger">
             <i class="bi bi-trash me-1"></i>{{ _('Remove All Unused') }} ({{ unused_count.n }})
@@ -209,36 +209,36 @@
         {% endif %}
         {% endif %}
       </div>
-      {% if all_groups %}
+      {% if all_projects %}
       <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
               <th class="ps-3">{{ _('Name') }}</th>
               <th class="text-center">{{ _('Tickets') }}</th>
-              <th class="text-center">{{ _('Customers') }}</th>
-              <th class="text-center" title="{{ _('Whether customers of the project see each other\'s tickets') }}">{{ _('See all tickets') }}</th>
+              <th class="text-center">{{ _('Contacts') }}</th>
+              <th class="text-center" title="{{ _('Whether contacts of the project see each other\'s tickets') }}">{{ _('See all tickets') }}</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {% for grp in all_groups %}
-            {% set ticket_count = group_ticket_counts[grp.id] %}
+            {% for grp in all_projects %}
+            {% set ticket_count = project_ticket_counts[grp.id] %}
             <tr>
               <td class="ps-3 fw-semibold">{{ grp.name }}</td>
               <td class="text-center text-muted small">{{ ticket_count }}</td>
-              <td class="text-center text-muted small">{{ grp.customers | length }}</td>
+              <td class="text-center text-muted small">{{ grp.contacts | length }}</td>
               <td class="text-center">
-                <form method="post" action="{{ url_for('share_group_tickets', group_id=grp.id) }}">
+                <form method="post" action="{{ url_for('share_project_tickets', project_id=grp.id) }}">
                   <input type="hidden" name="shared" value="{{ '0' if grp.shared_tickets else '1' }}">
                   <input type="checkbox" class="form-check-input" {{ 'checked' if grp.shared_tickets }}
                          aria-label="{{ _('See all tickets') }} – {{ grp.name }}"
-                         onclick="if (confirm({{ (_('Customers of \"%(name)s\" then see only their own tickets; watching ends.', name=grp.name) if grp.shared_tickets else _('All customers of \"%(name)s\" then see each other\'s tickets. Continue?', name=grp.name))|js_attr }})) { this.form.submit(); } else { return false; }">
+                         onclick="if (confirm({{ (_('Contacts of \"%(name)s\" then see only their own tickets; watching ends.', name=grp.name) if grp.shared_tickets else _('All contacts of \"%(name)s\" then see each other\'s tickets. Continue?', name=grp.name))|js_attr }})) { this.form.submit(); } else { return false; }">
                 </form>
               </td>
               <td class="text-end pe-3">
                 {% if ticket_count == 0 %}
-                <form method="post" action="{{ url_for('delete_group', group_id=grp.id) }}" class="d-inline"
+                <form method="post" action="{{ url_for('delete_project', project_id=grp.id) }}" class="d-inline"
                       onsubmit="return confirm({{ (_('Delete project \"%(name)s\"? This cannot be undone.', name=grp.name))|js_attr }})">
                   <button type="submit" class="btn btn-sm btn-outline-danger">
                     <i class="bi bi-trash"></i>
@@ -265,24 +265,24 @@
   </div>
 </div>
 
-<!-- Bulk delete customers confirm modal -->
-<div class="modal fade" id="bulkDeleteCustomerModal" tabindex="-1">
+<!-- Bulk delete contacts confirm modal -->
+<div class="modal fade" id="bulkDeleteContactModal" tabindex="-1">
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
         <h6 class="modal-title text-danger">
-          <i class="bi bi-exclamation-triangle me-1"></i>{{ _('Delete selected customers?') }}
+          <i class="bi bi-exclamation-triangle me-1"></i>{{ _('Delete selected contacts?') }}
         </h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <p>{{ _('The following customers will be permanently deleted:') }}</p>
-        <ul id="bulkCustomerList" class="small mb-0"></ul>
+        <p>{{ _('The following contacts will be permanently deleted:') }}</p>
+        <ul id="bulkContactList" class="small mb-0"></ul>
       </div>
       <div class="modal-footer py-2">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
-        <form method="post" action="{{ url_for('admin_customers_delete_bulk') }}" id="bulkCustomerForm">
-          <div id="bulkCustomerInputs"></div>
+        <form method="post" action="{{ url_for('admin_contacts_delete_bulk') }}" id="bulkContactForm">
+          <div id="bulkContactInputs"></div>
           <button type="submit" class="btn btn-danger btn-sm">
             <i class="bi bi-trash me-1"></i>{{ _('Delete') }}
           </button>
@@ -292,12 +292,12 @@
   </div>
 </div>
 
-<!-- Edit Customer Modal -->
+<!-- Edit Contact Modal -->
 <div class="modal fade" id="editUserModal" tabindex="-1">
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header py-2">
-        <h6 class="modal-title" id="editCustomerModalTitle"><i class="bi bi-pencil me-1"></i>{{ _('Edit Customer') }}</h6>
+        <h6 class="modal-title" id="editContactModalTitle"><i class="bi bi-pencil me-1"></i>{{ _('Edit Contact') }}</h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form method="post" id="editUserForm">
@@ -317,9 +317,9 @@
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold">{{ _('Projects') }}</label>
-            {% if all_groups %}
-            <select multiple class="form-select form-select-sm mb-1" name="group_ids" id="editGroupIds" size="3">
-              {% for grp in all_groups %}
+            {% if all_projects %}
+            <select multiple class="form-select form-select-sm mb-1" name="project_ids" id="editProjectIds" size="3">
+              {% for grp in all_projects %}
               <option value="{{ grp.id }}">{{ grp.name }}</option>
               {% endfor %}
             </select>
@@ -334,7 +334,7 @@
       <div class="modal-footer py-2">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
         <button type="submit" form="resetPwForm" class="btn btn-outline-secondary btn-sm"
-                onclick="return confirm({{ (_('Send a password reset link to this customer?'))|js_attr }})">
+                onclick="return confirm({{ (_('Send a password reset link to this contact?'))|js_attr }})">
           <i class="bi bi-envelope me-1"></i>{{ _('Send Reset Link') }}
         </button>
         <button type="submit" form="editUserForm" class="btn btn-primary btn-sm">{{ _('Save') }}</button>
@@ -347,35 +347,35 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='suggest-project.js') }}"></script>
 <script>
-const newSelect = document.querySelector('select[name="group_ids"]:not(#editGroupIds)');
+const newSelect = document.querySelector('select[name="project_ids"]:not(#editProjectIds)');
 suggestProject(newSelect?.form.querySelector('input[name="email"]'), newSelect, {{ domain_projects|tojson }});
 
 function toggleAll(cls, checked) {
   document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = checked; });
-  updateBulkBtn(cls, cls === 'chkCustomer' ? 'btnDeleteCustomers' : 'btnDeleteEmployees');
+  updateBulkBtn(cls, cls === 'chkContact' ? 'btnDeleteContacts' : 'btnDeleteEmployees');
 }
 
 function updateBulkBtn(cls, btnId) {
   var any = !!document.querySelector('.' + cls + ':checked');
   var btn = document.getElementById(btnId);
   if (btn) btn.disabled = !any;
-  var invite = document.getElementById('btnInviteCustomers');
-  if (cls === 'chkCustomer' && invite) invite.disabled = !document.querySelector('.chkCustomer[data-uninvited]:checked');
+  var invite = document.getElementById('btnInviteContacts');
+  if (cls === 'chkContact' && invite) invite.disabled = !document.querySelector('.chkContact[data-uninvited]:checked');
   // Sync header checkbox
   var all  = document.querySelectorAll('.' + cls);
   var chkd = document.querySelectorAll('.' + cls + ':checked');
-  var hdr  = document.getElementById(cls === 'chkCustomer' ? 'chkAllCustomers' : 'chkAllEmployees');
+  var hdr  = document.getElementById(cls === 'chkContact' ? 'chkAllContacts' : 'chkAllEmployees');
   if (hdr) { hdr.checked = all.length && chkd.length === all.length; hdr.indeterminate = chkd.length && chkd.length < all.length; }
 }
 
 document.getElementById('btnPickUninvited')?.addEventListener('click', function() {
-  document.querySelectorAll('.chkCustomer').forEach(function(cb) { cb.checked = cb.hasAttribute('data-uninvited'); });
-  updateBulkBtn('chkCustomer', 'btnDeleteCustomers');
+  document.querySelectorAll('.chkContact').forEach(function(cb) { cb.checked = cb.hasAttribute('data-uninvited'); });
+  updateBulkBtn('chkContact', 'btnDeleteContacts');
 });
 
 document.getElementById('inviteForm')?.addEventListener('submit', function(event) {
-  var chosen = document.querySelectorAll('.chkCustomer[data-uninvited]:checked');
-  var question = {{ _('Send a link to set the password to the selected customers not yet invited? Number: ')|tojson }};
+  var chosen = document.querySelectorAll('.chkContact[data-uninvited]:checked');
+  var question = {{ _('Send a link to set the password to the selected contacts not yet invited? Number: ')|tojson }};
   if (!confirm(question + chosen.length)) { event.preventDefault(); return; }
   this.querySelectorAll('input[name=ids]').forEach(function(i) { i.remove(); });
   chosen.forEach(function(cb) {
@@ -385,12 +385,12 @@ document.getElementById('inviteForm')?.addEventListener('submit', function(event
   }, this);
 });
 
-document.getElementById('bulkDeleteCustomerModal') && document.getElementById('bulkDeleteCustomerModal').addEventListener('show.bs.modal', function() {
-  var list   = document.getElementById('bulkCustomerList');
-  var inputs = document.getElementById('bulkCustomerInputs');
+document.getElementById('bulkDeleteContactModal') && document.getElementById('bulkDeleteContactModal').addEventListener('show.bs.modal', function() {
+  var list   = document.getElementById('bulkContactList');
+  var inputs = document.getElementById('bulkContactInputs');
   list.innerHTML = '';
   inputs.innerHTML = '';
-  document.querySelectorAll('.chkCustomer:checked').forEach(function(cb) {
+  document.querySelectorAll('.chkContact:checked').forEach(function(cb) {
     var row  = cb.closest('tr');
     var name = row.cells[1].textContent.trim();
     var li   = document.createElement('li'); li.textContent = name; list.appendChild(li);
@@ -400,22 +400,22 @@ document.getElementById('bulkDeleteCustomerModal') && document.getElementById('b
   });
 });
 
-document.querySelectorAll('.edit-customer-btn').forEach(function(btn) {
+document.querySelectorAll('.edit-contact-btn').forEach(function(btn) {
   btn.addEventListener('click', function() {
-    var groupIds = JSON.parse(this.dataset.groupIds || '[]');
+    var projectIds = JSON.parse(this.dataset.projectIds || '[]');
     var modalEl  = document.getElementById('editUserModal');
     document.getElementById('editUserForm').action = this.dataset.action;
     document.getElementById('resetPwForm').action = this.dataset.resetUrl;
-    document.getElementById('editCustomerModalTitle').innerHTML =
+    document.getElementById('editContactModalTitle').innerHTML =
       '<i class="bi bi-pencil me-1"></i>';
-  document.getElementById('editCustomerModalTitle').append(this.dataset.name);
+  document.getElementById('editContactModalTitle').append(this.dataset.name);
     document.getElementById('editName').value  = this.dataset.name;
     document.getElementById('editEmail').value = this.dataset.email;
     document.getElementById('editOtherEmails').value = this.dataset.otherEmails;
-    var sel = document.getElementById('editGroupIds');
+    var sel = document.getElementById('editProjectIds');
     if (sel) {
       for (var i = 0; i < sel.options.length; i++) {
-        sel.options[i].selected = groupIds.includes(parseInt(sel.options[i].value));
+        sel.options[i].selected = projectIds.includes(parseInt(sel.options[i].value));
       }
     }
     var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);

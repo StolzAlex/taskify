@@ -2,9 +2,9 @@
 {% block title %}{{ _('Mail Domains') }} – {{ app_name }}{% endblock %}
 {% block content %}
 <h1 class="h3 mb-3">{{ _('Mail Domains') }}</h1>
-<p class="text-muted">{{ _('Mails from these domains open tickets, even if the sender has no customer account. Subdomains have to be listed separately. Do not list public providers such as gmail.com.') }}</p>
+<p class="text-muted">{{ _('Mails from these domains open tickets, even if the sender has no contact account. Subdomains have to be listed separately. Do not list public providers such as gmail.com.') }}</p>
 {% if not active %}
-<div class="alert alert-warning">{{ _('Mails from every sender are accepted at the moment, so the list only decides the project. Set INBOUND_CUSTOMERS_ONLY=true to restrict them.') }}</div>
+<div class="alert alert-warning">{{ _('Mails from every sender are accepted at the moment, so the list only decides the project. Set INBOUND_CONTACTS_ONLY=true to restrict them.') }}</div>
 {% endif %}
 
 <div class="card shadow-sm mb-4">
@@ -19,7 +19,7 @@
   </div>
 </div>
 
-<p class="text-muted">{{ _('With a project, mails from senders of the domain who are in no project yet go into it. Customers who see all tickets of that project can read them.') }}</p>
+<p class="text-muted">{{ _('With a project, mails from senders of the domain who are in no project yet go into it. Contacts who see all tickets of that project can read them.') }}</p>
 <div class="card shadow-sm">
   <ul class="list-group list-group-flush">
     {% for row in domains %}
@@ -27,11 +27,11 @@
       <span class="font-monospace me-auto">@{{ row.domain }}</span>
       <form method="post" action="{{ url_for('admin_mail_domain_project') }}">
         <input type="hidden" name="domain" value="{{ row.domain }}">
-        <select class="form-select form-select-sm" name="group_id" onchange="this.form.submit()"
+        <select class="form-select form-select-sm" name="project_id" onchange="this.form.submit()"
                 aria-label="{{ _('Project') }} @{{ row.domain }}">
           <option value="">— {{ _('No project') }} —</option>
-          {% for grp in all_groups %}
-          <option value="{{ grp.id }}" {{ 'selected' if row.group_id == grp.id }}>{{ grp.name }}</option>
+          {% for grp in all_projects %}
+          <option value="{{ grp.id }}" {{ 'selected' if row.project_id == grp.id }}>{{ grp.name }}</option>
           {% endfor %}
         </select>
       </form>

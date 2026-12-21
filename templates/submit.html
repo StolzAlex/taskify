@@ -21,17 +21,17 @@
       <div class="card-body p-4">
         {% include '_draft_notice.html' %}
         <form method="post" novalidate id="submitForm" class="submit-form">
-          {% set prefill_email = current_user.email if current_user.is_authenticated else (current_customer.email if current_customer else '') %}
+          {% set prefill_email = current_user.email if current_user.is_authenticated else (current_contact.email if current_contact else '') %}
           <div class="row g-3 mb-3">
           {% if staff %}
           <div class="col-md">
             <label for="on_behalf" class="form-label fw-semibold">{{ _('On behalf of') }}</label>
-            <input type="email" class="form-control" id="on_behalf" name="on_behalf" list="customerList"
-                   autocomplete="off" placeholder="{{ _('Customer or e-mail address; empty: myself') }}"
+            <input type="email" class="form-control" id="on_behalf" name="on_behalf" list="contactList"
+                   autocomplete="off" placeholder="{{ _('Contact or e-mail address; empty: myself') }}"
                    value="{{ request.form.on_behalf or '' }}">
-            <datalist id="customerList">
-              {% for c in customers %}
-              <option value="{{ c.email }}" data-project="{{ c.groups[0].id if c.groups|length == 1 }}">{{ c.name }}</option>
+            <datalist id="contactList">
+              {% for c in contacts %}
+              <option value="{{ c.email }}" data-project="{{ c.projects[0].id if c.projects|length == 1 }}">{{ c.name }}</option>
               {% endfor %}
             </datalist>
             <div class="form-text">{{ _('This person becomes the submitter. It does not assign the ticket.') }}</div>
@@ -47,11 +47,11 @@
           {% endif %}
           {% if all_projects %}
           <div class="col-md-5">
-            <label for="group_id" class="form-label fw-semibold">{{ _('Project') }}</label>
-            <select class="form-select" id="group_id" name="group_id">
+            <label for="project_id" class="form-label fw-semibold">{{ _('Project') }}</label>
+            <select class="form-select" id="project_id" name="project_id">
               <option value="">— {{ _('No project') }} —</option>
               {% for grp in all_projects %}
-              <option value="{{ grp.id }}" {{ 'selected' if request.form.group_id == grp.id|string }}>
+              <option value="{{ grp.id }}" {{ 'selected' if request.form.project_id == grp.id|string }}>
                 {{ grp.name }}
               </option>
               {% endfor %}
@@ -78,15 +78,15 @@
                 <optgroup label="{{ _('Employees') }}">
                   {% for e in employees %}<option value="e:{{ e.id }}" {{ 'disabled' if 'e:%d' % e.id in picked }}>{{ e.username }}</option>{% endfor %}
                 </optgroup>
-                <optgroup label="{{ _('Customers') }}" id="watcherCustomers">
-                  {% for c in customers %}<option value="c:{{ c.id }}" {{ 'disabled' if 'c:%d' % c.id in picked }}>{{ c.name }}</option>{% endfor %}
+                <optgroup label="{{ _('Contacts') }}" id="watcherContacts">
+                  {% for c in contacts %}<option value="c:{{ c.id }}" {{ 'disabled' if 'c:%d' % c.id in picked }}>{{ c.name }}</option>{% endfor %}
                 </optgroup>
               </select>
               <div id="watcherChips" class="d-flex flex-wrap gap-2 mt-2">
                 {% for e in employees if 'e:%d' % e.id in picked %}
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-value="e:{{ e.id }}">{{ e.username }} <i class="bi bi-x-lg ms-1"></i><input type="hidden" name="watchers" value="e:{{ e.id }}"></button>
                 {% endfor %}
-                {% for c in customers if 'c:%d' % c.id in picked %}
+                {% for c in contacts if 'c:%d' % c.id in picked %}
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-value="c:{{ c.id }}">{{ c.name }} <i class="bi bi-x-lg ms-1"></i><input type="hidden" name="watchers" value="c:{{ c.id }}"></button>
                 {% endfor %}
               </div>
@@ -118,12 +118,12 @@
             <div class="form-check">
               <input type="checkbox" class="form-check-input" id="internal" name="internal" value="1"
                      {{ 'checked' if request.form.internal }}>
-              <label class="form-check-label" for="internal"><i class="bi bi-lock me-1"></i>{{ _('Internal: customers do not see it') }}</label>
+              <label class="form-check-label" for="internal"><i class="bi bi-lock me-1"></i>{{ _('Internal: contacts do not see it') }}</label>
             </div>
             <div class="form-check d-none" id="notifyBox">
               <input type="checkbox" class="form-check-input" id="notify" name="notify" value="1"
                      {{ 'checked' if request.method == 'GET' or request.form.notify }}>
-              <label class="form-check-label" for="notify">{{ _('Tell the customer by e-mail') }}</label>
+              <label class="form-check-label" for="notify">{{ _('Tell the contact by e-mail') }}</label>
             </div>
           </div>
           {% endif %}
@@ -188,7 +188,7 @@
   });
 
   Drafts.attach({
-    key: {{ draft_key('new')|tojson }}, quill: quill, fields: ['email', 'on_behalf', 'subject', 'group_id', 'assignee_id'],
+    key: {{ draft_key('new')|tojson }}, quill: quill, fields: ['email', 'on_behalf', 'subject', 'project_id', 'assignee_id'],
     form: document.getElementById('submitForm'),
     notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
   });
@@ -223,16 +223,16 @@
       pick.value = '';
     });
     chips.addEventListener('click', e => { const chip = e.target.closest('[data-value]'); if (chip) remove(chip); });
-    // Customers never see an internal ticket
-    const noCustomers = () => {
-      document.getElementById('watcherCustomers').disabled = internal.checked;
+    // Contacts never see an internal ticket
+    const noContacts = () => {
+      document.getElementById('watcherContacts').disabled = internal.checked;
       if (internal.checked) chips.querySelectorAll('[data-value^="c:"]').forEach(remove);
     };
-    internal.addEventListener('change', noCustomers);
-    noCustomers();
+    internal.addEventListener('change', noContacts);
+    noContacts();
     update();
-    suggestProject(forWhom, document.getElementById('group_id'), {{ domain_projects|default({})|tojson }},
-      address => Array.from(document.querySelectorAll('#customerList option'))
+    suggestProject(forWhom, document.getElementById('project_id'), {{ domain_projects|default({})|tojson }},
+      address => Array.from(document.querySelectorAll('#contactList option'))
         .find(o => o.value.toLowerCase() === address)?.dataset.project);
   }
 </script>

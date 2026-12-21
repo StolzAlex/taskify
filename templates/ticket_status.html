@@ -20,7 +20,7 @@
       <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0">{{ ticket.subject }}</h5>
         {% if can_watch %}
-        <form method="post" action="{{ url_for('customer_watch', token=ticket.token) }}" class="ms-auto me-2">
+        <form method="post" action="{{ url_for('contact_watch', token=ticket.token) }}" class="ms-auto me-2">
           <input type="hidden" name="watch" value="{{ '0' if watching else '1' }}">
           <button type="submit" class="btn btn-sm {{ 'btn-secondary' if watching else 'btn-outline-secondary' }}"
                   title="{{ _('Get an e-mail for every new message') }}">
@@ -39,8 +39,8 @@
       <div class="card-body{{ ' internal-ticket' if ticket.is_internal }}">
         <p class="text-muted small mb-2">
           <i class="bi bi-person me-1"></i>
-          {% if submitter_customer %}
-            <strong>{{ submitter_customer.name }}</strong> &lt;{{ ticket.submitter_email }}&gt;
+          {% if submitter_contact %}
+            <strong>{{ submitter_contact.name }}</strong> &lt;{{ ticket.submitter_email }}&gt;
           {% elif submitter_employee %}
             <strong>{{ submitter_employee.username }}</strong> &lt;{{ ticket.submitter_email }}&gt;
           {% else %}
@@ -52,7 +52,7 @@
         <hr>
         <div class="ticket-body" id="ticketBody">{{ ticket.body|clean_html|mail_view(expanded=true)|mail_links }}</div>
         {% if may_edit %}
-          {% set edit_url = url_for('customer_edit', token=ticket.token) %}
+          {% set edit_url = url_for('contact_edit', token=ticket.token) %}
           {% include '_ticket_edit.html' %}
         {% endif %}
       </div>
@@ -63,14 +63,14 @@
     <h5 class="mb-3">{{ _('Conversation') }}</h5>
     <div class="timeline">
       {% for msg in messages %}
-        {% if msg.is_customer_reply %}
-        <div class="card mb-3 gh-comment gh-from-customer shadow-sm">
+        {% if msg.is_contact_reply %}
+        <div class="card mb-3 gh-comment gh-from-contact shadow-sm">
           <div class="card-body">
             <p class="text-muted small mb-2">
               <i class="bi bi-person me-1"></i><strong>
-                {%- set viewer = current_customer.email|lower if current_customer else ticket.submitter_email|lower -%}
+                {%- set viewer = current_contact.email|lower if current_contact else ticket.submitter_email|lower -%}
                 {%- set author = msg.sender_email or (ticket.submitter_email|lower if is_submitter else none) -%}
-                {{ _('You') if author == viewer or (current_customer and current_customer.owns(author)) else (sender_name(author) if author else _('Customer')) }}</strong>
+                {{ _('You') if author == viewer or (current_contact and current_contact.owns(author)) else (sender_name(author) if author else _('Contact')) }}</strong>
               &nbsp;&middot;&nbsp;
               <i class="bi bi-clock me-1"></i>{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}
             </p>
@@ -81,8 +81,8 @@
               {% for att in msg_attachments %}
               <span class="me-3 small">
                 <i class="bi bi-file-earmark me-1 text-muted"></i>
-                {% if current_customer and (watching or current_customer.owns(ticket.submitter_email)) %}
-                <a href="{{ url_for('serve_attachment_customer', ticket_id=ticket.id, filename=att.filename) }}" target="_blank" rel="noopener">
+                {% if current_contact and (watching or current_contact.owns(ticket.submitter_email)) %}
+                <a href="{{ url_for('serve_attachment_contact', ticket_id=ticket.id, filename=att.filename) }}" target="_blank" rel="noopener">
                   {{ att.original_filename }}
                 </a>
                 {% else %}
@@ -104,14 +104,14 @@
               <i class="bi bi-clock me-1"></i>{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}
             </p>
             <div class="message-body">{{ msg.body|clean_html|mail_view|mail_links }}</div>
-            {% if current_customer and (watching or current_customer.owns(ticket.submitter_email)) %}
+            {% if current_contact and (watching or current_contact.owns(ticket.submitter_email)) %}
               {% set msg_attachments = msg.attachments.all() %}
               {% if msg_attachments %}
               <div class="mt-2 pt-2 border-top">
                 {% for att in msg_attachments %}
                 <span class="me-3 small">
                   <i class="bi bi-file-earmark me-1 text-muted"></i>
-                  <a href="{{ url_for('serve_attachment_customer', ticket_id=ticket.id, filename=att.filename) }}" target="_blank" rel="noopener">
+                  <a href="{{ url_for('serve_attachment_contact', ticket_id=ticket.id, filename=att.filename) }}" target="_blank" rel="noopener">
                     {{ att.original_filename }}
                   </a>
                   <span class="text-muted">({{ (att.size / 1024) | round(1) }} KB)</span>
@@ -137,7 +137,7 @@
       <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
         <h6 class="mb-0"><i class="bi bi-reply me-1"></i>{{ _('Reply') }}</h6>
         {% if own_ticket %}
-        <div class="role-switch" role="group" aria-label="{{ _('Reply as') }}">
+        <div class="role-switch" role="project" aria-label="{{ _('Reply as') }}">
           {% for support, url, label in [
                (false, url_for('ticket_status', token=ticket.token), _('As submitter')),
                (true, url_for('ticket_status', token=ticket.token, **{'as': 'support'}), _('As support'))] %}
@@ -148,7 +148,7 @@
       </div>
       <div class="card-body">
         {% include '_draft_notice.html' %}
-        <form method="post" action="{{ url_for('customer_reply', token=ticket.token) }}"
+        <form method="post" action="{{ url_for('contact_reply', token=ticket.token) }}"
               id="replyForm" enctype="multipart/form-data">
           <input type="hidden" name="body" id="replyBody">
           {% if own_ticket and support_reply %}<input type="hidden" name="as" value="support">{% endif %}
@@ -165,15 +165,15 @@
           </div>
           <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-2">
             <button type="submit" class="btn btn-primary btn-sm">
-              <i class="bi bi-send me-1"></i>{{ _('Send to customer') if support_reply else _('Send Reply') }}
+              <i class="bi bi-send me-1"></i>{{ _('Send to contact') if support_reply else _('Send Reply') }}
             </button>
           </div>
         </form>
       </div>
     </div>
     <div class="mt-2 text-end">
-            {% if current_customer and current_customer.owns(ticket.submitter_email) %}
-            <form method="post" action="{{ url_for('customer_resolve', token=ticket.token) }}"
+            {% if current_contact and current_contact.owns(ticket.submitter_email) %}
+            <form method="post" action="{{ url_for('contact_resolve', token=ticket.token) }}"
                   onsubmit="return confirm({{ (_('Mark this ticket as resolved?'))|js_attr }})">
               <button type="submit" class="btn btn-outline-success btn-sm">
                 <i class="bi bi-check-circle me-1"></i>{{ _('Mark as Resolved') }}

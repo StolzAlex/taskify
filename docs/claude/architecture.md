@@ -21,13 +21,13 @@ The polling thread starts at import of `app.py` (Graph if Azure credentials and 
 
 ## Data model in short
 
-`Employee` (flags `is_admin`, `is_manager`, `ai_enabled`, `preferences` JSON), `Customer` (the UI says Contact; further addresses in `CustomerEmail`), `Group` (the UI says Project; `shared_tickets`), `Ticket` (public `token`, `status` open, in_progress, resolved, closed, `is_internal`, `locale`, `mantis_id`), `Assignment` (one per ticket), `Message` (`employee_id` null means a customer reply; `is_customer_visible`), `TicketEvent` (audit log, written with `log_event()`), `TicketWatch` (employee or customer, one of the two set), `Attachment`, `InlineImage`, `InboundMail`, `MailDomain`. Fields and relations: `models.py` and the Data Model section of `README.md`.
+`Employee` (flags `is_admin`, `is_manager`, `ai_enabled`, `preferences` JSON), `Contact` (further addresses in `ContactEmail`; the login of the portal), `Project` (`shared_tickets`; contacts sit in projects through `contact_projects`), `Ticket` (public `token`, `status` open, in_progress, resolved, closed, `is_internal`, `locale`, `mantis_id`), `Assignment` (one per ticket), `Message` (`employee_id` null means a contact reply; `is_contact_visible`), `TicketEvent` (audit log, written with `log_event()`), `TicketWatch` (employee or contact, one of the two set), `Attachment`, `InlineImage`, `InboundMail`, `MailDomain`. Fields and relations: `models.py` and the Data Model section of `README.md`.
 
 Texts of messages are stored as HTML from the Quill editor and sanitised with `nh3`. Mail text is cleaned in `inbound.py`.
 
 ## Schema changes
 
-There is no migration tool. New tables come from `db.create_all()`; new columns are added by the startup migration list in `app.py` (rows like `('tickets', 'is_internal', 'BOOLEAN NOT NULL DEFAULT FALSE')`; `{groups}` and `{customers}` stand for prefixed table names) with a type valid on all supported databases. Add the column to the model and to that list, then check a fresh database and an older one (see `database-deploy.md`).
+There is no migration tool. New tables come from `db.create_all()`; new columns are added by the startup migration list in `app.py` (rows like `('tickets', 'is_internal', 'BOOLEAN NOT NULL DEFAULT FALSE')`; `{projects}` and `{contacts}` stand for prefixed table names) with a type valid on all supported databases. Add the column to the model and to that list, then check a fresh database and an older one (see `database-deploy.md`).
 
 ## Language
 

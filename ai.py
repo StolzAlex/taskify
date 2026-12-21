@@ -11,7 +11,7 @@ from flask import render_template, request, redirect, url_for, flash, abort, jso
 from flask_login import login_required, current_user
 from flask_babel import gettext as _
 from PIL import Image
-from models import db, Group, Ticket, Message, InlineImage
+from models import db, Project, Ticket, Message, InlineImage
 import app as core
 from app import app
 
@@ -23,19 +23,19 @@ from app import app
 def _ticket_thread(ticket, include_internal=True, text_of=None):
     """The ticket as plain text for the AI.
 
-    Pass include_internal=False for anything meant to reach the customer: what
+    Pass include_internal=False for anything meant to reach the contact: what
     the model never sees, it cannot quote.
     """
     strip = text_of or (lambda h: re.sub(r'<[^>]+>', ' ', h or '').strip())
     parts = [f"Subject: {ticket.subject}", "",
-             f"[Customer, original request, {ticket.created_at:%Y-%m-%d %H:%M}]: "
+             f"[Contact, original request, {ticket.created_at:%Y-%m-%d %H:%M}]: "
              f"{strip(ticket.body)}"]
     for msg in ticket.messages.order_by(Message.created_at).all():
-        if not (include_internal or msg.is_customer_visible or msg.is_customer_reply):
+        if not (include_internal or msg.is_contact_visible or msg.is_contact_reply):
             continue
-        # Who wrote it and whether the customer has it must be unmistakable
-        if msg.is_customer_reply:
-            sender = 'Customer'
+        # Who wrote it and whether the contact has it must be unmistakable
+        if msg.is_contact_reply:
+            sender = 'Contact'
         else:
             if msg.author:
                 name = msg.author.username
@@ -43,9 +43,9 @@ def _ticket_thread(ticket, include_internal=True, text_of=None):
                 name = 'mailbox'
             else:
                 name = 'staff'
-            sender = (f'Support team ({name}), reply sent to the customer'
-                      if msg.is_customer_visible else
-                      f'Support team ({name}), internal note, not seen by the customer')
+            sender = (f'Support team ({name}), reply sent to the contact'
+                      if msg.is_contact_visible else
+                      f'Support team ({name}), internal note, not seen by the contact')
         parts.append(f"\n[{sender}, {msg.created_at:%Y-%m-%d %H:%M}]: {strip(msg.body)}")
     return '\n'.join(parts)
 
@@ -166,12 +166,12 @@ def _language_of(texts, needed=2):
 def _ai_ticket_language(ticket):
     """The language to answer in: the one the ticket is written in.
 
-    What the customer wrote counts; without a clear result there, the whole
+    What the contact wrote counts; without a clear result there, the whole
     thread, and at last the language the ticket was created in. The latter alone
     is not reliable: tickets from e-mails or English browsers carry 'en'.
     """
     messages = ticket.messages.order_by(Message.created_at).all()
-    for bodies in ([m.body for m in messages if m.is_customer_reply],
+    for bodies in ([m.body for m in messages if m.is_contact_reply],
                    [m.body for m in messages]):
         language = _language_of([ticket.subject, ticket.body] + bodies)
         if language:
@@ -191,7 +191,7 @@ def _ai_language_rule(lang):
 AI_BRIEFING_ACTION_RULE = (
     "Finally add one more line, exactly `ACTION: code`, naming what the next step amounts to. "
     "The code is one of these English words, never translated: "
-    "reply (write to the customer), in_progress (start working on it), "
+    "reply (write to the contact), in_progress (start working on it), "
     "resolve (the problem is solved, mark it so), close (nothing is left to do, close the ticket), "
     "take (somebody has to take the ticket over), none (nothing of these)."
 )
@@ -220,19 +220,19 @@ def _ai_signature():
     return (current_user.get_pref(AI_SIGNATURE_PREF) or '').strip()
 
 
-# For replies and briefings: what the team has already told the customer counts
+# For replies and briefings: what the team has already told the contact counts
 AI_HISTORY_RULE = (
     "The messages of the ticket are in chronological order, each labelled with its sender. "
-    "Always take into account the replies the support team has already sent to the customer.")
+    "Always take into account the replies the support team has already sent to the contact.")
 AI_REPLY_HISTORY_RULE = (
     f"{AI_HISTORY_RULE} Continue the conversation from its latest state: respond to what is "
-    "still open, especially customer messages after the last support reply. Do not repeat "
+    "still open, especially contact messages after the last support reply. Do not repeat "
     "answers, questions or instructions already sent, and do not contradict them or drop "
     "commitments made there.")
 AI_BRIEFING_HISTORY_RULE = (
     f"{AI_HISTORY_RULE} The status must say what the support team has already answered or "
-    "promised and whether the customer or the team has to act now. The next step must not "
-    "repeat something already done. An internal note is not an answer to the customer.")
+    "promised and whether the contact or the team has to act now. The next step must not "
+    "repeat something already done. An internal note is not an answer to the contact.")
 
 
 _AI_GREETING = re.compile(r'^(?:hallo|hi|hey|hello|moin|servus|liebe[rs]?|guten (?:tag|morgen|abend)|'
@@ -246,10 +246,10 @@ _AI_SIGN_OFF = re.compile(
 _AI_FIRST_NAME = re.compile(r'^[A-ZÄÖÜ][a-zäöüßéèáàóòíç]+(?:-[A-ZÄÖÜ][a-zäöüßéèáàóòíç]+)?$')
 
 
-def _ai_customer_style(ticket):
-    """(greeting line, first name) of the customer's latest message; the name
+def _ai_contact_style(ticket):
+    """(greeting line, first name) of the contact's latest message; the name
     only if they signed with it alone, which invites to use it. '' if unknown."""
-    latest = (ticket.messages.filter(Message.is_customer_reply.is_(True))
+    latest = (ticket.messages.filter(Message.is_contact_reply.is_(True))
               .order_by(None).order_by(Message.created_at.desc(), Message.id.desc()).first())
     lines = [line.strip() for line in
              core._html_to_text(latest.body if latest else ticket.body).replace('\xa0', ' ').split('\n')]
@@ -270,13 +270,13 @@ def _ai_customer_style(ticket):
 
 
 def _ai_style_rule(ticket):
-    greeting, first_name = _ai_customer_style(ticket)
+    greeting, first_name = _ai_contact_style(ticket)
     rules = []
     if greeting:
-        rules.append(f'The customer\'s latest message begins with "{greeting}".')
+        rules.append(f'The contact\'s latest message begins with "{greeting}".')
     if first_name and not _AI_FORMAL_GREETING.match(greeting):
         rules.append(
-            f'The customer signed it with the first name "{first_name}" only: greet them by '
+            f'The contact signed it with the first name "{first_name}" only: greet them by '
             f'this first name (for example "Hallo {first_name}" or, in English, '
             f'"Hi {first_name}"), not by their surname and not without a name. This does not '
             f'mean "du": keep "Sie" unless "du" is already used in the conversation.')
@@ -290,14 +290,14 @@ def _ai_closing_rule(revise, tone, ticket):
              if revise else
              "Begin with a fitting greeting and end with a fitting closing formula.")
     rule = (f"{start} Both match the language and tone of the message. Take form of address, "
-            f"greeting and closing from how the customer writes, above all in their latest "
+            f"greeting and closing from how the contact writes, above all in their latest "
             f"message: \"du\" or \"Sie\", first or last name, and how formal or personal "
             f"their greeting and closing are (someone who writes \"Liebe …\" or \"Hallo …\" "
             f"is answered in kind). For \"du\" or \"Sie\" this order applies: first, what the "
-            f"support team has already used towards this customer in replies sent to them; "
-            f"else what the customer uses when addressing the team; else \"Sie\". A first "
+            f"support team has already used towards this contact in replies sent to them; "
+            f"else what the contact uses when addressing the team; else \"Sie\". A first "
             f"name, \"Hallo\" or a casual closing alone never justify \"du\". Greet the "
-            f"customer by name only if the ticket clearly shows it, otherwise greet without "
+            f"contact by name only if the ticket clearly shows it, otherwise greet without "
             f"a name. "
             f"Put the name of your colleague, exactly \"{name}\", on the line directly below "
             f"the closing formula, without an empty line between them, and write nothing "
@@ -553,20 +553,20 @@ AI_TITLE_PROMPT_DEFAULT = (
 AI_TONE_DEFAULTS = {
     'formal': (
         "Write in a professional, formal tone.\n"
-        "If the customer's own messages give no clue: address them with \"Sie\" in German; "
+        "If the contact's own messages give no clue: address them with \"Sie\" in German; "
         "greet with \"Sehr geehrte Frau …\" or \"Sehr geehrter Herr …\" only if the ticket "
         "clearly shows which fits, else \"Guten Tag …\" (English: \"Dear …\"); close with "
         "\"Mit freundlichen Grüßen\" (English: \"Kind regards\")."),
     'friendly': (
         "Write in a warm, friendly and personal tone, without becoming casual.\n"
-        "If the customer's own messages give no clue: address them with \"Sie\" in German; "
+        "If the contact's own messages give no clue: address them with \"Sie\" in German; "
         "greet with \"Hallo …\" (English: \"Hello …\"); close with \"Viele Grüße\" "
         "(English: \"Best regards\")."),
     'steps': (
         "Write a clear step-by-step guide: one short introductory sentence, then numbered "
         "steps with one action each, then one sentence on what to report back if it does "
         "not help. Keep a friendly, factual tone.\n"
-        "If the customer's own messages give no clue: address them with \"Sie\" in German; "
+        "If the contact's own messages give no clue: address them with \"Sie\" in German; "
         "greet with \"Hallo …\" (English: \"Hello …\"); close with \"Viele Grüße\" "
         "(English: \"Best regards\")."),
 }
@@ -747,7 +747,7 @@ def _plain_text(html):
 @app.route('/tickets/new/ai/description', methods=['POST'])
 @login_required
 def ai_new_description():
-    if not core._ai_available() or core.get_current_customer():
+    if not core._ai_available() or core.get_current_contact():
         return 'AI not enabled', 503
     subject = _ai_request_text('subject', 200)
     direction = _ai_request_text('instruction', 2000)
@@ -766,7 +766,7 @@ def ai_new_description():
 @app.route('/tickets/new/ai/subject', methods=['POST'])
 @login_required
 def ai_new_subject():
-    if not core._ai_available() or core.get_current_customer():
+    if not core._ai_available() or core.get_current_contact():
         return 'AI not enabled', 503
     description = _ai_request_text('description', 20000)
     if not description:
@@ -785,7 +785,7 @@ def ai_summarize_ticket(ticket_id):
         return jsonify({'error': 'AI not enabled'}), 503
     ticket = db.session.get(Ticket, ticket_id) or abort(404)
 
-    # The briefing is for the colleague reading it, not for the customer
+    # The briefing is for the colleague reading it, not for the contact
     lang = core._ai_reason_language()
     labels = (('Problem', 'Stand', 'Nächster Schritt') if lang == 'German'
               else ('Problem', 'Status', 'Next step'))
@@ -850,7 +850,7 @@ AI_OVERDUE_REASON = 160         # characters shown per ticket
 
 def _overdue_candidates(tickets, now):
     """(ticket, facts, messages) for tickets that could be overdue, most pressing
-    first: those with an unanswered customer, then by time without activity."""
+    first: those with an unanswered contact, then by time without activity."""
     messages = {}
     ids = [t.id for t in tickets]
     if ids:
@@ -860,12 +860,12 @@ def _overdue_candidates(tickets, now):
     found = []
     for t in tickets:
         thread = messages.get(t.id, [])
-        # An internal note is no answer: only what the customer sees counts
+        # An internal note is no answer: only what the contact sees counts
         waiting_since = t.created_at
         for m in thread:
-            if m.is_customer_reply:
+            if m.is_contact_reply:
                 waiting_since = waiting_since or m.created_at
-            elif m.is_customer_visible:
+            elif m.is_contact_visible:
                 waiting_since = None
         waiting = (now - waiting_since).days if waiting_since else None
         idle = (now - (thread[-1].created_at if thread else t.created_at)).days
@@ -885,7 +885,7 @@ def _overdue_listing(candidates):
 
     blocks = []
     for t, facts, thread in candidates:
-        waiting = (f"customer without an answer for {facts['waiting']} days"
+        waiting = (f"contact without an answer for {facts['waiting']} days"
                    if facts['waiting'] is not None else 'the support team replied last')
         lines = [f"Ticket {t.id}: {t.internal_title or t.subject}",
                  f"status {t.status}, {'assigned' if t.assignee else 'not assigned'}, "
@@ -893,8 +893,8 @@ def _overdue_listing(candidates):
                  f"{waiting}",
                  f"Request: {short(t.body)}"]
         for m in thread[-AI_OVERDUE_MESSAGES:]:
-            sender = ('Customer' if m.is_customer_reply else
-                      'Support reply to customer' if m.is_customer_visible else
+            sender = ('Contact' if m.is_contact_reply else
+                      'Support reply to contact' if m.is_contact_visible else
                       'Internal note')
             lines.append(f"[{sender}, {m.created_at:%Y-%m-%d}]: {short(m.body)}")
         blocks.append('\n'.join(lines))
@@ -908,19 +908,19 @@ def ai_overdue_tickets():
     if not core._ai_available():
         return jsonify({'error': 'AI not enabled'}), 503
     view = _ai_request_text('view', 20)
-    group = _ai_request_text('group', 200)
+    project = _ai_request_text('project', 200)
     query = Ticket.query.filter(Ticket.status.in_(['open', 'in_progress']))
     _ids, _assigned, mine, _watch, followed = core._view_conditions()
     if view == 'mine':
         query = query.filter(mine)
     elif view == 'watched':
         query = query.filter(followed)
-    if group == core.NO_PROJECT:
-        query = query.filter(Ticket.group_id.is_(None))
-    elif group:
-        grp = Group.query.filter_by(name=group).first()
+    if project == core.NO_PROJECT:
+        query = query.filter(Ticket.project_id.is_(None))
+    elif project:
+        grp = Project.query.filter_by(name=project).first()
         if grp:
-            query = query.filter(Ticket.group_id == grp.id)
+            query = query.filter(Ticket.project_id == grp.id)
 
     now = datetime.utcnow()
     candidates = _overdue_candidates(query.all(), now)
@@ -932,13 +932,13 @@ def ai_overdue_tickets():
     lang = core._ai_reason_language()
     answer, error = core._ai_answer(
         f"You are a support team lead looking for overdue tickets. Today is {now:%Y-%m-%d} "
-        f"({now:%A}). A ticket is overdue only if it clearly needs action now: the customer "
+        f"({now:%A}). A ticket is overdue only if it clearly needs action now: the contact "
         "has been waiting for an answer for more than three days, a date or action the "
         "support team promised has passed without follow-up, something urgent is not moving, "
         "or the team has the next step and nothing has happened for two weeks. If in doubt, "
-        "leave it out. It is not overdue while the team is waiting for the customer, or "
+        "leave it out. It is not overdue while the team is waiting for the contact, or "
         "before an agreed date. Take the replies already sent to "
-        "the customer into account; an internal note is no answer to the customer. "
+        "the contact into account; an internal note is no answer to the contact. "
         f"List at most {AI_OVERDUE_MAX_RESULTS} overdue tickets, most urgent first, one per "
         f"line as: ticket number | next step in at most twelve words in {lang}. No other text. "
         "If none is overdue, answer NONE. "

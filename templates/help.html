@@ -6,7 +6,7 @@
   <h1 class="h3 mb-0">{{ title }}</h1>
 
   {% if manuals %}
-  <div class="btn-group btn-group-sm flex-wrap" role="group">
+  <div class="btn-group btn-group-sm flex-wrap" role="project">
     {% for stem, label in manuals %}
     <a href="{{ url_for('help_page', manual=stem) }}"
        class="btn {{ 'btn-primary' if active_manual == stem else 'btn-outline-secondary' }}">

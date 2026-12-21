@@ -20,7 +20,7 @@ from markupsafe import Markup, escape
 from PIL import Image
 from config import database_url
 from sqlalchemy.engine import make_url
-from models import db, Employee, Customer, Group, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
+from models import db, Employee, Contact, Project, Ticket, Assignment, Message, Attachment, TicketEvent, TicketWatch, InlineImage, InboundMail, MailDomain
 import app as core
 from app import app, mail
 import ai
@@ -109,13 +109,13 @@ def admin_tests():
     if request.method == 'GET':
         # Showing the page writes nothing; the tests only run on POST
         return render_template('admin/tests.html', results=None, counts={},
-                               infra_categories=[])   # no results to group yet
+                               infra_categories=[])   # no results to project yet
     # The mail tests expect confirmations and status mails
-    token = mails._customer_auto_mails_override.set(True)
+    token = mails._contact_auto_mails_override.set(True)
     try:
         return _run_admin_tests()
     finally:
-        mails._customer_auto_mails_override.reset(token)
+        mails._contact_auto_mails_override.reset(token)
 
 
 def _run_admin_tests():
@@ -169,13 +169,13 @@ def _run_admin_tests():
             db.session.commit()
 
     # Pre-run purge: walk child tables properly for tickets; use _delete_obj
-    # for employees/customers so FK constraints are respected.
+    # for employees/contacts so FK constraints are respected.
     try:
         for t in Ticket.query.filter(Ticket.submitter_email.like(f'%{SENTINEL_SUFFIX}')).all():
             core._hard_delete_ticket(t.id)
         for emp in Employee.query.filter(Employee.email.like(f'%{SENTINEL_SUFFIX}')).all():
             _delete_obj(emp)
-        for cust in Customer.query.filter(Customer.email.like(f'%{SENTINEL_SUFFIX}')).all():
+        for cust in Contact.query.filter(Contact.email.like(f'%{SENTINEL_SUFFIX}')).all():
             _delete_obj(cust)
     except Exception:
         app.logger.warning('admin_tests: pre-run sentinel purge failed', exc_info=True)
@@ -228,28 +228,28 @@ def _run_admin_tests():
                 _delete_obj(db.session.get(Employee, eid))
                 steps.cleanup(f'Employee #{eid} deleted')
 
-    def _with_customer(name_suffix, body_fn):
-        """Create a sentinel Customer, run body_fn(cust, steps), then delete."""
+    def _with_contact(name_suffix, body_fn):
+        """Create a sentinel Contact, run body_fn(cust, steps), then delete."""
         steps = Steps()
         cid   = None
         slug  = name_suffix.lower().replace(' ', '-')
         try:
-            cust = Customer(name=f'Test {name_suffix}',
+            cust = Contact(name=f'Test {name_suffix}',
                             email=f'test-{slug}{SENTINEL_SUFFIX}',
                             created_by_id=current_user.id)
             cust.set_password(SENTINEL_PASSWORD)
             db.session.add(cust)
             db.session.commit()
             cid = cust.id
-            steps.add(f'INSERT Customer #{cid} ({cust.email})')
+            steps.add(f'INSERT Contact #{cid} ({cust.email})')
             return body_fn(cust, steps)
         except Exception as e:
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
         finally:
             if cid:
-                _delete_obj(db.session.get(Customer, cid))
-                steps.cleanup(f'Customer #{cid} deleted')
+                _delete_obj(db.session.get(Contact, cid))
+                steps.cleanup(f'Contact #{cid} deleted')
 
     # ── Infrastructure checks ────────────────────────────────────────────────
 
@@ -428,7 +428,7 @@ def _run_admin_tests():
         return 'pass', 'Replies name the employee and keep the central address', detail
     check('Email', 'Sender name on replies', mail_sender_author)
 
-    def customer_mail():
+    def contact_mail():
         steps = Steps()
         ticket = Ticket(id=0, submitter_email=f'sentinel{SENTINEL_SUFFIX}', status='open',
                         subject='<Test>', body='x', token='x')
@@ -458,7 +458,7 @@ def _run_admin_tests():
         except Exception as e:
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
-    check('Email', 'Mail layout', customer_mail)
+    check('Email', 'Mail layout', contact_mail)
 
     def mail_subject():
         def body(t, steps):
@@ -468,26 +468,26 @@ def _run_admin_tests():
             assert inbound._tagged_ticket(f'AW: [EXTERN] #{t.id} {t.subject}') == t
             assert not inbound._tagged_ticket(f'Re: #{t.id} Something else')
             steps.add('Without a project: number and title; the answer is matched ✓')
-            group = Group(name=f'[test] C# (#1) {uuid.uuid4().hex[:8]}')
-            db.session.add(group)
+            project = Project(name=f'[test] C# (#1) {uuid.uuid4().hex[:8]}')
+            db.session.add(project)
             db.session.commit()
             try:
-                t.group = group
+                t.project = project
                 t.subject = 'Frage zu Ticket #1 (#2) ' + 'x' * 176
                 db.session.commit()
                 subject = mails._ticket_subject(t)
-                assert subject == f'#{t.id} {t.subject} ({group.name})', subject
+                assert subject == f'#{t.id} {t.subject} ({project.name})', subject
                 assert len(subject) > 200 and inbound._tagged_ticket('Re: ' + subject) == t
                 steps.add('With a project and a long title holding other numbers ✓')
-                assert inbound._tagged_ticket(f'Re: [{name}] {t.subject} ({group.name} #{t.id})') == t
+                assert inbound._tagged_ticket(f'Re: [{name}] {t.subject} ({project.name} #{t.id})') == t
                 t.subject = 'Fehler (#1)'
                 db.session.commit()
                 assert inbound._tagged_ticket(f'Re: [{name}] Status changed - Ticket #{t.id}: {t.subject}') == t
                 steps.add('Answers to mails with the earlier subject are still matched ✓')
                 return 'pass', 'Mail subjects name number and project', steps
             finally:
-                t.group = None
-                db.session.delete(group)
+                t.project = None
+                db.session.delete(project)
                 db.session.commit()
                 steps.cleanup('Sentinel project deleted')
         return _with_ticket('Subject self-test', body)
@@ -529,7 +529,7 @@ def _run_admin_tests():
                 sess['lang']     = 'en'       # as the expected texts below
             tid = t.id
             for switch in (False, True):
-                token = mails._customer_auto_mails_override.set(switch)
+                token = mails._contact_auto_mails_override.set(switch)
                 try:
                     assert mails.submitter_gets_status_mail(t) is switch
                     with patch('mails.send_email') as send:
@@ -542,7 +542,7 @@ def _run_admin_tests():
                     assert (str(escape(quiet)) in page) is not switch, switch
                     assert f'data-offer-mail="{int(switch)}"' in page, switch
                 finally:
-                    mails._customer_auto_mails_override.reset(token)
+                    mails._contact_auto_mails_override.reset(token)
             steps.add('Question, tooltip and mail agree, with the switch off and on ✓')
             return 'pass', 'The ticket page tells whether a status mail goes out', steps
         from unittest.mock import patch
@@ -584,20 +584,20 @@ def _run_admin_tests():
                 sess['_user_id'] = str(current_user.id)
                 sess['_fresh']   = True
             run = uuid.uuid4().hex[:8]
-            groups = [Group(name=f'Sentinel list {run} {i}') for i in range(10)]
+            projects = [Project(name=f'Sentinel list {run} {i}') for i in range(10)]
             tickets = []
             try:
-                db.session.add_all(groups)
+                db.session.add_all(projects)
                 db.session.commit()
-                for group in groups:          # only projects with tickets are listed
+                for project in projects:          # only projects with tickets are listed
                     tickets.append(Ticket(submitter_email=t.submitter_email, subject='[test] list',
-                                          body='x', group_id=group.id))
+                                          body='x', project_id=project.id))
                 db.session.add_all(tickets)
                 db.session.commit()
                 with app.app_context():
                     page = c.get('/dashboard').get_data(as_text=True)
                 assert 'id="projectSearch"' in page and 'id="projectMenu"' in page
-                assert all(group.name in page for group in groups)
+                assert all(project.name in page for project in projects)
                 steps.add('Ten projects: search field and menu for narrow screens ✓')
                 return 'pass', 'A long project list can be searched', steps
             finally:
@@ -605,9 +605,9 @@ def _run_admin_tests():
                 for ticket in tickets:
                     if ticket.id:
                         core._hard_delete_ticket(ticket.id)
-                for group in groups:
-                    if group.id:
-                        db.session.delete(db.session.get(Group, group.id))
+                for project in projects:
+                    if project.id:
+                        db.session.delete(db.session.get(Project, project.id))
                 db.session.commit()
                 steps.cleanup('Sentinel projects and tickets deleted')
         return _with_ticket('Project list self-test', body)
@@ -619,12 +619,12 @@ def _run_admin_tests():
         def body(cust, steps):
             me = current_user.id
             subject = f'Sentinel people {uuid.uuid4().hex[:8]}'
-            group = Group(name=f'Sentinel people {uuid.uuid4().hex[:8]}', shared_tickets=True)
-            stranger = Customer(name='Sentinel stranger', created_by_id=me,
+            project = Project(name=f'Sentinel people {uuid.uuid4().hex[:8]}', shared_tickets=True)
+            stranger = Contact(name='Sentinel stranger', created_by_id=me,
                                 email=f'sentinel-people-stranger{SENTINEL_SUFFIX}')
             stranger.set_password(SENTINEL_PASSWORD)
-            db.session.add_all([group, stranger])
-            cust.groups = [group]
+            db.session.add_all([project, stranger])
+            cust.projects = [project]
             db.session.commit()
             c = app.test_client()
             with c.session_transaction() as sess:
@@ -634,27 +634,27 @@ def _run_admin_tests():
                 for internal in ('', '1'):
                     with app.app_context(), patch('mails.send_email'):
                         c.post('/', data={'subject': subject, 'body': '<p>x</p>', 'internal': internal,
-                                          'assignee_id': me, 'group_id': group.id,
+                                          'assignee_id': me, 'project_id': project.id,
                                           'watchers': [f'e:{me}', f'c:{cust.id}',
                                                        f'c:{stranger.id}', 'x:1']})
                     db.session.expire_all()
                     t = Ticket.query.filter_by(subject=subject).order_by(Ticket.id.desc()).first()
                     assert t.assignee.id == me
-                    watching = {(w.employee_id, w.customer_id) for w in t.watches}
+                    watching = {(w.employee_id, w.contact_id) for w in t.watches}
                     wanted = {(me, None)} if internal else {(me, None), (None, cust.id)}
                     assert watching == wanted, (internal, watching)
-                steps.add('Assignee and watchers set; no customer watches an internal ticket ✓')
+                steps.add('Assignee and watchers set; no contact watches an internal ticket ✓')
                 steps.add('A contact outside the project is not made a watcher ✓')
                 return 'pass', 'Staff choose assignee and watchers with a new ticket', steps
             finally:
                 for t in Ticket.query.filter_by(subject=subject).all():
                     core._hard_delete_ticket(t.id)
-                cust.groups = []
+                cust.projects = []
                 db.session.delete(stranger)
                 db.session.commit()
-                db.session.delete(group)
+                db.session.delete(project)
                 db.session.commit()
-        return _with_customer('people', body)
+        return _with_contact('people', body)
     check('Functional: Accounts', 'Assignee and watchers of a new ticket', new_ticket_people)
 
     def mail_heading_size():
@@ -675,13 +675,13 @@ def _run_admin_tests():
             cases = ((False, 'in_progress', None, 0), (False, 'resolved', '1', 1),
                      (True, 'open', '0', 0), (True, 'closed', None, 1))
             for switch, status, choice, wanted in cases:
-                chosen = mails._customer_auto_mails_override.set(switch)
+                chosen = mails._contact_auto_mails_override.set(switch)
                 try:
                     data = {'status': status, **({'notify_submitter': choice} if choice else {})}
                     with app.app_context(), patch('mails.send_email') as sent:
                         c.post(f'/tickets/{t.id}/status', data=data)
                 finally:
-                    mails._customer_auto_mails_override.reset(chosen)
+                    mails._contact_auto_mails_override.reset(chosen)
                 to_submitter = [x for x in sent.call_args_list
                                 if x.kwargs.get('recipients') == [t.submitter_email]]
                 assert len(to_submitter) == wanted, (switch, status, choice, len(to_submitter))
@@ -863,7 +863,7 @@ def _run_admin_tests():
                 (f'Client ID:      {cid[:8]}…' if cid else 'Client ID:      (not set)'),
                 f'Poll interval:  {app.config.get("GRAPH_POLL_INTERVAL", 60)}s',
                 f'Sync since:     {app.config.get("GRAPH_SYNC_SINCE") or "(unread mails only)"}',
-                f'Customers only: {app.config.get("INBOUND_CUSTOMERS_ONLY")}',
+                f'Contacts only: {app.config.get("INBOUND_CONTACTS_ONLY")}',
             ]
         if use_imap:
             return 'info', f'IMAP configured: {app.config.get("IMAP_HOST")}', [
@@ -957,30 +957,30 @@ def _run_admin_tests():
     def func_ticket_internal_reply():
         def body(t, steps):
             msg = Message(ticket_id=t.id, employee_id=current_user.id,
-                          body='Internal test reply.', is_customer_visible=False)
+                          body='Internal test reply.', is_contact_visible=False)
             db.session.add(msg)
             db.session.commit()
             steps.add(f'INSERT Message #{msg.id} (internal, employee={current_user.username})')
             fetched = db.session.get(Message, msg.id)
-            assert fetched is not None and fetched.is_customer_visible is False
-            steps.add('is_customer_visible = False ✓')
+            assert fetched is not None and fetched.is_contact_visible is False
+            steps.add('is_contact_visible = False ✓')
             return 'pass', f'Internal message #{msg.id} added to ticket #{t.id}', steps
         return _with_ticket('[test] Internal reply', body)
     check('Functional: Ticket', 'Internal reply', func_ticket_internal_reply)
 
-    def func_ticket_customer_visible_reply():
+    def func_ticket_contact_visible_reply():
         def body(t, steps):
             msg = Message(ticket_id=t.id, employee_id=current_user.id,
-                          body='Customer-visible test reply.', is_customer_visible=True)
+                          body='Contact-visible test reply.', is_contact_visible=True)
             db.session.add(msg)
             db.session.commit()
-            steps.add(f'INSERT Message #{msg.id} (customer-visible)')
+            steps.add(f'INSERT Message #{msg.id} (contact-visible)')
             fetched = db.session.get(Message, msg.id)
-            assert fetched is not None and fetched.is_customer_visible is True
-            steps.add('is_customer_visible = True ✓')
-            return 'pass', f'Customer-visible message #{msg.id} added to ticket #{t.id}', steps
-        return _with_ticket('[test] Customer-visible reply', body)
-    check('Functional: Ticket', 'Customer-visible reply', func_ticket_customer_visible_reply)
+            assert fetched is not None and fetched.is_contact_visible is True
+            steps.add('is_contact_visible = True ✓')
+            return 'pass', f'Contact-visible message #{msg.id} added to ticket #{t.id}', steps
+        return _with_ticket('[test] Contact-visible reply', body)
+    check('Functional: Ticket', 'Contact-visible reply', func_ticket_contact_visible_reply)
 
     def func_ticket_assignment():
         def body(t, steps):
@@ -1050,24 +1050,24 @@ def _run_admin_tests():
                 sess['_user_id'] = str(current_user.id)
                 sess['_fresh']   = True
             tid, emp_id = t.id, current_user.id
-            group = Group(name=f'[test] Same project {uuid.uuid4().hex[:8]}')
-            db.session.add(group)
+            project = Project(name=f'[test] Same project {uuid.uuid4().hex[:8]}')
+            db.session.add(project)
             db.session.commit()
-            gid = group.id
+            gid = project.id
             try:
                 with app.app_context():
                     for _i in range(2):
                         c.post(f'/tickets/{tid}/assign', data={'employee_id': emp_id})
-                        c.post(f'/tickets/{tid}/group', data={'group_id': gid})
+                        c.post(f'/tickets/{tid}/project', data={'project_id': gid})
                 db.session.expire_all()
-                for kind in ('assignment', 'group'):
+                for kind in ('assignment', 'project'):
                     count = TicketEvent.query.filter_by(ticket_id=tid, event_type=kind).count()
                     assert count == 1, f'Expected 1 {kind} entry, got {count}'
                 steps.add('Assignee and project sent twice → one entry each ✓')
                 return 'pass', 'A repeated assignment or project is ignored', steps
             finally:
-                db.session.get(Ticket, tid).group_id = None
-                db.session.delete(db.session.get(Group, gid))
+                db.session.get(Ticket, tid).project_id = None
+                db.session.delete(db.session.get(Project, gid))
                 db.session.commit()
                 steps.cleanup('Sentinel project deleted')
         return _with_ticket('[test] Same assignment twice', body)
@@ -1099,35 +1099,35 @@ def _run_admin_tests():
         return _with_ticket('[test] Edit own ticket', body)
     check('Functional: Ticket', 'Edit own ticket', func_ticket_edit_own)
 
-    def func_customer_edit():
+    def func_contact_edit():
         def body(cust, steps):
-            t = Ticket(submitter_email=cust.email, subject='[test] Customer edit', body='Old.')
+            t = Ticket(submitter_email=cust.email, subject='[test] Contact edit', body='Old.')
             db.session.add(t)
             db.session.commit()
             tid, token, cid = t.id, t.token, cust.id
             try:
                 c = app.test_client()
                 with c.session_transaction() as sess:
-                    sess['customer_id'] = cid
+                    sess['contact_id'] = cid
                 def save(subject):
                     with app.app_context():
                         c.post(f'/status/{token}/edit', data={'subject': subject, 'body': ''})
                     db.session.expire_all()
                     return db.session.get(Ticket, tid).subject
-                db.session.add(Message(ticket_id=tid, body='note', is_customer_visible=False))
+                db.session.add(Message(ticket_id=tid, body='note', is_contact_visible=False))
                 db.session.commit()
                 assert save('[test] Changed') == '[test] Changed'
                 steps.add('Unanswered ticket changed, an internal note does not count ✓')
-                db.session.add(Message(ticket_id=tid, body='answer', is_customer_visible=True))
+                db.session.add(Message(ticket_id=tid, body='answer', is_contact_visible=True))
                 db.session.commit()
                 assert save('[test] Too late') == '[test] Changed'
                 steps.add('No change once answered ✓')
-                return 'pass', 'Customers can correct unanswered tickets', steps
+                return 'pass', 'Contacts can correct unanswered tickets', steps
             finally:
                 core._hard_delete_ticket(tid)
                 steps.cleanup(f'Ticket #{tid} deleted')
-        return _with_customer('customer-edit', body)
-    check('Functional: Ticket', 'Customer edits own ticket', func_customer_edit)
+        return _with_contact('contact-edit', body)
+    check('Functional: Ticket', 'Contact edits own ticket', func_contact_edit)
 
     def func_ticket_assign_from_list():
         def body(t, steps):
@@ -1155,7 +1155,7 @@ def _run_admin_tests():
     def func_ticket_inline_images():
         def body(t, steps):
             png = base64.b64encode(b'\x89PNG\r\n\x1a\nsentinel').decode()
-            msg = Message(ticket_id=t.id, employee_id=current_user.id, is_customer_visible=False,
+            msg = Message(ticket_id=t.id, employee_id=current_user.id, is_contact_visible=False,
                           body=f'<p><img src="data:image/png;base64,{png}"></p>')
             db.session.add(msg)
             db.session.commit()
@@ -1201,7 +1201,7 @@ def _run_admin_tests():
                         f'{base64.b64encode(out.getvalue()).decode()}">')
             t.body = f'<p>{img(2000, 1000, "red")}{img(40, 40, "blue")}</p>'
             db.session.add(Message(ticket_id=t.id, employee_id=current_user.id,
-                                   is_customer_visible=False,
+                                   is_contact_visible=False,
                                    body=f'<p>{img(400, 300, "green")}</p>'))
             db.session.commit()
             text, images = ai._ai_thread(t)
@@ -1279,21 +1279,21 @@ def _run_admin_tests():
             module = mails
             with patch.object(module, 'notify_submitter_update', mail), \
                     patch.object(module, 'notify_watchers'), \
-                    patch.object(module, 'notify_assignee_customer_reply'):
+                    patch.object(module, 'notify_assignee_contact_reply'):
                 with app.app_context():
                     staff.post(f'/status/{t.token}/reply', data={'body': '<p>From support</p>'})
                     msg = Message.query.filter_by(ticket_id=t.id).one()
-                    assert msg.employee_id == uid and msg.is_customer_visible \
-                        and not msg.is_customer_reply, 'not stored as a support reply'
+                    assert msg.employee_id == uid and msg.is_contact_visible \
+                        and not msg.is_contact_reply, 'not stored as a support reply'
                     steps.add('Reply of an employee stored as support reply ✓')
                     assert mail.call_count == 1
                     steps.add('Submitter is mailed (not really sent) ✓')
                 with app.app_context():
                     app.test_client().post(f'/status/{t.token}/reply', data={'body': '<p>Thanks</p>'})
                     if app.config['PUBLIC_TICKETS']:
-                        assert Message.query.filter_by(ticket_id=t.id, is_customer_reply=True).count() == 1
+                        assert Message.query.filter_by(ticket_id=t.id, is_contact_reply=True).count() == 1
                         assert mail.call_count == 1
-                        steps.add('Reply without employee login stays a customer reply ✓')
+                        steps.add('Reply without employee login stays a contact reply ✓')
             return 'pass', 'Replies on the status page are attributed correctly', steps
         return _with_ticket('[test] Status page reply', body)
     check('Functional: Ticket', 'Replies on the status page', func_ticket_status_page_reply)
@@ -1324,7 +1324,7 @@ def _run_admin_tests():
                 with app.app_context():
                     c.post(f'{url}/reply', data={'body': '<p>From support</p>', 'as': 'support'})
                     msg = Message.query.filter_by(ticket_id=t.id).one()
-                    assert msg.is_customer_visible and not msg.is_customer_reply
+                    assert msg.is_contact_visible and not msg.is_contact_reply
             steps.add('Reply as support stored as support reply (no mail sent) ✓')
             return 'pass', 'Own tickets can be answered as support', steps
         return _with_ticket('[test] Status page role', body)
@@ -1400,7 +1400,7 @@ def _run_admin_tests():
                 assert ai.AI_TONE_DEFAULTS['formal'] in used('suggest', tone='formal')
                 assert ai.AI_TONE_DEFAULTS['steps'] in used('suggest', tone='steps', draft='x')
                 steps.add('Each tone has its template, own ones replace it ✓')
-                assert 'from how the customer writes' in used('suggest')
+                assert 'from how the contact writes' in used('suggest')
                 with app.app_context():
                     c.post('/settings/ai', data={'greeting_friendly': 'OWN-GREETING',
                                                  'closing_friendly': 'OWN-CLOSING'})
@@ -1417,13 +1417,13 @@ def _run_admin_tests():
                                    ('<p>Hallo,</p><p>Mit freundlichen Grüßen</p><p>Steffen Kurth</p>', ''),
                                    ('<p>Danke für die Info.</p>', '')):
                     t.body = text
-                    assert ai._ai_customer_style(t)[1] == name, (text, ai._ai_customer_style(t))
-                db.session.add(Message(ticket_id=t.id, is_customer_reply=True,
+                    assert ai._ai_contact_style(t)[1] == name, (text, ai._ai_contact_style(t))
+                db.session.add(Message(ticket_id=t.id, is_contact_reply=True,
                                        body='<p>Hallo,</p><p>Viele Grüße, Steffen</p>'))
                 db.session.commit()
                 prompt = used('suggest')
                 assert '"Hallo Steffen"' in prompt and 'support team has already used' in prompt
-                steps.add('Customer who signs with the first name is greeted by it ✓')
+                steps.add('Contact who signs with the first name is greeted by it ✓')
                 return 'pass', 'Own prompts per AI function', steps
             return _with_ticket('[test] AI prompts', ticket_body)
         return _with_employee('test-prompts', body)
@@ -1500,9 +1500,9 @@ def _run_admin_tests():
             def ticket_body(t, _steps):
                 db.session.add_all([
                     Message(ticket_id=t.id, employee_id=emp.id, body='<p>SENT-REPLY</p>',
-                            is_customer_visible=True),
+                            is_contact_visible=True),
                     Message(ticket_id=t.id, employee_id=emp.id, body='<p>HIDDEN-NOTE</p>',
-                            is_customer_visible=False)])
+                            is_contact_visible=False)])
                 db.session.commit()
                 c = app.test_client()
                 with c.session_transaction() as sess:
@@ -1518,8 +1518,8 @@ def _run_admin_tests():
                     with app.app_context(), patch('ai._ai_stream', fake):
                         c.post(f'/tickets/{t.id}/ai/{path}', json={}).get_data()
                     prompt, content = seen[-1]
-                    assert 'already sent to the customer' in prompt, path
-                    assert 'reply sent to the customer' in content and 'SENT-REPLY' in content
+                    assert 'already sent to the contact' in prompt, path
+                    assert 'reply sent to the contact' in content and 'SENT-REPLY' in content
                     assert ('HIDDEN-NOTE' in content) == (path == 'summary'), path
                 steps.add('Earlier support replies are labelled and to be considered ✓')
                 steps.add('Internal notes only reach the briefing (nothing sent to the AI) ✓')
@@ -1538,7 +1538,7 @@ def _run_admin_tests():
                 t.created_at = datetime.utcnow() - timedelta(days=10)
                 db.session.add(Assignment(ticket_id=t.id, employee_id=emp.id))
                 db.session.add(Message(ticket_id=t.id, employee_id=emp.id, body='<p>NOTE</p>',
-                                       is_customer_visible=False,
+                                       is_contact_visible=False,
                                        created_at=datetime.utcnow() - timedelta(days=5)))
                 db.session.commit()
                 c = app.test_client()
@@ -1623,7 +1623,7 @@ def _run_admin_tests():
                 sess['_fresh']   = True
             with app.app_context():
                 page = c.get(f'/tickets/{t.id}').get_data(as_text=True)
-            for action in ('status', 'assign', 'group'):
+            for action in ('status', 'assign', 'project'):
                 form = re.search(rf'<form[^>]*action="/tickets/{t.id}/{action}[^"]*"[^>]*>', page)
                 assert form and 'data-auto' in form.group(0) and 'data-confirm=' in form.group(0), action
                 steps.add(f'Drop-down "{action}" acts on selection, after a confirmation ✓')
@@ -1637,7 +1637,7 @@ def _run_admin_tests():
         def body(t, steps):
             # Build one of every child record type.
             msg = Message(ticket_id=t.id, employee_id=current_user.id,
-                          body='Cascade test.', is_customer_visible=False)
+                          body='Cascade test.', is_contact_visible=False)
             db.session.add(msg)
             db.session.flush()
             att = Attachment(ticket_id=t.id, message_id=msg.id,
@@ -1726,80 +1726,80 @@ def _run_admin_tests():
         return _with_employee('test-pwchange', body)
     check('Functional: Employee', 'Password change', func_employee_password_change)
 
-    # ── Functional: Customer ─────────────────────────────────────────────────
+    # ── Functional: Contact ─────────────────────────────────────────────────
 
-    def func_customer_create_delete():
+    def func_contact_create_delete():
         def body(cust, steps):
-            fetched = db.session.get(Customer, cust.id)
+            fetched = db.session.get(Contact, cust.id)
             assert fetched is not None
-            steps.add(f'SELECT Customer #{cust.id} → found')
+            steps.add(f'SELECT Contact #{cust.id} → found')
             assert fetched.check_password(SENTINEL_PASSWORD), 'Password check failed'
             steps.add('check_password(sentinel) = True ✓')
-            return 'pass', f'Customer #{cust.id} created, password verified', steps
-        return _with_customer('Customer Sentinel', body)
-    check('Functional: Customer', 'Create & delete', func_customer_create_delete)
+            return 'pass', f'Contact #{cust.id} created, password verified', steps
+        return _with_contact('Contact Sentinel', body)
+    check('Functional: Contact', 'Create & delete', func_contact_create_delete)
 
-    def func_customer_group_membership():
+    def func_contact_project_membership():
         def body(cust, steps):
-            grp_name = f'test-group-{uuid.uuid4().hex[:8]}'
-            grp = Group(name=grp_name)
+            grp_name = f'test-project-{uuid.uuid4().hex[:8]}'
+            grp = Project(name=grp_name)
             db.session.add(grp)
             db.session.commit()
             gid = grp.id
-            steps.add(f'INSERT Group #{gid} ({grp_name!r})')
+            steps.add(f'INSERT Project #{gid} ({grp_name!r})')
             try:
-                cust.groups.append(grp)
+                cust.projects.append(grp)
                 db.session.commit()
-                assert any(g.id == gid for g in db.session.get(Customer, cust.id).groups)
-                steps.add('customer.groups.append(group) → group found ✓')
-                cust.groups.remove(db.session.get(Group, gid))
+                assert any(g.id == gid for g in db.session.get(Contact, cust.id).projects)
+                steps.add('contact.projects.append(project) → project found ✓')
+                cust.projects.remove(db.session.get(Project, gid))
                 db.session.commit()
-                assert len(db.session.get(Customer, cust.id).groups) == 0
-                steps.add('customer.groups.remove(group) → groups empty ✓')
-                return 'pass', f'Customer #{cust.id} added to / removed from group "{grp_name}"', steps
+                assert len(db.session.get(Contact, cust.id).projects) == 0
+                steps.add('contact.projects.remove(project) → projects empty ✓')
+                return 'pass', f'Contact #{cust.id} added to / removed from project "{grp_name}"', steps
             finally:
-                _delete_obj(db.session.get(Group, gid))
-                steps.cleanup(f'Group #{gid} deleted')
-        return _with_customer('Group Customer', body)
-    check('Functional: Customer', 'Group membership', func_customer_group_membership)
+                _delete_obj(db.session.get(Project, gid))
+                steps.cleanup(f'Project #{gid} deleted')
+        return _with_contact('Project Contact', body)
+    check('Functional: Contact', 'Project membership', func_contact_project_membership)
 
-    def func_customer_toggle_active():
+    def func_contact_toggle_active():
         def body(cust, steps):
             cust.is_active = False
             db.session.commit()
-            assert db.session.get(Customer, cust.id).is_active is False
+            assert db.session.get(Contact, cust.id).is_active is False
             steps.add('UPDATE is_active=False ✓')
             cust.is_active = True
             db.session.commit()
-            assert db.session.get(Customer, cust.id).is_active is True
+            assert db.session.get(Contact, cust.id).is_active is True
             steps.add('UPDATE is_active=True ✓')
-            return 'pass', f'Customer #{cust.id} deactivated and reactivated', steps
-        return _with_customer('Toggle Customer', body)
-    check('Functional: Customer', 'Toggle active', func_customer_toggle_active)
+            return 'pass', f'Contact #{cust.id} deactivated and reactivated', steps
+        return _with_contact('Toggle Contact', body)
+    check('Functional: Contact', 'Toggle active', func_contact_toggle_active)
 
     # ── Activity: Events tests ────────────────────────────────────────────────
 
-    def activity_customer_reply_event():
-        """customer_reply event logged with no actor (employee_id=None)."""
+    def activity_contact_reply_event():
+        """contact_reply event logged with no actor (employee_id=None)."""
         def body(ticket, steps):
             msg = Message(ticket_id=ticket.id, employee_id=None,
-                          body='Hello from customer.', is_customer_reply=True,
-                          is_customer_visible=True)
+                          body='Hello from contact.', is_contact_reply=True,
+                          is_contact_visible=True)
             db.session.add(msg)
             db.session.flush()
-            core.log_event(ticket, 'customer_reply', actor_id=None)
+            core.log_event(ticket, 'contact_reply', actor_id=None)
             db.session.commit()
-            steps.add('Inserted customer_reply message and event')
+            steps.add('Inserted contact_reply message and event')
             ev = TicketEvent.query.filter_by(ticket_id=ticket.id,
-                                             event_type='customer_reply').first()
+                                             event_type='contact_reply').first()
             assert ev is not None, 'TicketEvent not found'
             assert ev.employee_id is None, f'Expected no actor, got {ev.employee_id}'
-            steps.add('customer_reply event has no actor ✓')
+            steps.add('contact_reply event has no actor ✓')
             db.session.delete(msg)
             db.session.commit()
-            return 'pass', f'customer_reply event logged on Ticket #{ticket.id}', steps
-        return _with_ticket('Activity: Customer Reply Event', body)
-    check('Activity: Events', 'Customer reply logged (no actor)', activity_customer_reply_event)
+            return 'pass', f'contact_reply event logged on Ticket #{ticket.id}', steps
+        return _with_ticket('Activity: Contact Reply Event', body)
+    check('Activity: Events', 'Contact reply logged (no actor)', activity_contact_reply_event)
 
     def activity_status_event_by_employee():
         """status event logged with actor_id set."""
@@ -1820,21 +1820,21 @@ def _run_admin_tests():
         return _with_ticket('Activity: Status Event by Employee', body)
     check('Activity: Events', 'Status change logged (with actor)', activity_status_event_by_employee)
 
-    def activity_status_event_by_customer():
-        """status event with no actor simulates customer-triggered flow."""
+    def activity_status_event_by_contact():
+        """status event with no actor simulates contact-triggered flow."""
         def body(ticket, steps):
             core.log_event(ticket, 'status', from_value='open', to_value='resolved',
                       actor_id=None)
             db.session.commit()
-            steps.add('Logged status event with actor_id=None (customer trigger)')
+            steps.add('Logged status event with actor_id=None (contact trigger)')
             ev = TicketEvent.query.filter_by(ticket_id=ticket.id,
                                              event_type='status').first()
             assert ev is not None, 'TicketEvent not found'
             assert ev.employee_id is None, f'Expected no actor, got {ev.employee_id}'
             steps.add('status event with no actor ✓')
             return 'pass', f'status event (no actor) on Ticket #{ticket.id}', steps
-        return _with_ticket('Activity: Status Event by Customer', body)
-    check('Activity: Events', 'Status event no actor', activity_status_event_by_customer)
+        return _with_ticket('Activity: Status Event by Contact', body)
+    check('Activity: Events', 'Status event no actor', activity_status_event_by_contact)
 
     def activity_assignment_event():
         """assignment event stores from/to username values."""
@@ -1856,30 +1856,30 @@ def _run_admin_tests():
         return _with_employee('activity-assign', body_emp)
     check('Activity: Events', 'Assignment event logged', activity_assignment_event)
 
-    def activity_group_event():
-        """group event logged when project is set."""
+    def activity_project_event():
+        """project event logged when project is set."""
         def body(ticket, steps):
-            grp = Group(name=f'SentinelGroup-{uuid.uuid4().hex[:6]}')
+            grp = Project(name=f'SentinelProject-{uuid.uuid4().hex[:6]}')
             db.session.add(grp)
             db.session.commit()
-            steps.add(f'Created Group #{grp.id}')
+            steps.add(f'Created Project #{grp.id}')
             try:
-                core.log_event(ticket, 'group', from_value=None,
+                core.log_event(ticket, 'project', from_value=None,
                           to_value=grp.name, actor_id=current_user.id)
                 db.session.commit()
-                steps.add(f'Logged group event → {grp.name}')
+                steps.add(f'Logged project event → {grp.name}')
                 ev = TicketEvent.query.filter_by(ticket_id=ticket.id,
-                                                 event_type='group').first()
+                                                 event_type='project').first()
                 assert ev is not None, 'TicketEvent not found'
                 assert ev.to_value == grp.name, f'Expected {grp.name}, got {ev.to_value}'
-                steps.add('group event value ✓')
-                return 'pass', f'group event on Ticket #{ticket.id}', steps
+                steps.add('project event value ✓')
+                return 'pass', f'project event on Ticket #{ticket.id}', steps
             finally:
                 db.session.delete(grp)
                 db.session.commit()
-                steps.cleanup(f'Group #{grp.id} deleted')
-        return _with_ticket('Activity: Group Event', body)
-    check('Activity: Events', 'Group (project) event logged', activity_group_event)
+                steps.cleanup(f'Project #{grp.id} deleted')
+        return _with_ticket('Activity: Project Event', body)
+    check('Activity: Events', 'Project (project) event logged', activity_project_event)
 
     # ── Email: User management ────────────────────────────────────────────────
 
@@ -1940,20 +1940,20 @@ def _run_admin_tests():
         return _with_employee('sentinel-pw-reset', body)
     check('Email: User management', 'Employee password reset email', email_employee_password_reset)
 
-    def email_new_customer_setup():
-        """Creating a new customer sends a setup email."""
+    def email_new_contact_setup():
+        """Creating a new contact sends a setup email."""
         steps = Steps()
         cid = None
         try:
             with _mock_patch('mails.send_email') as mock_send:
-                cust = Customer(name='Sentinel New Cust',
+                cust = Contact(name='Sentinel New Cust',
                                 email=f'sentinel-new-cust{SENTINEL_SUFFIX}',
                                 created_by_id=current_user.id)
                 cust.set_password(secrets.token_hex(32))
                 db.session.add(cust)
                 db.session.commit()
                 cid = cust.id
-                steps.add(f'INSERT Customer #{cid}')
+                steps.add(f'INSERT Contact #{cid}')
                 token = mails._make_setup_token(cust)
                 setup_url = core.external_url('setup_password', token=token)
                 mails.send_setup_email(cust.email, cust.name, setup_url)
@@ -1963,18 +1963,18 @@ def _run_admin_tests():
             recipients = calls[0].kwargs.get('recipients') or calls[0].args[1]
             assert cust.email in recipients, f'{cust.email} not in {recipients}'
             steps.add(f'setup email sent to {cust.email} ✓')
-            return 'pass', f'Setup email for new customer #{cid}', steps
+            return 'pass', f'Setup email for new contact #{cid}', steps
         except Exception as e:
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
         finally:
             if cid:
-                _delete_obj(db.session.get(Customer, cid))
-                steps.cleanup(f'Customer #{cid} deleted')
-    check('Email: User management', 'New customer setup email', email_new_customer_setup)
+                _delete_obj(db.session.get(Contact, cid))
+                steps.cleanup(f'Contact #{cid} deleted')
+    check('Email: User management', 'New contact setup email', email_new_contact_setup)
 
-    def email_customer_password_reset():
-        """send_reset_customer sends a setup email to the customer."""
+    def email_contact_password_reset():
+        """send_reset_contact sends a setup email to the contact."""
         def body(cust, steps):
             with _mock_patch('mails.send_email') as mock_send:
                 token = mails._make_setup_token(cust)
@@ -1990,9 +1990,9 @@ def _run_admin_tests():
             assert cust.setup_token is not None, 'setup_token not set'
             assert cust.setup_token_expires > datetime.utcnow(), 'token already expired'
             steps.add('setup_token persisted and not yet expired ✓')
-            return 'pass', f'Password reset email for Customer #{cust.id}', steps
-        return _with_customer('pw-reset', body)
-    check('Email: User management', 'Customer password reset email', email_customer_password_reset)
+            return 'pass', f'Password reset email for Contact #{cust.id}', steps
+        return _with_contact('pw-reset', body)
+    check('Email: User management', 'Contact password reset email', email_contact_password_reset)
 
     # ── Email: Watcher notifications ──────────────────────────────────────────
 
@@ -2168,14 +2168,14 @@ def _run_admin_tests():
     check('Email: Ticket events', 'Status change notifies submitter', email_status_change_notifies_submitter)
 
     def email_visible_message_notifies_submitter():
-        """A customer-visible message triggers notify_submitter_update."""
+        """A contact-visible message triggers notify_submitter_update."""
         def body(ticket, steps):
             msg = Message(ticket_id=ticket.id, employee_id=current_user.id,
                           body='<p>Here is an update for you.</p>',
-                          is_customer_visible=True)
+                          is_contact_visible=True)
             db.session.add(msg)
             db.session.commit()
-            steps.add('Added customer-visible message')
+            steps.add('Added contact-visible message')
             plain = 'Here is an update for you.'
             try:
                 with _mock_patch('mails.send_email') as mock_send:
@@ -2197,17 +2197,17 @@ def _run_admin_tests():
     check('Email: Ticket events', 'Visible message notifies submitter', email_visible_message_notifies_submitter)
 
     def email_hidden_message_no_submitter_notify():
-        """An internal (not customer-visible) message does NOT notify the submitter."""
+        """An internal (not contact-visible) message does NOT notify the submitter."""
         def body(ticket, steps):
             msg = Message(ticket_id=ticket.id, employee_id=current_user.id,
                           body='<p>Internal note only.</p>',
-                          is_customer_visible=False)
+                          is_contact_visible=False)
             db.session.add(msg)
             db.session.commit()
             steps.add('Added internal-only message')
             try:
                 # The add_message route only calls notify_submitter_update when is_visible=True
-                is_visible = msg.is_customer_visible
+                is_visible = msg.is_contact_visible
                 with _mock_patch('mails.send_email') as mock_send:
                     if is_visible:
                         mails.notify_submitter_update(ticket)
@@ -2223,8 +2223,8 @@ def _run_admin_tests():
         return _with_ticket('Email: Hidden Message', body)
     check('Email: Ticket events', 'Hidden message no submitter notify', email_hidden_message_no_submitter_notify)
 
-    def email_customer_reply_notifies_assignee():
-        """A customer reply triggers notify_assignee_customer_reply."""
+    def email_contact_reply_notifies_assignee():
+        """A contact reply triggers notify_assignee_contact_reply."""
         def body_assignee(assignee_emp, steps):
             def body_ticket(ticket, steps):
                 assignment = Assignment(ticket_id=ticket.id,
@@ -2234,24 +2234,24 @@ def _run_admin_tests():
                 steps.add(f'Assigned Ticket #{ticket.id} to #{assignee_emp.id}')
                 try:
                     with _mock_patch('mails.send_email') as mock_send:
-                        mails.notify_assignee_customer_reply(ticket)
+                        mails.notify_assignee_contact_reply(ticket)
                     calls = mock_send.call_args_list
                     assert len(calls) == 1, f'Expected 1 email, got {len(calls)}'
                     recipients = calls[0].kwargs.get('recipients') or calls[0].args[1]
                     assert assignee_emp.email in recipients, \
                         f'{assignee_emp.email} not notified; recipients={recipients}'
-                    steps.add(f'assignee {assignee_emp.email} notified of customer reply ✓')
-                    return 'pass', f'Customer reply notifies assignee #{assignee_emp.id}', steps
+                    steps.add(f'assignee {assignee_emp.email} notified of contact reply ✓')
+                    return 'pass', f'Contact reply notifies assignee #{assignee_emp.id}', steps
                 finally:
                     db.session.delete(assignment)
                     db.session.commit()
                     steps.cleanup('Assignment cleaned up')
-            return _with_ticket('Email: Customer Reply Assignee', body_ticket)
+            return _with_ticket('Email: Contact Reply Assignee', body_ticket)
         return _with_employee('sentinel-cr-assignee', body_assignee)
-    check('Email: Ticket events', 'Customer reply notifies assignee', email_customer_reply_notifies_assignee)
+    check('Email: Ticket events', 'Contact reply notifies assignee', email_contact_reply_notifies_assignee)
 
-    def email_customer_reply_notifies_watchers():
-        """A customer reply also triggers notify_watchers for non-assignee watchers."""
+    def email_contact_reply_notifies_watchers():
+        """A contact reply also triggers notify_watchers for non-assignee watchers."""
         def body_watcher(watcher_emp, steps):
             def body_ticket(ticket, steps):
                 watch = TicketWatch(ticket_id=ticket.id,
@@ -2263,8 +2263,8 @@ def _run_admin_tests():
                     with _mock_patch('mails.send_email') as mock_send:
                         mails.notify_watchers(
                             ticket,
-                            subject=f'[Test] Customer replied – Ticket #{ticket.id}',
-                            body='Customer replied.',
+                            subject=f'[Test] Contact replied – Ticket #{ticket.id}',
+                            body='Contact replied.',
                             exclude_employee_id=None,
                         )
                     all_recips = [
@@ -2274,15 +2274,15 @@ def _run_admin_tests():
                     ]
                     assert watcher_emp.email in all_recips, \
                         f'Watcher {watcher_emp.email} not notified'
-                    steps.add(f'watcher {watcher_emp.email} notified of customer reply ✓')
-                    return 'pass', f'Customer reply notifies watcher #{watcher_emp.id}', steps
+                    steps.add(f'watcher {watcher_emp.email} notified of contact reply ✓')
+                    return 'pass', f'Contact reply notifies watcher #{watcher_emp.id}', steps
                 finally:
                     db.session.delete(watch)
                     db.session.commit()
                     steps.cleanup('Watch removed')
-            return _with_ticket('Email: Customer Reply Watcher', body_ticket)
+            return _with_ticket('Email: Contact Reply Watcher', body_ticket)
         return _with_employee('sentinel-cr-watcher', body_watcher)
-    check('Email: Ticket events', 'Customer reply notifies watchers', email_customer_reply_notifies_watchers)
+    check('Email: Ticket events', 'Contact reply notifies watchers', email_contact_reply_notifies_watchers)
 
     def email_deleted_ticket_cascade():
         """Deleting a ticket removes associated watches and assignments (no email expected)."""
@@ -2332,7 +2332,7 @@ def _run_admin_tests():
     def email_message_files_attached():
         def body(t, steps):
             png = base64.b64encode(b'\x89PNG\r\n\x1a\nsentinel').decode()
-            msg = Message(ticket_id=t.id, employee_id=current_user.id, is_customer_visible=True,
+            msg = Message(ticket_id=t.id, employee_id=current_user.id, is_contact_visible=True,
                           body=f'<p>x</p><img src="data:image/png;base64,{png}">')
             db.session.add(msg)
             db.session.flush()
@@ -2355,7 +2355,7 @@ def _run_admin_tests():
                 mails._MAIL_ATTACHMENT_LIMIT = old
             assert limited.skipped >= 1 and len(limited.files) < len(files.files)
             steps.add(f'Size limit skips oversized files ({limited.skipped} skipped) ✓')
-            return 'pass', 'Editor images and attachments are collected for customer e-mails', steps
+            return 'pass', 'Editor images and attachments are collected for contact e-mails', steps
         return _with_ticket('[test] Mail files', body)
     check('Email: Ticket events', 'Message images and attachments attached', email_message_files_attached)
 
@@ -2471,10 +2471,10 @@ def _run_admin_tests():
             assert code in (302, 403), f'Expected 302/403, got {code}'
             steps.add('Non-admin blocked from /admin/employees ✓')
 
-            code2 = _status_as(c, '/manager/customers')
-            steps.add(f'GET /manager/customers (non-manager) → {code2}')
+            code2 = _status_as(c, '/manager/contacts')
+            steps.add(f'GET /manager/contacts (non-manager) → {code2}')
             assert code2 in (302, 403), f'Expected 302/403, got {code2}'
-            steps.add('Non-manager blocked from /manager/customers ✓')
+            steps.add('Non-manager blocked from /manager/contacts ✓')
 
             return 'pass', 'Non-admin/manager employee blocked from privileged routes', steps
         except Exception as e:
@@ -2579,20 +2579,20 @@ def _run_admin_tests():
             return 'fail', str(e), steps
     check('Security', 'Ticket status requires valid token', sec_ticket_token_required)
 
-    # --- Customer attachment endpoint requires authenticated customer session -
-    def sec_customer_attachment_auth():
+    # --- Contact attachment endpoint requires authenticated contact session -
+    def sec_contact_attachment_auth():
         steps = Steps()
         try:
             # No session at all → expect redirect/403 (not a raw file download)
-            code, _ = _anon_get('/customer/uploads/1/somefile.txt')
-            steps.add(f'GET /customer/uploads/1/somefile.txt (anon) → {code}')
+            code, _ = _anon_get('/contact/uploads/1/somefile.txt')
+            steps.add(f'GET /contact/uploads/1/somefile.txt (anon) → {code}')
             assert code in (302, 401, 403), f'Expected redirect/401/403, got {code}'
             steps.add('Anonymous upload access blocked ✓')
-            return 'pass', f'Customer upload endpoint returns {code} without session', steps
+            return 'pass', f'Contact upload endpoint returns {code} without session', steps
         except Exception as e:
             steps.fail(e)
             return 'fail', str(e), steps
-    check('Security', 'Customer attachment requires customer session', sec_customer_attachment_auth)
+    check('Security', 'Contact attachment requires contact session', sec_contact_attachment_auth)
 
     # --- Ticket token entropy: UUID v4 (128 bits) ----------------------------
     def sec_token_entropy():
@@ -2650,9 +2650,9 @@ def _run_admin_tests():
         try:
             with patch('mails.send_email') as mock_send:
                 for _attempt in range(2):
-                    # Whatever INBOUND_CUSTOMERS_ONLY says: the sentinel has no account
+                    # Whatever INBOUND_CONTACTS_ONLY says: the sentinel has no account
                     inbound._store_inbound_mail(key, sender, 'Inbound self-test', '<p>x</p>', [],
-                                        customers_only=False)
+                                        contacts_only=False)
                 assert mine.count() == 1, f'{mine.count()} tickets from one mail'
                 steps.add('Same mail processed twice → one ticket ✓')
                 limit = app.config['CONFIRMATION_LIMIT_PER_HOUR']
@@ -2676,8 +2676,8 @@ def _run_admin_tests():
             steps.cleanup('Sentinel tickets and mail record deleted')
     check('Inbound email: Processing', 'Stored once, sender limit', inbound_once)
 
-    # --- Mail import: customers only, threads, silent ------------------------
-    def inbound_customers():
+    # --- Mail import: contacts only, threads, silent ------------------------
+    def inbound_contacts():
         from unittest.mock import patch
         steps = Steps()
         run = uuid.uuid4().hex
@@ -2685,29 +2685,29 @@ def _run_admin_tests():
         keys = [inbound._inbound_key('selftest', run, n) for n in range(2)]
         thread = inbound._inbound_key('selftest', run)
         mine = Ticket.query.filter_by(submitter_email=sender)
-        customer = None
+        contact = None
         try:
             with patch('mails.send_email') as mock_send:
                 def store(key):
                     return inbound._store_inbound_mail(
                         key, sender, 'Import self-test', '<p>x</p>', [], conversation=thread,
-                        received=datetime(2020, 1, 1), notify=False, customers_only=True)
-                assert store(keys[0]) == 'not_customer' and not mine.count()
-                steps.add('Sender without customer account → no ticket ✓')
-                customer = Customer(name='Sentinel', email=sender)
-                customer.set_password(secrets.token_hex(16))
-                db.session.add(customer)
+                        received=datetime(2020, 1, 1), notify=False, contacts_only=True)
+                assert store(keys[0]) == 'not_contact' and not mine.count()
+                steps.add('Sender without contact account → no ticket ✓')
+                contact = Contact(name='Sentinel', email=sender)
+                contact.set_password(secrets.token_hex(16))
+                db.session.add(contact)
                 db.session.commit()
                 for key in keys:
                     store(key)
                 assert mine.count() == 1, f'{mine.count()} tickets from one thread'
                 ticket = mine.first()
                 assert Message.query.filter_by(ticket_id=ticket.id).count() == 1
-                steps.add('Same mail again once the customer exists; thread → one ticket ✓')
+                steps.add('Same mail again once the contact exists; thread → one ticket ✓')
                 assert ticket.created_at == datetime(2020, 1, 1)
                 assert not mock_send.called, 'a mail was sent during a silent import'
                 steps.add('Original date kept, no mail sent ✓')
-            return 'pass', 'Customer list, threading and silent import work', steps
+            return 'pass', 'Contact list, threading and silent import work', steps
         except Exception as e:
             db.session.rollback()
             steps.fail(e)
@@ -2716,11 +2716,11 @@ def _run_admin_tests():
             for t in mine.all():
                 core._hard_delete_ticket(t.id)
             InboundMail.query.filter(InboundMail.key.in_(keys)).delete()
-            if customer and customer.id:
-                core._delete_customer_record(customer)
+            if contact and contact.id:
+                core._delete_contact_record(contact)
             db.session.commit()
-            steps.cleanup('Sentinel customer, ticket and mail records deleted')
-    check('Inbound email: Processing', 'Customers only, threads, silent import', inbound_customers)
+            steps.cleanup('Sentinel contact, ticket and mail records deleted')
+    check('Inbound email: Processing', 'Contacts only, threads, silent import', inbound_contacts)
 
     def inbound_thread_senders():
         steps = Steps()
@@ -2733,15 +2733,15 @@ def _run_admin_tests():
             staff = _admin_emp.email.strip().lower()
             for key, address in zip(keys, (sender, colleague, staff)):
                 inbound._store_inbound_mail(key, address, 'Thread self-test', '<p>x</p>', [],
-                                    conversation=run, notify=False, customers_only=False)
+                                    conversation=run, notify=False, contacts_only=False)
             assert mine.count() == 1, f'{mine.count()} tickets from one thread'
             ticket = mine.first()
             notes = Message.query.filter_by(ticket_id=ticket.id).order_by(Message.id).all()
-            assert [m.is_customer_reply for m in notes] == [True, False]
-            assert not notes[1].is_customer_visible
-            steps.add('Colleague → customer reply, staff → internal note ✓')
+            assert [m.is_contact_reply for m in notes] == [True, False]
+            assert not notes[1].is_contact_visible
+            steps.add('Colleague → contact reply, staff → internal note ✓')
             inbound._store_inbound_mail(keys[3], stranger, 'Thread self-test', '<p>x</p>', [],
-                                conversation=run, notify=False, customers_only=False)
+                                conversation=run, notify=False, contacts_only=False)
             assert mine.count() == 2
             steps.add('Other domain gets its own ticket ✓')
             return 'pass', 'Mail threads are kept together', steps
@@ -2760,8 +2760,8 @@ def _run_admin_tests():
     def thread_size():
         def body(t, steps):
             assert core._thread_sizes([t.id])[t.id] == (1, 1)
-            for from_customer in (True, False, False):
-                db.session.add(Message(ticket_id=t.id, body='x', is_customer_reply=from_customer))
+            for from_contact in (True, False, False):
+                db.session.add(Message(ticket_id=t.id, body='x', is_contact_reply=from_contact))
             db.session.commit()
             assert core._thread_sizes([t.id])[t.id] == (4, 2)
             steps.add('Description and messages counted, split by side ✓')
@@ -2815,11 +2815,11 @@ def _run_admin_tests():
                 db.session.add(TicketWatch(ticket_id=t.id, employee_id=_admin_emp.id))
                 db.session.commit()
             assert not listed()
-            steps.add('Ticket without a customer reply not listed ✓')
-            db.session.add(Message(ticket_id=t.id, body='x', is_customer_reply=True))
+            steps.add('Ticket without a contact reply not listed ✓')
+            db.session.add(Message(ticket_id=t.id, body='x', is_contact_reply=True))
             db.session.commit()
             assert listed()
-            steps.add('Listed once the customer has replied ✓')
+            steps.add('Listed once the contact has replied ✓')
             t.status = 'closed'
             db.session.commit()
             assert not listed()
@@ -2839,7 +2839,7 @@ def _run_admin_tests():
                      {'name': 'liste.txt', 'type': 'text/plain', 'cid': None, 'inline': False,
                       'data': b'text'}]
             inbound._store_inbound_mail(key, sender, 'Files self-test', '<p>[cid:img@x]</p>', [],
-                                notify=False, customers_only=False,
+                                notify=False, contacts_only=False,
                                 load_files=lambda: files, full_text='[cid:img@x]')
             ticket = mine.one()
             assert '<img src="/inline/' in ticket.body and '[cid:' not in ticket.body
@@ -2903,7 +2903,7 @@ def _run_admin_tests():
                                    conversation)
                     assert not mock_send.called
                 message = t.messages.one()
-                assert message.is_customer_visible and message.from_mailbox
+                assert message.is_contact_visible and message.from_mailbox
                 steps.add('Added as visible answer, nobody mailed ✓')
                 return 'pass', 'Answers sent from the mailbox are imported', steps
             finally:
@@ -2925,7 +2925,7 @@ def _run_admin_tests():
                 for recipients, visible in (([t.submitter_email.lower()], True),
                                             (['other@example.invalid'], False), ((), False)):
                     note = inbound._add_thread_mail(t, sender, '<p>x</p>', None, recipients)
-                    assert note.is_customer_visible == visible and not note.is_customer_reply
+                    assert note.is_contact_visible == visible and not note.is_contact_reply
                 db.session.rollback()
                 steps.add('Visible only if the submitter received the mail ✓')
 
@@ -2947,9 +2947,9 @@ def _run_admin_tests():
                          patch('inbound._graph_details', return_value=('', '', internal)), \
                          patch('app.click.echo'), patch('mails.send_email') as mock_send:
                         assert inbound._show_staff_answers(when, False)['shown'] == 1
-                        assert not note.is_customer_visible
+                        assert not note.is_contact_visible
                         assert inbound._show_staff_answers(when, True)['shown'] == 1
-                        assert note.is_customer_visible and not mock_send.called
+                        assert note.is_contact_visible and not mock_send.called
                     steps.add('Stored notes corrected after a preview, nobody mailed ✓')
                 finally:
                     InboundMail.query.filter_by(key=key).delete()
@@ -2976,22 +2976,22 @@ def _run_admin_tests():
                     conversation=conversation, recipients=recipients, **options)
             try:
                 with patch('mails.send_email') as mock_send:
-                    store(keys[0], [sender, outsider], thread, customers_only=False)
+                    store(keys[0], [sender, outsider], thread, contacts_only=False)
                     ticket = mine.one()
                     assert ticket.submitter_email == outsider
                     message = ticket.messages.one()
-                    assert message.is_customer_visible and message.employee_id == emp.id
+                    assert message.is_contact_visible and message.employee_id == emp.id
                     assert not mock_send.called, 'a mail was sent'
                     steps.add('Outsider is the submitter, the mail a visible answer, '
                               'nobody confirmed ✓')
-                    store(keys[1], [], thread, address=outsider, customers_only=False,
+                    store(keys[1], [], thread, address=outsider, contacts_only=False,
                           notify=False)
                     assert mine.count() == 1 and ticket.messages.count() == 2
                     steps.add('Answer of the outsider joins the same ticket ✓')
                     assert store(keys[2], [outsider], inbound._inbound_key(thread, 'new'),
-                                 customers_only=True) == 'not_customer'
+                                 contacts_only=True) == 'not_contact'
                     assert mine.count() == 1
-                    steps.add('Customers only: no ticket for an unknown outsider ✓')
+                    steps.add('Contacts only: no ticket for an unknown outsider ✓')
 
                     msg = {'subject': 'Outreach self-test', 'sent': True,
                            'from': {'emailAddress': {'address': 'support@example.invalid'}},
@@ -3004,7 +3004,7 @@ def _run_admin_tests():
                     assert mine.count() == 2
                     opened = mine.order_by(Ticket.id.desc()).first()
                     assert opened.submitter_email == outsider
-                    assert opened.messages.one().is_customer_visible
+                    assert opened.messages.one().is_contact_visible
                     assert not mock_send.called, 'a mail was sent'
                     steps.add('Mail written from the support mailbox opens their ticket ✓')
                 return 'pass', 'Mails of employees to outsiders open their ticket', steps
@@ -3016,47 +3016,47 @@ def _run_admin_tests():
         return _with_employee('test-outreach', body)
     check('Inbound email: Processing', 'Mails of employees to outsiders', inbound_outreach)
 
-    def customer_auto_mails():
+    def contact_auto_mails():
         from unittest.mock import patch
 
         def body(t, steps):
-            token = mails._customer_auto_mails_override.set(False)
+            token = mails._contact_auto_mails_override.set(False)
             try:
                 with app.test_request_context(), patch('mails.send_email') as mock_send:
                     mails.notify_submitter_confirmation(t)
                     mails.notify_submitter_update(t)
-                    assert not mock_send.called, 'automatic mail to a customer'
-                    steps.add('Off: no confirmation and no status mail to customers ✓')
+                    assert not mock_send.called, 'automatic mail to a contact'
+                    steps.add('Off: no confirmation and no status mail to contacts ✓')
                     mails.notify_submitter_update(t, extra_message='x', author='x')
                     assert mock_send.call_count == 1
                     steps.add('Off: an answer written by an employee is still sent ✓')
                     assert mails._wants_auto_mail(_admin_emp.email)
                     steps.add('Off: employees still get automatic mails ✓')
             finally:
-                mails._customer_auto_mails_override.reset(token)
-            state = 'on' if app.config['CUSTOMER_AUTO_MAILS'] else 'off'
-            return 'pass', f'CUSTOMER_AUTO_MAILS is {state}; the switch works', steps
-        return _with_ticket('Customer mail switch self-test', body)
-    check('Email: Ticket events', 'Automatic mails to customers', customer_auto_mails)
+                mails._contact_auto_mails_override.reset(token)
+            state = 'on' if app.config['CONTACT_AUTO_MAILS'] else 'off'
+            return 'pass', f'CONTACT_AUTO_MAILS is {state}; the switch works', steps
+        return _with_ticket('Contact mail switch self-test', body)
+    check('Email: Ticket events', 'Automatic mails to contacts', contact_auto_mails)
 
     def staff_mail_content():
         def body(t, steps):
             t.body = '<p>Sentinel description</p>'
             msg = Message(ticket_id=t.id, employee_id=current_user.id,
-                          body='<p>Sentinel note</p>', is_customer_visible=False)
+                          body='<p>Sentinel note</p>', is_contact_visible=False)
             db.session.add(msg)
             db.session.commit()
             try:
                 with app.test_request_context(), mails._staff_locale():
                     mail_ = mails._watcher_mail(t, 'message', msg)
-                    internal = _('Internal note \u2013 not for the customer:')
+                    internal = _('Internal note \u2013 not for the contact:')
                     assert internal in mail_['body'] and 'Sentinel note' in mail_['body']
                     assert 'Sentinel note' in mail_['body_html']
                     steps.add('Internal note: text in the mail, marked as internal ✓')
-                    msg.is_customer_visible = True
+                    msg.is_contact_visible = True
                     mail_ = mails._watcher_mail(t, 'message', msg)
                     assert internal not in mail_['body'] and 'Sentinel note' in mail_['body']
-                    steps.add('Answer to the customer: not marked as internal ✓')
+                    steps.add('Answer to the contact: not marked as internal ✓')
                     mail_ = mails._ticket_mail(t, 'x', content=t)
                     assert 'Sentinel description' in mail_['body_text']
                     steps.add('New ticket: description in the mail ✓')
@@ -3081,9 +3081,9 @@ def _run_admin_tests():
                         inbound._store_inbound_mail(
                             key, emp.email.lower(),
                             f"Re: [{app.config['APP_NAME']}] New message - Ticket #{t.id}: x",
-                            '<p>x</p>', [], reply_text='Sentinel answer', customers_only=False)
+                            '<p>x</p>', [], reply_text='Sentinel answer', contacts_only=False)
                     note = t.messages.one()
-                    assert note.employee_id == emp.id and not note.is_customer_visible
+                    assert note.employee_id == emp.id and not note.is_contact_visible
                     assert t.status == 'closed' and not mock_send.called
                     steps.add('Answer of an employee becomes an internal note ✓')
                     return 'pass', 'Answers to notifications stay on their ticket', steps
@@ -3095,7 +3095,7 @@ def _run_admin_tests():
     check('Inbound email: Processing', 'Answers of employees to notifications',
           staff_reply_to_notification)
 
-    def one_mail_per_customer_reply():
+    def one_mail_per_contact_reply():
         from unittest.mock import patch
 
         def body_employee(emp, steps):
@@ -3108,13 +3108,13 @@ def _run_admin_tests():
                         mails.notify_watchers(t, 'x', 'x', silent=True, skip=[emp.email])
                         assert not mock_send.called, 'second mail'
                     steps.add('Watcher who was told already gets no second mail ✓')
-                    return 'pass', 'One mail per person for a customer reply', steps
+                    return 'pass', 'One mail per person for a contact reply', steps
                 finally:
                     db.session.delete(watch)
                     db.session.commit()
             return _with_ticket('One mail self-test', body)
         return _with_employee('sentinel-one-mail', body_employee)
-    check('Email: Watcher notifications', 'One mail per person', one_mail_per_customer_reply)
+    check('Email: Watcher notifications', 'One mail per person', one_mail_per_contact_reply)
 
     def new_ticket_without_project():
         from unittest.mock import patch
@@ -3132,68 +3132,68 @@ def _run_admin_tests():
         return _with_employee('sentinel-no-project', body_employee)
     check('Email: Ticket events', 'New ticket without project', new_ticket_without_project)
 
-    def customer_watching():
+    def contact_watching():
         from unittest.mock import patch
 
         def body(cust, steps):
             def ticket_body(t, _steps):
                 run = uuid.uuid4().hex[:8]
-                group = Group(name=f'Sentinel watch {run}', shared_tickets=True)
-                db.session.add(group)
-                cust.groups = [group]
+                project = Project(name=f'Sentinel watch {run}', shared_tickets=True)
+                db.session.add(project)
+                cust.projects = [project]
                 db.session.commit()
-                t.group_id = group.id
+                t.project_id = project.id
                 db.session.commit()
                 msg = Message(ticket_id=t.id, body='<p>Sentinel reply</p>',
-                              is_customer_reply=True)
+                              is_contact_reply=True)
                 db.session.add(msg)
                 db.session.commit()
                 try:
-                    group.shared_tickets, address = False, t.submitter_email
+                    project.shared_tickets, address = False, t.submitter_email
                     t.submitter_email = 'somebody-else@taskify.internal'
-                    assert not core._customer_may_access(cust, t) and not core._may_watch(cust, t)
+                    assert not core._contact_may_access(cust, t) and not core._may_watch(cust, t)
                     steps.add('Without sharing, tickets of others stay hidden ✓')
-                    group.shared_tickets = True
-                    assert core._customer_may_access(cust, t)
+                    project.shared_tickets = True
+                    assert core._contact_may_access(cust, t)
                     t.submitter_email = address
                     assert core._may_watch(cust, t)
-                    db.session.add(TicketWatch(ticket_id=t.id, customer_id=cust.id))
+                    db.session.add(TicketWatch(ticket_id=t.id, contact_id=cust.id))
                     db.session.commit()
-                    token = mails._customer_auto_mails_override.set(False)
+                    token = mails._contact_auto_mails_override.set(False)
                     try:
                         with app.test_request_context(), patch('mails.send_email') as mock_send:
-                            mails.notify_watchers(t, 'x', 'x', silent=True, **inbound._customer_copy(msg))
+                            mails.notify_watchers(t, 'x', 'x', silent=True, **inbound._contact_copy(msg))
                             sent = mock_send.call_args.kwargs
                             assert sent['recipients'] == [cust.email]
                             assert 'Sentinel reply' in sent['body_text'] and t.token in sent['body_text']
-                            steps.add('Watching customer gets the text and the link ✓')
+                            steps.add('Watching contact gets the text and the link ✓')
                             mock_send.reset_mock()
                             mails.notify_watchers(t, 'x', 'x', silent=True, skip=[cust.email],
-                                            **inbound._customer_copy(msg))
+                                            **inbound._contact_copy(msg))
                             assert not mock_send.called
                             steps.add('The author gets no copy ✓')
                     finally:
-                        mails._customer_auto_mails_override.reset(token)
-                    cust.groups = []
+                        mails._contact_auto_mails_override.reset(token)
+                    cust.projects = []
                     db.session.flush()
-                    core._drop_customer_watches(customer_id=cust.id)
+                    core._drop_contact_watches(contact_id=cust.id)
                     db.session.commit()
-                    assert not core._customer_may_access(cust, t)
+                    assert not core._contact_may_access(cust, t)
                     steps.add('Leaving the project ends watching and access ✓')
-                    return 'pass', 'Customers can watch tickets of their projects', steps
+                    return 'pass', 'Contacts can watch tickets of their projects', steps
                 finally:
                     TicketWatch.query.filter_by(ticket_id=t.id).delete()
                     db.session.delete(msg)
-                    t.group_id = None
-                    cust.groups = []
-                    db.session.delete(group)
+                    t.project_id = None
+                    cust.projects = []
+                    db.session.delete(project)
                     db.session.commit()
-            return _with_ticket('Customer watch self-test', ticket_body)
-        return _with_customer('watching', body)
-    check('Email: Watcher notifications', 'Customers watching tickets', customer_watching)
+            return _with_ticket('Contact watch self-test', ticket_body)
+        return _with_contact('watching', body)
+    check('Email: Watcher notifications', 'Contacts watching tickets', contact_watching)
 
     def contacts_isolated():
-        """The hard rule: a contact never sees a ticket of another customer, not
+        """The hard rule: a contact never sees a ticket of another contact, not
         even through a watch that staff or an import put there."""
         from unittest.mock import patch
 
@@ -3201,34 +3201,34 @@ def _run_admin_tests():
             def body_owner(owner, _steps):
                 def ticket_body(t, _steps):
                     t.submitter_email = owner.email
-                    db.session.add(TicketWatch(ticket_id=t.id, customer_id=stranger.id))
+                    db.session.add(TicketWatch(ticket_id=t.id, contact_id=stranger.id))
                     db.session.commit()
-                    assert core._customer_may_access(owner, t)
-                    assert not core._customer_may_access(stranger, t)
+                    assert core._contact_may_access(owner, t)
+                    assert not core._contact_may_access(stranger, t)
                     steps.add('Owner sees the ticket, a stranger with a watch does not ✓')
                     c = app.test_client()
                     with c.session_transaction() as session:
-                        session['customer_id'] = stranger.id
-                    for url in (f'/status/{t.token}', f'/customer/uploads/{t.id}/x'):
+                        session['contact_id'] = stranger.id
+                    for url in (f'/status/{t.token}', f'/contact/uploads/{t.id}/x'):
                         code = c.get(url).status_code
                         steps.add(f'GET {url[:12]}… as the stranger → {code}')
                         assert code == 403, f'{url} gave a stranger {code}'
-                    dashboard = c.get('/customer/dashboard?view=groups').get_data(as_text=True)
+                    dashboard = c.get('/contact/dashboard?view=projects').get_data(as_text=True)
                     assert t.subject not in dashboard
                     steps.add('Not on the stranger\'s dashboard ✓')
                     with app.test_request_context(), patch('mails.send_email') as mock_send:
-                        mails.notify_watchers(t, 'x', 'x', silent=True, customer_extra_message='secret')
+                        mails.notify_watchers(t, 'x', 'x', silent=True, contact_extra_message='secret')
                         assert not any(stranger.email in (call.kwargs.get('recipients') or [])
                                        for call in mock_send.call_args_list)
                     steps.add('The stranger is not mailed about it ✓')
-                    return 'pass', 'Contacts never see tickets of other customers', steps
+                    return 'pass', 'Contacts never see tickets of other contacts', steps
                 try:
                     return _with_ticket('Isolation self-test', ticket_body)
                 finally:
                     db.session.rollback()
-            return _with_customer('isolation owner', body_owner)
-        return _with_customer('isolation stranger', body_outsider)
-    check('Functional: Accounts', 'Contacts never see tickets of other customers', contacts_isolated)
+            return _with_contact('isolation owner', body_owner)
+        return _with_contact('isolation stranger', body_outsider)
+    check('Functional: Accounts', 'Contacts never see tickets of other contacts', contacts_isolated)
 
     def watcher_answers():
         from unittest.mock import patch
@@ -3236,19 +3236,19 @@ def _run_admin_tests():
 
         def body(cust, steps):
             def ticket_body(t, _steps):
-                group = Group(name=f'Sentinel answers {uuid.uuid4().hex[:8]}', shared_tickets=True)
-                db.session.add(group)
-                cust.groups = [group]
+                project = Project(name=f'Sentinel answers {uuid.uuid4().hex[:8]}', shared_tickets=True)
+                db.session.add(project)
+                cust.projects = [project]
                 db.session.commit()
-                t.group_id = group.id
-                db.session.add(TicketWatch(ticket_id=t.id, customer_id=cust.id))
+                t.project_id = project.id
+                db.session.add(TicketWatch(ticket_id=t.id, contact_id=cust.id))
                 db.session.commit()
                 try:
                     with patch('mails.send_email') as mock_send:
                         inbound._store_inbound_mail(
                             key, cust.email.lower(),
                             f"Re: [{app.config['APP_NAME']}] Ticket #{t.id}", '<p>x</p>', [],
-                            reply_text='Sentinel watcher answer', customers_only=False)
+                            reply_text='Sentinel watcher answer', contacts_only=False)
                     reply = t.messages.one()
                     assert reply.sender_email == cust.email.lower()
                     steps.add('Mailed answer of a watcher lands on the ticket ✓')
@@ -3260,14 +3260,14 @@ def _run_admin_tests():
                 finally:
                     InboundMail.query.filter_by(key=key).delete()
                     TicketWatch.query.filter_by(ticket_id=t.id).delete()
-                    t.group_id = None
-                    cust.groups = []
+                    t.project_id = None
+                    cust.projects = []
                     db.session.commit()
-                    db.session.delete(group)
+                    db.session.delete(project)
                     db.session.commit()
             return _with_ticket('Watcher answer self-test', ticket_body)
-        return _with_customer('watcher-answer', body)
-    check('Inbound email: Processing', 'Answers of watching customers', watcher_answers)
+        return _with_contact('watcher-answer', body)
+    check('Inbound email: Processing', 'Answers of watching contacts', watcher_answers)
 
     def german_texts():
         from babel.messages.extract import extract_from_file
@@ -3305,40 +3305,40 @@ def _run_admin_tests():
                 t.submitter_email = cust.email
                 db.session.commit()
                 try:
-                    assert mails._customer_by_email(other.upper()).id == cust.id
+                    assert mails._contact_by_email(other.upper()).id == cust.id
                     assert core._email_taken_by_other(other)
-                    assert not core._email_taken_by_other(other, exclude_customer_id=cust.id)
-                    steps.add('Address belongs to the customer and to nobody else ✓')
+                    assert not core._email_taken_by_other(other, exclude_contact_id=cust.id)
+                    steps.add('Address belongs to the contact and to nobody else ✓')
                     with patch('mails.send_email'):
                         inbound._store_inbound_mail(
                             key, other, f"Re: [{app.config['APP_NAME']}] Ticket #{t.id}", '<p>x</p>',
-                            [], reply_text='Sentinel private answer', customers_only=True)
+                            [], reply_text='Sentinel private answer', contacts_only=True)
                     assert t.messages.one().sender_email == other
                     steps.add('Mailed reply from it lands on the ticket ✓')
                     t.submitter_email = other
                     db.session.commit()
-                    assert core._customer_may_access(cust, t) and not core._may_watch(cust, t)
-                    steps.add('Ticket opened from it is the customer\'s own ✓')
+                    assert core._contact_may_access(cust, t) and not core._may_watch(cust, t)
+                    steps.add('Ticket opened from it is the contact\'s own ✓')
                     return 'pass', 'Further addresses count like the main one', steps
                 finally:
                     InboundMail.query.filter_by(key=key).delete()
                     core._set_other_emails(cust, [])
                     db.session.commit()
             return _with_ticket('Further address self-test', ticket_body)
-        return _with_customer('further-address', body)
-    check('Inbound email: Processing', 'Further addresses of customers', further_addresses)
+        return _with_contact('further-address', body)
+    check('Inbound email: Processing', 'Further addresses of contacts', further_addresses)
 
-    def no_internal_activity_for_customers():
+    def no_internal_activity_for_contacts():
         def body(t, steps):
             for value in ('internal', 'visible'):
                 core.log_event(t, 'message_added', to_value=value)
             db.session.commit()
-            shown = [e.to_value for e in mails._customer_events([t.id]) if e.event_type == 'message_added']
+            shown = [e.to_value for e in mails._contact_events([t.id]) if e.event_type == 'message_added']
             assert shown == ['visible'], shown
-            steps.add('Activity of customers leaves out internal notes ✓')
-            return 'pass', 'Customers learn nothing about internal notes', steps
-        return _with_ticket('Customer activity self-test', body)
-    check('Security', 'No internal notes in customer activity', no_internal_activity_for_customers)
+            steps.add('Activity of contacts leaves out internal notes ✓')
+            return 'pass', 'Contacts learn nothing about internal notes', steps
+        return _with_ticket('Contact activity self-test', body)
+    check('Security', 'No internal notes in contact activity', no_internal_activity_for_contacts)
 
     def old_mantis_links():
         def body(t, steps):
@@ -3394,7 +3394,7 @@ def _run_admin_tests():
         return _with_employee('last-seen', body)
     check('Functional: Accounts', 'Last visit of an account', last_seen)
 
-    def customer_invitations():
+    def contact_invitations():
         from unittest.mock import patch
 
         def body(cust, steps):
@@ -3410,9 +3410,9 @@ def _run_admin_tests():
                     assert cust.can_be_invited is not works, works
                     steps.add('Sent invitation is noted ✓' if works
                               else 'Failed invitation is not noted ✓')
-            return 'pass', 'Invitations to customers can be sent together', steps
-        return _with_customer('invite', body)
-    check('Functional: Accounts', 'Invitations to several customers', customer_invitations)
+            return 'pass', 'Invitations to contacts can be sent together', steps
+        return _with_contact('invite', body)
+    check('Functional: Accounts', 'Invitations to several contacts', contact_invitations)
 
     def mantis_texts():
         from types import SimpleNamespace
@@ -3435,26 +3435,26 @@ def _run_admin_tests():
             db.session.add(t)
             db.session.commit()
             try:
-                assert not core._customer_may_access(cust, t), 'customer may see it'
-                steps.add('Hidden from the submitting customer ✓')
+                assert not core._contact_may_access(cust, t), 'contact may see it'
+                steps.add('Hidden from the submitting contact ✓')
                 with app.test_request_context(), patch('mails.send_email') as mock_send:
                     mails.notify_submitter_confirmation(t)
                     mails.notify_submitter_update(t, extra_message='x', author=None)
-                    assert not mock_send.called, 'customer was mailed'
-                steps.add('No mail to the customer ✓')
+                    assert not mock_send.called, 'contact was mailed'
+                steps.add('No mail to the contact ✓')
                 t.is_internal = False
-                assert mails.customers_with_sight(t) == [cust.name], mails.customers_with_sight(t)
+                assert mails.contacts_with_sight(t) == [cust.name], mails.contacts_with_sight(t)
                 steps.add('Who could see it is named ✓')
-                assert core._customer_may_access(cust, t)
+                assert core._contact_may_access(cust, t)
                 steps.add('Visible again when released ✓')
             finally:
                 db.session.delete(t)
                 db.session.commit()
             return 'pass', 'Internal tickets stay with the staff', steps
-        return _with_customer('internal', body)
+        return _with_contact('internal', body)
     check('Security', 'Internal tickets', internal_tickets)
 
-    def staff_ticket_for_customer():
+    def staff_ticket_for_contact():
         from unittest.mock import patch
 
         def body(cust, steps):
@@ -3475,34 +3475,34 @@ def _run_admin_tests():
                     told = any(c.kwargs['recipients'] == [cust.email]
                                for c in mock_send.call_args_list)
                     assert told is mailed, (internal, told)
-                steps.add('Ticket belongs to the customer, internal ones stay unmailed ✓')
+                steps.add('Ticket belongs to the contact, internal ones stay unmailed ✓')
             finally:
                 for t in Ticket.query.filter_by(subject=subject).all():
                     TicketEvent.query.filter_by(ticket_id=t.id).delete()
                     db.session.delete(t)
                 db.session.commit()
-            return 'pass', 'Staff can open tickets for customers', steps
-        return _with_customer('onbehalf', body)
-    check('Functional: Accounts', 'Ticket for a customer', staff_ticket_for_customer)
+            return 'pass', 'Staff can open tickets for contacts', steps
+        return _with_contact('onbehalf', body)
+    check('Functional: Accounts', 'Ticket for a contact', staff_ticket_for_contact)
 
     def domain_project():
         run = uuid.uuid4().hex[:8]
         domain = f'sentinel-{run}.example'
-        group = Group(name=f'Sentinel domain {run}')
-        row = MailDomain(domain=domain, group=group)
+        project = Project(name=f'Sentinel domain {run}')
+        row = MailDomain(domain=domain, project=project)
         ticket = Ticket(submitter_email=f'new@{domain}', subject='Sentinel domain', body='x')
-        db.session.add_all([group, row, ticket])
+        db.session.add_all([project, row, ticket])
         db.session.commit()
         try:
             inbound._apply_sender_project(ticket)
-            assert ticket.group_id == group.id, 'mail was not put into the project'
-            assert inbound._domain_projects()[domain] == group.id
+            assert ticket.project_id == project.id, 'mail was not put into the project'
+            assert inbound._domain_projects()[domain] == project.id
             return 'pass', 'The project of a mail domain is applied and suggested', []
         finally:
             TicketEvent.query.filter_by(ticket_id=ticket.id).delete()
             db.session.delete(ticket)
             db.session.delete(row)
-            db.session.delete(group)
+            db.session.delete(project)
             db.session.commit()
     check('Email: Inbound', 'Project by mail domain', domain_project)
 
@@ -3522,25 +3522,25 @@ def _run_admin_tests():
                 with app.app_context():
                     return client.get(url)
             with client.session_transaction() as s:
-                s['customer_id'] = cust.id
+                s['contact_id'] = cust.id
             for url in ('/help', '/help?manual=manual-admin'):
                 response = get(url)
                 assert response.status_code == 302 and '/login' in response.location, url
-            steps.add('A customer cannot open the staff manuals ✓')
+            steps.add('A contact cannot open the staff manuals ✓')
             me = Employee.query.filter_by(is_admin=True, is_active=True).first()
             if me:
                 with client.session_transaction() as s:
                     s.clear()
                     s['_user_id'], s['_fresh'] = str(me.id), True
-                    s['view_as_customer_id'] = cust.id
+                    s['view_as_contact_id'] = cust.id
                 response = get('/help?manual=manual-admin')
-                assert response.location and response.location.endswith('/customer/help'), \
+                assert response.location and response.location.endswith('/contact/help'), \
                     'the preview shows the admin manual'
-                page = get('/customer/help').get_data(as_text=True)
+                page = get('/contact/help').get_data(as_text=True)
                 assert '/admin/' not in page.split('</nav>')[0], 'admin menu in the preview'
-                steps.add('The customer preview shows the customer manual and menu ✓')
+                steps.add('The contact preview shows the contact manual and menu ✓')
             return 'pass', 'Staff manuals are for staff only', steps
-        return _with_customer('manuals', body)
+        return _with_contact('manuals', body)
     check('Security', 'Manuals for staff only', manuals_for_staff_only)
 
     def ticket_language():
@@ -3553,7 +3553,7 @@ def _run_admin_tests():
         try:
             with patch('mails.send_email'):
                 inbound._store_inbound_mail(key, sender, 'Language self-test', '<p>x</p>', [],
-                                    notify=False, customers_only=False)
+                                    notify=False, contacts_only=False)
             ticket = mine.one()
             assert ticket.locale == inbound._default_ticket_locale(), ticket.locale
             steps.add(f'Mailed-in ticket gets the default language ({ticket.locale}) ✓')
@@ -3576,22 +3576,22 @@ def _run_admin_tests():
             steps.cleanup('Sentinel ticket and mail record deleted')
     check('Inbound email: Processing', 'Ticket language', ticket_language)
 
-    def customer_access():
+    def contact_access():
         from unittest.mock import patch
 
         def body(cust, steps):
             def ticket_body(t, _steps):
-                assert not core._customer_may_access(cust, t)
+                assert not core._contact_may_access(cust, t)
                 steps.add('Foreign ticket → no access ✓')
-                watch = TicketWatch(ticket_id=t.id, customer_id=cust.id)
+                watch = TicketWatch(ticket_id=t.id, contact_id=cust.id)
                 db.session.add(watch)
                 db.session.commit()
-                assert not core._customer_may_access(cust, t)
+                assert not core._contact_may_access(cust, t)
                 steps.add('A watch alone gives no access ✓')
                 db.session.delete(watch)
                 t.submitter_email = cust.email.upper()
                 db.session.commit()
-                assert core._customer_may_access(cust, t)
+                assert core._contact_may_access(cust, t)
                 steps.add('Submitter → access ✓')
 
                 nobody = f'sentinel-noaccount{SENTINEL_SUFFIX}'
@@ -3604,10 +3604,10 @@ def _run_admin_tests():
                         assert t.token not in text, 'link for a recipient without account'
                     db.session.rollback()
                 steps.add('Login required and no account → mail without link ✓')
-                return 'pass', 'Customers only reach their own tickets', steps
+                return 'pass', 'Contacts only reach their own tickets', steps
             return _with_ticket('Access self-test', ticket_body)
-        return _with_customer('access', body)
-    check('Email: Ticket events', 'Customer access and status links', customer_access)
+        return _with_contact('access', body)
+    check('Email: Ticket events', 'Contact access and status links', contact_access)
 
     def inbound_empty_lines():
         steps = Steps()
@@ -3749,7 +3749,7 @@ def _run_admin_tests():
         steps = Steps()
         domain = f'sentinel-{uuid.uuid4().hex[:8]}.invalid'
         sender = f'someone@{domain}'
-        customer = None
+        contact = None
         try:
             assert inbound._normalize_domain(f' @{domain.upper()} ') == domain
             assert not inbound._normalize_domain('no domain') and not inbound._normalize_domain('a@b.com')
@@ -3760,23 +3760,23 @@ def _run_admin_tests():
             assert inbound._sender_allowlist()(sender)
             assert not inbound._sender_allowlist()(f'someone@sub.{domain}')
             steps.add('Only senders of exactly this domain are allowed ✓')
-            customer = Customer(name='Sentinel', email=sender, is_active=False)
-            customer.set_password(secrets.token_hex(16))
-            db.session.add(customer)
+            contact = Contact(name='Sentinel', email=sender, is_active=False)
+            contact.set_password(secrets.token_hex(16))
+            db.session.add(contact)
             db.session.commit()
             assert not inbound._sender_allowlist()(sender)
-            steps.add('Deactivated customer stays blocked ✓')
+            steps.add('Deactivated contact stays blocked ✓')
             return 'pass', 'Allowed mail domains work', steps
         except Exception as e:
             db.session.rollback()
             steps.fail(e)
             return 'fail', f'{type(e).__name__}: {e}', steps
         finally:
-            if customer and customer.id:
-                core._delete_customer_record(customer)
+            if contact and contact.id:
+                core._delete_contact_record(contact)
             MailDomain.query.filter_by(domain=domain).delete()
             db.session.commit()
-            steps.cleanup('Sentinel domain and customer deleted')
+            steps.cleanup('Sentinel domain and contact deleted')
     check('Inbound email: Processing', 'Allowed mail domains', inbound_domains)
 
     # --- Unsent drafts are only dropped once the server has the text ----------
@@ -3883,9 +3883,9 @@ def _run_admin_tests():
             assert not upload_root.startswith(static_root), \
                 'UPLOAD_FOLDER is inside static/ — files may be web-accessible!'
             steps.add('Upload folder is outside static/ ✓')
-            # Check upload route requires auth (employee or customer)
-            code, _ = _anon_get('/customer/uploads/1/x')
-            steps.add(f'GET /customer/uploads/1/x (anon) → {code}')
+            # Check upload route requires auth (employee or contact)
+            code, _ = _anon_get('/contact/uploads/1/x')
+            steps.add(f'GET /contact/uploads/1/x (anon) → {code}')
             assert code in (302, 401, 403), f'Upload served without auth: {code}'
             steps.add('Upload route requires authentication ✓')
             return 'pass', 'Upload folder outside static/ and route requires auth', steps

@@ -12,7 +12,7 @@
 <!-- Stats row -->
 <div class="row stat-strip mb-4">
   <div class="col-6 col-md-3">
-    <a href="{{ url_for('customer_dashboard', view='all', status='open') }}" class="text-decoration-none">
+    <a href="{{ url_for('contact_dashboard', view='all', status='open') }}" class="text-decoration-none">
       <div data-tone="warning" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
@@ -25,7 +25,7 @@
     </a>
   </div>
   <div class="col-6 col-md-3">
-    <a href="{{ url_for('customer_dashboard', view='all', status='in_progress') }}" class="text-decoration-none">
+    <a href="{{ url_for('contact_dashboard', view='all', status='in_progress') }}" class="text-decoration-none">
       <div data-tone="primary" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
@@ -38,7 +38,7 @@
     </a>
   </div>
   <div class="col-6 col-md-3">
-    <a href="{{ url_for('customer_dashboard', view='awaiting') }}" class="text-decoration-none">
+    <a href="{{ url_for('contact_dashboard', view='awaiting') }}" class="text-decoration-none">
       <div data-tone="danger" class="card stat-card {{ 'is-zero' if not stats.awaiting_reply }} shadow-sm h-100 {{ 'border-warning border-2' if view == 'awaiting' }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-chat-dots"></i></span>
@@ -51,7 +51,7 @@
     </a>
   </div>
   <div class="col-6 col-md-3">
-    <a href="{{ url_for('customer_dashboard', view='closed') }}" class="text-decoration-none">
+    <a href="{{ url_for('contact_dashboard', view='closed') }}" class="text-decoration-none">
       <div data-tone="success" class="card stat-card {{ 'is-zero' if not stats.closed }} shadow-sm h-100 {{ 'border-success border-2' if view == 'closed' }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
@@ -78,13 +78,13 @@
         <ul class="nav view-tabs px-2">
           <li class="nav-item">
             <a class="nav-link {{ 'active' if view == 'all' }}"
-               href="{{ url_for('customer_dashboard', view='all', status=status_filter or None, q=q or None) }}">
+               href="{{ url_for('contact_dashboard', view='all', status=status_filter or None, q=q or None) }}">
               <i class="bi bi-grid me-1"></i>{{ _('All') }}
             </a>
           </li>
           <li class="nav-item">
             <a class="nav-link {{ 'active' if view == 'awaiting' }}"
-               href="{{ url_for('customer_dashboard', view='awaiting') }}">
+               href="{{ url_for('contact_dashboard', view='awaiting') }}">
               <i class="bi bi-chat-dots me-1"></i>{{ _('Awaiting reply') }}
               {% if stats.awaiting_reply %}
               <span class="badge rounded-pill bg-warning text-dark ms-1">{{ stats.awaiting_reply }}</span>
@@ -93,16 +93,16 @@
           </li>
           <li class="nav-item">
             <a class="nav-link {{ 'active' if view == 'closed' }}"
-               href="{{ url_for('customer_dashboard', view='closed', q=q or None) }}">
+               href="{{ url_for('contact_dashboard', view='closed', q=q or None) }}">
               <i class="bi bi-check-circle me-1"></i>{{ _('Resolved / Closed') }}
             </a>
           </li>
-          {% if customer_groups %}
+          {% if contact_projects %}
           <li class="nav-item">
-            <a class="nav-link {{ 'active' if view == 'groups' }}"
-               href="{{ url_for('customer_dashboard', view='groups', q=q or None) }}"
+            <a class="nav-link {{ 'active' if view == 'projects' }}"
+               href="{{ url_for('contact_dashboard', view='projects', q=q or None) }}"
                data-bs-toggle="tooltip"
-               data-bs-title="{{ customer_groups | map(attribute='name') | join(', ') }}">
+               data-bs-title="{{ contact_projects | map(attribute='name') | join(', ') }}">
               <i class="bi bi-folder me-1"></i>{{ _('Project Tickets') }}
             </a>
           </li>
@@ -126,14 +126,14 @@
             {% endif %}
           </div>
 
-          {% if view == 'groups' and customer_groups | length > 1 %}
+          {% if view == 'projects' and contact_projects | length > 1 %}
           <select name="project_id" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
             <option value="">{{ _('All Projects') }}</option>
-            {% for g in customer_groups %}
+            {% for g in contact_projects %}
             <option value="{{ g.id }}" {{ 'selected' if project_id == g.id }}>{{ g.name }}</option>
             {% endfor %}
           </select>
-          {% elif view == 'groups' and project_id %}
+          {% elif view == 'projects' and project_id %}
           <input type="hidden" name="project_id" value="{{ project_id }}">
           {% endif %}
 
@@ -154,7 +154,7 @@
           {% endif %}
 
           {% if q or status_filter or project_id %}
-          <a href="{{ url_for('customer_dashboard', view=view) }}" class="btn btn-outline-secondary btn-sm">
+          <a href="{{ url_for('contact_dashboard', view=view) }}" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-x-lg me-1"></i>{{ _('Clear') }}
           </a>
           {% endif %}
@@ -194,7 +194,7 @@
                   </span>
                   {% endif %}
                 </div>
-                {% if view == 'groups' and not customer.owns(ticket.submitter_email) %}
+                {% if view == 'projects' and not contact.owns(ticket.submitter_email) %}
                 {% set _name = submitter_map.get(ticket.submitter_email.lower()) %}
                 <div class="small text-muted mt-1">
                   <i class="bi bi-person me-1"></i>
@@ -202,11 +202,11 @@
                   {% else %}{{ ticket.submitter_email }}{% endif %}
                 </div>
                 {% endif %}
-                {% if ticket.group %}
+                {% if ticket.project %}
                 <div class="small text-nowrap mt-1">
-                  <a href="{{ url_for('customer_dashboard', view='groups', q=q or None) }}"
+                  <a href="{{ url_for('contact_dashboard', view='projects', q=q or None) }}"
                      class="text-decoration-none text-muted">
-                    <i class="bi bi-folder me-1"></i>{{ ticket.group.name }}
+                    <i class="bi bi-folder me-1"></i>{{ ticket.project.name }}
                   </a>
                 </div>
                 {% endif %}
@@ -232,8 +232,8 @@
           {{ _('No tickets are awaiting your reply.') }}
         {% elif view == 'closed' %}
           {{ _('No resolved or closed tickets.') }}
-        {% elif view == 'groups' %}
-          {% if not customer_groups %}
+        {% elif view == 'projects' %}
+          {% if not contact_projects %}
             {{ _('You are not assigned to any projects.') }}
           {% elif q or status_filter %}
             {{ _('No tickets match your filters.') }}
@@ -268,19 +268,19 @@
         <nav>
           <ul class="pagination pagination-sm mb-0">
             <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
-              <a class="page-link" href="{{ url_for('customer_dashboard', view=view, q=q or None, status=status_filter or None, project_id=project_id or None, page=pagination.prev_num) }}">‹</a>
+              <a class="page-link" href="{{ url_for('contact_dashboard', view=view, q=q or None, status=status_filter or None, project_id=project_id or None, page=pagination.prev_num) }}">‹</a>
             </li>
             {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
               {% if p %}
               <li class="page-item {{ 'active' if p == pagination.page }}">
-                <a class="page-link" href="{{ url_for('customer_dashboard', view=view, q=q or None, status=status_filter or None, project_id=project_id or None, page=p) }}">{{ p }}</a>
+                <a class="page-link" href="{{ url_for('contact_dashboard', view=view, q=q or None, status=status_filter or None, project_id=project_id or None, page=p) }}">{{ p }}</a>
               </li>
               {% else %}
               <li class="page-item disabled"><span class="page-link">…</span></li>
               {% endif %}
             {% endfor %}
             <li class="page-item {{ 'disabled' if not pagination.has_next }}">
-              <a class="page-link" href="{{ url_for('customer_dashboard', view=view, q=q or None, status=status_filter or None, project_id=project_id or None, page=pagination.next_num) }}">›</a>
+              <a class="page-link" href="{{ url_for('contact_dashboard', view=view, q=q or None, status=status_filter or None, project_id=project_id or None, page=pagination.next_num) }}">›</a>
             </li>
           </ul>
         </nav>
@@ -322,13 +322,13 @@
         <li class="list-group-item feed-event d-flex gap-2">
             {% if ev.event_type == 'status' %}
               <i class="bi bi-arrow-repeat text-warning flex-shrink-0"></i>
-            {% elif ev.event_type == 'customer_reply' %}
+            {% elif ev.event_type == 'contact_reply' %}
               <i class="bi bi-person-exclamation text-warning flex-shrink-0"></i>
             {% elif ev.event_type == 'attachment' %}
               <i class="bi bi-paperclip text-muted flex-shrink-0"></i>
             {% elif ev.event_type == 'assignment' %}
               <i class="bi bi-person-check text-primary flex-shrink-0"></i>
-            {% elif ev.event_type == 'group' %}
+            {% elif ev.event_type == 'project' %}
               <i class="bi bi-folder text-primary flex-shrink-0"></i>
             {% elif ev.event_type == 'ticket_created' %}
               <i class="bi bi-plus-circle text-success flex-shrink-0"></i>
@@ -341,7 +341,7 @@
                 {% if ev.event_type == 'status' %}
                   {{ _('Status changed') }}
                   <span class="badge bg-secondary">{{ status_label(ev.from_value) }}</span>→<span class="badge bg-{{ {'open':'secondary','in_progress':'primary','resolved':'success','closed':'dark'}.get(ev.to_value,'secondary') }}">{{ status_label(ev.to_value) }}</span>
-                {% elif ev.event_type == 'customer_reply' %}
+                {% elif ev.event_type == 'contact_reply' %}
                   {{ _('You replied') }}
                 {% elif ev.event_type == 'attachment' %}
                   {{ _('File attached') }}: <em>{{ ev.to_value }}</em>
@@ -351,14 +351,14 @@
                   {% else %}
                     {{ _('Assignment removed') }}
                   {% endif %}
-                {% elif ev.event_type == 'group' %}
+                {% elif ev.event_type == 'project' %}
                   {% if ev.to_value %}
                     {{ _('Added to project') }} <strong>{{ ev.to_value }}</strong>
                   {% else %}
                     {{ _('Removed from project') }}
                   {% endif %}
                 {% elif ev.event_type == 'ticket_created' %}
-                  {% if customer.owns(ev.ticket.submitter_email) %}
+                  {% if contact.owns(ev.ticket.submitter_email) %}
                     {{ _('You submitted this ticket') }}
                   {% else %}
                     {% set actor = ev.actor.username if ev.actor else ev.to_value %}
@@ -366,7 +366,7 @@
                   {% endif %}
                 {% elif ev.event_type in ('message_added', 'email_received') %}
                   {% if ev.event_type == 'email_received' %}
-                    <strong>{{ customer.name if customer.owns(ev.ticket.submitter_email) else ev.ticket.submitter_email }}</strong>
+                    <strong>{{ contact.name if contact.owns(ev.ticket.submitter_email) else ev.ticket.submitter_email }}</strong>
                     {{ _('added a message') }}
                   {% else %}
                     {% set actor = ev.actor.username if ev.actor else _('Support Team') %}

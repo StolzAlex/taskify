@@ -12,7 +12,7 @@
               placeholder="{{ _('Direction for the AI (optional), e.g. what happened and since when') if for_new_ticket else _('Direction for the AI (optional), e.g. offer an appointment on Friday') }}"></textarea>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       {% if not for_new_ticket %}
-      <div class="btn-group btn-group-sm ai-tones" role="group" aria-label="{{ _('Reply tone') }}">
+      <div class="btn-group btn-group-sm ai-tones" role="project" aria-label="{{ _('Reply tone') }}">
         <input type="radio" class="btn-check" name="aiTone" id="toneFormal" value="formal" autocomplete="off" checked>
         <label class="btn btn-outline-secondary" for="toneFormal">{{ _('Formal') }}</label>
         <input type="radio" class="btn-check" name="aiTone" id="toneFriendly" value="friendly" autocomplete="off">

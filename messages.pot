@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-21 10:21+0100\n"
+"POT-Creation-Date: 2026-12-21 10:33+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -123,588 +123,600 @@ msgstr ""
 msgid "The answer of the AI could not be read. Please try again."
 msgstr ""
 
-#: app.py:126
+#: app.py:127
 msgid "Please log in to access this page."
 msgstr ""
 
-#: app.py:155 templates/customer/dashboard.html:21 templates/dashboard.html:146
+#: app.py:156 templates/contact/dashboard.html:21 templates/dashboard.html:146
 msgid "Open"
 msgstr ""
 
-#: app.py:156 templates/customer/dashboard.html:34 templates/dashboard.html:159
+#: app.py:157 templates/contact/dashboard.html:34 templates/dashboard.html:159
 msgid "In Progress"
 msgstr ""
 
-#: app.py:157
+#: app.py:158
 msgid "Resolved"
 msgstr ""
 
-#: app.py:158
+#: app.py:159
 msgid "Closed"
 msgstr ""
 
-#: app.py:252
+#: app.py:253
 msgid "Signature"
 msgstr ""
 
-#: app.py:308
+#: app.py:309
 #, python-format
 msgid "+%(count)s more recipients"
 msgstr ""
 
-#: app.py:406
+#: app.py:407
 #, python-format
 msgid "Earlier mails (%(count)s)"
 msgstr ""
 
-#: app.py:669 templates/base.html:294
+#: app.py:670 templates/base.html:294
 msgid "Password must be at least 12 characters long."
 msgstr ""
 
-#: app.py:671 templates/base.html:295
+#: app.py:672 templates/base.html:295
 msgid "Password must contain at least one uppercase letter."
 msgstr ""
 
-#: app.py:673 templates/base.html:296
+#: app.py:674 templates/base.html:296
 msgid "Password must contain at least one lowercase letter."
 msgstr ""
 
-#: app.py:675 templates/base.html:297
+#: app.py:676 templates/base.html:297
 msgid "Password must contain at least one digit."
 msgstr ""
 
-#: app.py:677 templates/base.html:298
+#: app.py:678 templates/base.html:298
 msgid "Password must contain at least one special character."
 msgstr ""
 
-#: app.py:701
-msgid "Please log in to your customer account."
+#: app.py:702
+msgid "Please log in to your contact account."
 msgstr ""
 
-#: app.py:867
+#: app.py:868
 msgid "This link is invalid or has expired."
 msgstr ""
 
-#: app.py:874 templates/setup_password.html:60
+#: app.py:875 templates/setup_password.html:60
 msgid "Passwords do not match."
 msgstr ""
 
-#: app.py:884
+#: app.py:885
 msgid "Password set! You can now log in."
 msgstr ""
 
-#: app.py:896
+#: app.py:897
 msgid "Setup already complete."
 msgstr ""
 
-#: app.py:906 app.py:1051 app.py:1710 app.py:2599 app.py:3462
+#: app.py:907 app.py:1057 app.py:1715 app.py:2604 app.py:3470
 msgid "All fields are required."
 msgstr ""
 
-#: app.py:916
+#: app.py:917
 msgid "Admin account created. Please log in."
 msgstr ""
 
-#: app.py:1011
+#: app.py:1015
 #, python-format
-msgid "Customers cannot watch an internal ticket: %(names)s"
+msgid "Contacts cannot watch an internal ticket: %(names)s"
 msgstr ""
 
-#: app.py:1053
+#: app.py:1017
+#, python-format
+msgid "Not added as watchers, they may not see this ticket: %(names)s"
+msgstr ""
+
+#: app.py:1059
 msgid "\"On behalf of\" needs one e-mail address."
 msgstr ""
 
-#: app.py:1101
+#: app.py:1107
 #, python-format
 msgid "Ticket #%(id)s has been created."
 msgstr ""
 
-#: app.py:1104
+#: app.py:1110
 #, python-format
 msgid ""
 "Your ticket has been submitted! Track it at <a "
 "href=\"%(url)s\">/status/%(token)s…</a>"
 msgstr ""
 
-#: app.py:1156
+#: app.py:1162
 msgid "Please log in to view your ticket."
 msgstr ""
 
-#: app.py:1220 app.py:2810
+#: app.py:1226 app.py:2815
 msgid "You are no longer watching this ticket."
 msgstr ""
 
-#: app.py:1229 app.py:2814
+#: app.py:1235 app.py:2819
 msgid "You are now watching this ticket."
 msgstr ""
 
-#: app.py:1241 templates/ticket_status.html:186
+#: app.py:1247 templates/ticket_status.html:186
 #, python-format
 msgid "This ticket is %(status)s — replies are disabled."
 msgstr ""
 
-#: app.py:1246
+#: app.py:1252
 msgid "Reply cannot be empty."
 msgstr ""
 
-#: app.py:1250 app.py:2535
+#: app.py:1256 app.py:2540
 msgid "Message added."
 msgstr ""
 
-#: app.py:1280 app.py:2488
+#: app.py:1286 app.py:2493
 msgid "File upload failed."
 msgstr ""
 
-#: app.py:1294
+#: app.py:1300
 msgid "Your reply has been sent."
 msgstr ""
 
-#: app.py:1315
+#: app.py:1321
 msgid "Ticket marked as resolved."
 msgstr ""
 
-#: app.py:1333
+#: app.py:1339
 msgid "You have already rated this ticket."
 msgstr ""
 
-#: app.py:1337
+#: app.py:1343
 msgid "Please select a rating."
 msgstr ""
 
-#: app.py:1344 templates/ticket_status.html:232
+#: app.py:1350 templates/ticket_status.html:232
 msgid "Thank you for your feedback!"
 msgstr ""
 
-#: app.py:1375
+#: app.py:1381
 msgid "Invalid credentials or account disabled."
 msgstr ""
 
-#: app.py:1393
+#: app.py:1399
 msgid "GitHub OAuth is not configured."
 msgstr ""
 
-#: app.py:1404 app.py:1414
+#: app.py:1410 app.py:1420
 msgid "GitHub authentication failed."
 msgstr ""
 
-#: app.py:1426
+#: app.py:1432
 msgid "No employee account linked to this GitHub account."
 msgstr ""
 
-#: app.py:1712 app.py:3466 app.py:3600 app.py:3636
+#: app.py:1717 app.py:3474 app.py:3608 app.py:3644
 msgid "Email already in use."
 msgstr ""
 
-#: app.py:1716 app.py:3640
+#: app.py:1721 app.py:3648
 #, python-format
 msgid "This further address cannot be used: %(email)s"
 msgstr ""
 
-#: app.py:1729 app.py:3479
+#: app.py:1734 app.py:3487
 #, python-format
 msgid "A setup link has been sent to %(email)s."
 msgstr ""
 
-#: app.py:1751
-msgid "No customer selected who still needs an invitation."
-msgstr ""
-
 #: app.py:1756
+msgid "No contact selected who still needs an invitation."
+msgstr ""
+
+#: app.py:1761
 #, python-format
-msgid "Invitations to %(n)d customers are being sent."
+msgid "Invitations to %(n)d contacts are being sent."
 msgstr ""
 
-#: app.py:1768
+#: app.py:1773
 #, python-format
-msgid "Customer \"%(name)s\" activated."
+msgid "Contact \"%(name)s\" activated."
 msgstr ""
 
-#: app.py:1770
+#: app.py:1775
 #, python-format
-msgid "Customer \"%(name)s\" deactivated."
+msgid "Contact \"%(name)s\" deactivated."
 msgstr ""
 
-#: app.py:1782
+#: app.py:1787
 #, python-format
-msgid "Customer \"%(name)s\" deleted."
+msgid "Contact \"%(name)s\" deleted."
 msgstr ""
 
-#: app.py:1792
-msgid "No customers selected."
+#: app.py:1797
+msgid "No contacts selected."
 msgstr ""
 
-#: app.py:1799
+#: app.py:1804
 #, python-format
-msgid "%(n)d customer(s) deleted."
+msgid "%(n)d contact(s) deleted."
 msgstr ""
 
-#: app.py:1809
+#: app.py:1814
 msgid "Project name is required."
 msgstr ""
 
-#: app.py:1811
+#: app.py:1816
 #, python-format
 msgid "A project named \"%(name)s\" already exists."
 msgstr ""
 
-#: app.py:1815
+#: app.py:1820
 #, python-format
 msgid "Project \"%(name)s\" created."
 msgstr ""
 
-#: app.py:1831
+#: app.py:1836
 #, python-format
-msgid "Customers of \"%(name)s\" now see all its tickets."
+msgid "Contacts of \"%(name)s\" now see all its tickets."
 msgstr ""
 
-#: app.py:1833
+#: app.py:1838
 #, python-format
-msgid "Customers of \"%(name)s\" now see only their own tickets."
+msgid "Contacts of \"%(name)s\" now see only their own tickets."
 msgstr ""
 
-#: app.py:1847
+#: app.py:1852
 #, python-format
 msgid "%(n)d unused project(s) deleted."
 msgstr ""
 
-#: app.py:1859
+#: app.py:1864
 #, python-format
 msgid "Cannot delete project \"%(name)s\" because it has tickets assigned to it."
 msgstr ""
 
-#: app.py:1865
+#: app.py:1870
 #, python-format
 msgid "Project \"%(name)s\" deleted."
 msgstr ""
 
-#: app.py:2339
+#: app.py:2344
 msgid "GitHub PR was merged — ticket status updated to Resolved."
 msgstr ""
 
-#: app.py:2342
+#: app.py:2347
 msgid "GitHub issue was closed — ticket status updated to Resolved."
 msgstr ""
 
-#: app.py:2345
+#: app.py:2350
 msgid "GitHub issue was reopened — ticket status updated to Open."
 msgstr ""
 
-#: app.py:2530 app.py:2571
+#: app.py:2535 app.py:2576
 msgid "Message body cannot be empty."
 msgstr ""
 
-#: app.py:2558
+#: app.py:2563
 msgid "Message deleted."
 msgstr ""
 
-#: app.py:2580
+#: app.py:2585
 msgid "Message updated."
 msgstr ""
 
-#: app.py:2606
+#: app.py:2611
 msgid "Ticket updated."
 msgstr ""
 
-#: app.py:2639
+#: app.py:2644
 msgid "This ticket can no longer be changed. Please send a reply instead."
 msgstr ""
 
-#: app.py:2650
+#: app.py:2655
 msgid "Invalid status."
 msgstr ""
 
-#: app.py:2655 app.py:2678
+#: app.py:2660 app.py:2683
 #, python-format
 msgid "Status changed to %(status)s."
 msgstr ""
 
-#: app.py:2680
+#: app.py:2685
 msgid "The submitter is notified by e-mail."
 msgstr ""
 
-#: app.py:2681
+#: app.py:2686
 msgid "The submitter gets no e-mail about it."
 msgstr ""
 
-#: app.py:2693 app.py:2717
+#: app.py:2698 app.py:2722
 msgid "Assignment updated."
 msgstr ""
 
-#: app.py:2698 app.py:2827
+#: app.py:2703 app.py:2832
 msgid "Invalid employee."
 msgstr ""
 
-#: app.py:2730
+#: app.py:2735
 #, python-format
 msgid "This ticket is already assigned to %(name)s."
 msgstr ""
 
-#: app.py:2740
+#: app.py:2745
 msgid "This ticket has just been assigned to somebody else."
 msgstr ""
 
-#: app.py:2742
+#: app.py:2747
 #, python-format
 msgid "You have taken over ticket #%(id)s."
 msgstr ""
 
-#: app.py:2757
+#: app.py:2762
 msgid "Project not found."
 msgstr ""
 
-#: app.py:2760
+#: app.py:2765
 msgid "This project is not available for the ticket submitter."
 msgstr ""
 
-#: app.py:2766 app.py:2777
+#: app.py:2771 app.py:2782
 msgid "Project updated."
 msgstr ""
 
-#: app.py:2798
+#: app.py:2803
 msgid "Language updated."
-msgstr ""
-
-#: app.py:2829 app.py:2840
-#, python-format
-msgid "%(name)s is already watching this ticket."
 msgstr ""
 
 #: app.py:2834 app.py:2845
 #, python-format
+msgid "%(name)s is already watching this ticket."
+msgstr ""
+
+#: app.py:2839 app.py:2853
+#, python-format
 msgid "%(name)s added as watcher."
 msgstr ""
 
-#: app.py:2838
-msgid "Invalid customer."
+#: app.py:2843
+msgid "Invalid contact."
 msgstr ""
 
-#: app.py:2860
+#: app.py:2847
+#, python-format
+msgid ""
+"%(name)s may not watch this ticket: only the submitter and the contacts "
+"of a project that shares its tickets can see it."
+msgstr ""
+
+#: app.py:2868
 msgid "Watcher removed."
 msgstr ""
 
-#: app.py:2870
+#: app.py:2878
 msgid "Invalid GitHub PR URL."
 msgstr ""
 
-#: app.py:2877
+#: app.py:2885
 msgid "GitHub link updated."
 msgstr ""
 
-#: app.py:3249
+#: app.py:3257
 msgid "Please select a repository."
 msgstr ""
 
-#: app.py:3274 app.py:3543 app.py:3550
+#: app.py:3282 app.py:3551 app.py:3558
 msgid "GitHub API request failed."
 msgstr ""
 
-#: app.py:3289
+#: app.py:3297
 msgid "GitHub issue created and linked."
 msgstr ""
 
-#: app.py:3303
+#: app.py:3311
 msgid "No file selected."
 msgstr ""
 
-#: app.py:3323
+#: app.py:3331
 #, python-format
 msgid "File \"%(name)s\" uploaded."
 msgstr ""
 
-#: app.py:3379
+#: app.py:3387
 #, python-format
 msgid "Ticket #%(id)s \"%(subject)s\" deleted."
 msgstr ""
 
-#: app.py:3393
+#: app.py:3401
 msgid "No tickets to renumber."
 msgstr ""
 
-#: app.py:3398
+#: app.py:3406
 msgid "Tickets are already numbered consecutively — nothing to do."
 msgstr ""
 
-#: app.py:3448
+#: app.py:3456
 #, python-format
 msgid "%(n)d ticket(s) renumbered successfully."
 msgstr ""
 
-#: app.py:3464 app.py:3597
+#: app.py:3472 app.py:3605
 msgid "Username already taken."
 msgstr ""
 
-#: app.py:3492
+#: app.py:3500
 msgid "You cannot deactivate your own account."
 msgstr ""
 
-#: app.py:3497
+#: app.py:3505
 #, python-format
 msgid "Employee \"%(name)s\" activated."
 msgstr ""
 
-#: app.py:3499
+#: app.py:3507
 #, python-format
 msgid "Employee \"%(name)s\" deactivated."
 msgstr ""
 
-#: app.py:3511
+#: app.py:3519
 #, python-format
 msgid "AI functions switched on for \"%(name)s\"."
 msgstr ""
 
-#: app.py:3513
+#: app.py:3521
 #, python-format
 msgid "AI functions switched off for \"%(name)s\"."
 msgstr ""
 
-#: app.py:3528
+#: app.py:3536
 #, python-format
 msgid "GitHub link removed for \"%(name)s\"."
 msgstr ""
 
-#: app.py:3547
+#: app.py:3555
 #, python-format
 msgid "GitHub user \"%(name)s\" not found."
 msgstr ""
 
-#: app.py:3561
+#: app.py:3569
 #, python-format
 msgid "This GitHub account is already linked to \"%(name)s\"."
 msgstr ""
 
-#: app.py:3567
+#: app.py:3575
 #, python-format
 msgid "GitHub account \"%(gh)s\" linked to \"%(emp)s\"."
 msgstr ""
 
-#: app.py:3588 app.py:3633
+#: app.py:3596 app.py:3641
 msgid "Name and email are required."
 msgstr ""
 
-#: app.py:3593
+#: app.py:3601
 msgid "Only an admin may change another employee's name or e-mail."
 msgstr ""
 
-#: app.py:3616
+#: app.py:3624
 msgid "Cannot remove admin role: no other active admin exists."
 msgstr ""
 
-#: app.py:3621
+#: app.py:3629
 #, python-format
 msgid "Employee \"%(name)s\" updated."
 msgstr ""
 
-#: app.py:3652
+#: app.py:3660
 #, python-format
-msgid "Customer \"%(name)s\" updated."
+msgid "Contact \"%(name)s\" updated."
 msgstr ""
 
-#: app.py:3664 app.py:3675
+#: app.py:3672 app.py:3683
 #, python-format
 msgid "A password reset link has been sent to %(email)s."
 msgstr ""
 
-#: app.py:3685
+#: app.py:3693
 msgid "You cannot delete your own account."
 msgstr ""
 
-#: app.py:3688
+#: app.py:3696
 msgid "Deactivate the employee before deleting them."
 msgstr ""
 
-#: app.py:3693
+#: app.py:3701
 #, python-format
 msgid "Employee \"%(name)s\" deleted."
 msgstr ""
 
-#: app.py:3704
+#: app.py:3712
 msgid "No employees selected."
 msgstr ""
 
-#: app.py:3711
+#: app.py:3719
 #, python-format
 msgid "%(n)d employee(s) deleted."
 msgstr ""
 
-#: app.py:3728 templates/admin/employees.html:114 templates/base.html:91
+#: app.py:3736 templates/admin/employees.html:114 templates/base.html:91
 #: templates/base.html:245
 msgid "Manager"
 msgstr ""
 
-#: app.py:3728 templates/base.html:100 templates/base.html:245
+#: app.py:3736 templates/base.html:100 templates/base.html:245
 msgid "Employee"
 msgstr ""
 
-#: app.py:3729
+#: app.py:3737
 #, python-format
 msgid "Now viewing as: %(role)s. Use \"Return to Admin\" to switch back."
 msgstr ""
 
-#: app.py:3735
-msgid "Please select a valid customer."
+#: app.py:3743
+msgid "Please select a valid contact."
 msgstr ""
 
-#: app.py:3739
+#: app.py:3747
 #, python-format
-msgid "Now viewing as customer: %(name)s. Use \"Return to Admin\" to switch back."
+msgid "Now viewing as contact: %(name)s. Use \"Return to Admin\" to switch back."
 msgstr ""
 
-#: app.py:3745
+#: app.py:3753
 msgid "Returned to admin view."
 msgstr ""
 
-#: app.py:3772
+#: app.py:3780
 #, python-format
 msgid "Added: %(domains)s"
 msgstr ""
 
-#: app.py:3774
+#: app.py:3782
 #, python-format
 msgid "Not a valid domain: %(domains)s"
 msgstr ""
 
-#: app.py:3789
+#: app.py:3797
 msgid "Saved."
 msgstr ""
 
-#: app.py:3800
+#: app.py:3808
 #, python-format
 msgid "Removed: %(domain)s"
 msgstr ""
 
-#: app.py:3810
+#: app.py:3818
 msgid "Forbidden"
 msgstr ""
 
-#: app.py:3815
+#: app.py:3823
 msgid "Page not found"
 msgstr ""
 
-#: app.py:3820
+#: app.py:3828
 msgid "Too many requests. Please wait a moment."
 msgstr ""
 
-#: app.py:3827
+#: app.py:3835
 msgid "An unexpected error occurred."
 msgstr ""
 
-#: app.py:3852
+#: app.py:3860
 msgid "Employee Manual"
 msgstr ""
 
-#: app.py:3853
+#: app.py:3861
 msgid "Manager Manual"
 msgstr ""
 
-#: app.py:3854
+#: app.py:3862
 msgid "Admin Manual"
 msgstr ""
 
-#: app.py:3855 app.py:3895
-msgid "Customer Manual"
+#: app.py:3863 app.py:3903
+msgid "Contact Manual"
 msgstr ""
 
-#: app.py:3882 templates/base.html:160 templates/base.html:197
+#: app.py:3890 templates/base.html:160 templates/base.html:197
 msgid "Help"
 msgstr ""
 
@@ -736,15 +748,15 @@ msgid "Ticket ID"
 msgstr ""
 
 #: mails.py:296 templates/_ticket_edit.html:3
-#: templates/customer/dashboard.html:171 templates/dashboard.html:366
+#: templates/contact/dashboard.html:171 templates/dashboard.html:366
 #: templates/search.html:111 templates/submit.html:97
 msgid "Subject"
 msgstr ""
 
 #: mails.py:296 templates/admin/employees.html:86
-#: templates/customer/dashboard.html:142 templates/customer/dashboard.html:172
+#: templates/contact/dashboard.html:142 templates/contact/dashboard.html:172
 #: templates/dashboard.html:320 templates/dashboard.html:369
-#: templates/manager/customers.html:72 templates/search.html:27
+#: templates/manager/contacts.html:72 templates/search.html:27
 #: templates/search.html:113 templates/ticket.html:433
 #: templates/ticket.html:437
 msgid "Status"
@@ -758,16 +770,16 @@ msgstr ""
 msgid "Description:"
 msgstr ""
 
-#: mails.py:348 mails.py:745
-msgid "Message from the customer:"
+#: mails.py:348 mails.py:746
+msgid "Message from the contact:"
 msgstr ""
 
 #: mails.py:350
-msgid "Message to the customer:"
+msgid "Message to the contact:"
 msgstr ""
 
-#: mails.py:352 selftests.py:3037
-msgid "Internal note – not for the customer:"
+#: mails.py:352 selftests.py:3052
+msgid "Internal note – not for the contact:"
 msgstr ""
 
 #: mails.py:353
@@ -776,12 +788,12 @@ msgid ""
 "ticket."
 msgstr ""
 
-#: mails.py:359 mails.py:743
+#: mails.py:359 mails.py:744
 msgid "View ticket"
 msgstr ""
 
 #: mails.py:370
-msgid "The customer has replied to a ticket you are watching."
+msgid "The contact has replied to a ticket you are watching."
 msgstr ""
 
 #: mails.py:372
@@ -814,7 +826,7 @@ msgstr ""
 msgid "View ticket status"
 msgstr ""
 
-#: mails.py:482 mails.py:736
+#: mails.py:482 mails.py:737
 msgid ""
 "Some attachments were too large to send by email. You can view them "
 "online."
@@ -838,7 +850,7 @@ msgstr ""
 
 #: mails.py:562
 #, python-format
-msgid "all customers of %(project)s"
+msgid "all contacts of %(project)s"
 msgstr ""
 
 #: mails.py:571
@@ -855,7 +867,7 @@ msgid "Message from %(name)s:"
 msgstr ""
 
 #: mails.py:619
-msgid "The customer has replied to a ticket."
+msgid "The contact has replied to a ticket."
 msgstr ""
 
 #: mails.py:620
@@ -894,74 +906,74 @@ msgstr ""
 msgid "You have been assigned to a support ticket."
 msgstr ""
 
-#: mails.py:738
+#: mails.py:739
 msgid ""
 "You receive this e-mail because you watch this ticket. You can stop "
 "watching on the ticket page."
 msgstr ""
 
-#: mails.py:742
+#: mails.py:743
 msgid "A ticket you are watching has been updated."
 msgstr ""
 
-#: mails.py:757
+#: mails.py:758
 #, python-format
 msgid "Watcher notification sent to: %(names)s."
 msgstr ""
 
-#: mails.py:773
+#: mails.py:774
 msgid "You were mentioned in a message."
 msgstr ""
 
-#: mails.py:816 templates/setup_password.html:2 templates/setup_password.html:9
+#: mails.py:817 templates/setup_password.html:2 templates/setup_password.html:9
 msgid "Set up your password"
 msgstr ""
 
-#: mails.py:818
+#: mails.py:819
 #, python-format
 msgid "An account has been created for you on %(app)s."
 msgstr ""
 
-#: mails.py:819
+#: mails.py:820
 msgid "Set password"
 msgstr ""
 
-#: mails.py:819
+#: mails.py:820
 #, python-format
 msgid "Hello %(name)s,"
 msgstr ""
 
-#: mails.py:820
+#: mails.py:821
 msgid ""
 "The link is valid for 72 hours. If you did not expect this email, you can"
 " ignore it."
 msgstr ""
 
-#: mantis.py:958
+#: mantis.py:960
 #, python-format
 msgid "%(n)d ticket(s) deleted"
 msgstr ""
 
-#: mantis.py:959
+#: mantis.py:961
 #, python-format
-msgid "%(n)d customer(s) deleted"
+msgid "%(n)d contact(s) deleted"
 msgstr ""
 
-#: mantis.py:960
+#: mantis.py:962
 #, python-format
 msgid "%(n)d employee(s) deleted"
 msgstr ""
 
-#: mantis.py:961
+#: mantis.py:963
 #, python-format
 msgid "Revert complete: %(details)s."
 msgstr ""
 
-#: mantis.py:961
+#: mantis.py:963
 msgid "nothing to do"
 msgstr ""
 
-#: mantis.py:966
+#: mantis.py:968
 #, python-format
 msgid "Revert failed: %(error)s"
 msgstr ""
@@ -1054,8 +1066,8 @@ msgstr ""
 
 #: templates/_confirm.html:20 templates/_ticket_edit.html:11
 #: templates/admin/employees.html:257 templates/admin/employees.html:323
-#: templates/base.html:413 templates/manager/customers.html:283
-#: templates/manager/customers.html:335 templates/ticket.html:220
+#: templates/base.html:413 templates/manager/contacts.html:283
+#: templates/manager/contacts.html:335 templates/ticket.html:220
 msgid "Cancel"
 msgstr ""
 
@@ -1074,7 +1086,7 @@ msgid "Discard draft"
 msgstr ""
 
 #: templates/_ticket_edit.html:10 templates/admin/employees.html:328
-#: templates/ai_settings.html:73 templates/manager/customers.html:340
+#: templates/ai_settings.html:73 templates/manager/contacts.html:340
 #: templates/ticket.html:216 templates/ticket.html:472
 #: templates/ticket.html:630 templates/ticket.html:750
 msgid "Save"
@@ -1128,7 +1140,7 @@ msgid "Closing formula"
 msgstr ""
 
 #: templates/ai_settings.html:46
-msgid "Automatic, from how the customer writes"
+msgid "Automatic, from how the contact writes"
 msgstr ""
 
 #: templates/ai_settings.html:50
@@ -1165,10 +1177,10 @@ msgstr ""
 msgid "Dashboard"
 msgstr ""
 
-#: templates/base.html:46 templates/manager/customers.html:2
-#: templates/manager/customers.html:6 templates/manager/customers.html:219
+#: templates/base.html:46 templates/manager/contacts.html:2
+#: templates/manager/contacts.html:6 templates/manager/contacts.html:219
 #: templates/submit.html:81 templates/ticket.html:601
-msgid "Customers"
+msgid "Contacts"
 msgstr ""
 
 #: templates/admin/employees.html:112 templates/base.html:54
@@ -1203,7 +1215,7 @@ msgid "View as…"
 msgstr ""
 
 #: templates/base.html:107
-msgid "Customer…"
+msgid "Contact…"
 msgstr ""
 
 #: templates/base.html:117 templates/base.html:252
@@ -1214,8 +1226,8 @@ msgstr ""
 msgid "Logout"
 msgstr ""
 
-#: templates/base.html:154 templates/customer/dashboard.html:2
-#: templates/customer/dashboard.html:6
+#: templates/base.html:154 templates/contact/dashboard.html:2
+#: templates/contact/dashboard.html:6
 msgid "My Tickets"
 msgstr ""
 
@@ -1232,15 +1244,15 @@ msgid "Preview mode"
 msgstr ""
 
 #: templates/base.html:243 templates/ticket_status.html:73
-msgid "Customer"
+msgid "Contact"
 msgstr ""
 
 #: templates/base.html:397
-msgid "View as Customer"
+msgid "View as Contact"
 msgstr ""
 
 #: templates/base.html:404
-msgid "Select customer"
+msgid "Select contact"
 msgstr ""
 
 #: templates/base.html:406
@@ -1251,7 +1263,7 @@ msgstr ""
 msgid "View as"
 msgstr ""
 
-#: templates/dashboard.html:8 templates/manager/customers.html:218
+#: templates/dashboard.html:8 templates/manager/contacts.html:218
 msgid "Tickets"
 msgstr ""
 
@@ -1267,7 +1279,7 @@ msgstr ""
 msgid "The AI checks the active tickets of this view and project"
 msgstr ""
 
-#: templates/customer/dashboard.html:8 templates/dashboard.html:19
+#: templates/contact/dashboard.html:8 templates/dashboard.html:19
 #: templates/submit.html:14
 msgid "New Ticket"
 msgstr ""
@@ -1325,7 +1337,7 @@ msgid "More"
 msgstr ""
 
 #: templates/dashboard.html:133
-msgid "Active tickets where the customer wrote last."
+msgid "Active tickets where the contact wrote last."
 msgstr ""
 
 #: templates/dashboard.html:133 templates/dashboard.html:399
@@ -1350,8 +1362,8 @@ msgid "Resolved this week"
 msgstr ""
 
 #: templates/dashboard.html:212 templates/dashboard.html:213
-#: templates/manager/customers.html:32 templates/manager/customers.html:71
-#: templates/manager/customers.html:191 templates/manager/customers.html:319
+#: templates/manager/contacts.html:32 templates/manager/contacts.html:71
+#: templates/manager/contacts.html:191 templates/manager/contacts.html:319
 msgid "Projects"
 msgstr ""
 
@@ -1363,7 +1375,7 @@ msgstr ""
 msgid "No project found"
 msgstr ""
 
-#: templates/customer/dashboard.html:131 templates/dashboard.html:225
+#: templates/contact/dashboard.html:131 templates/dashboard.html:225
 #: templates/dashboard.html:241
 msgid "All Projects"
 msgstr ""
@@ -1378,7 +1390,7 @@ msgstr ""
 msgid "Without matches"
 msgstr ""
 
-#: templates/customer/dashboard.html:82 templates/dashboard.html:276
+#: templates/contact/dashboard.html:82 templates/dashboard.html:276
 msgid "All"
 msgstr ""
 
@@ -1398,7 +1410,7 @@ msgstr ""
 msgid "Watched"
 msgstr ""
 
-#: templates/customer/dashboard.html:120 templates/dashboard.html:309
+#: templates/contact/dashboard.html:120 templates/dashboard.html:309
 msgid "Search tickets…"
 msgstr ""
 
@@ -1406,11 +1418,11 @@ msgstr ""
 msgid "Press / to search"
 msgstr ""
 
-#: templates/customer/dashboard.html:147 templates/dashboard.html:322
+#: templates/contact/dashboard.html:147 templates/dashboard.html:322
 msgid "Open & In Progress"
 msgstr ""
 
-#: templates/customer/dashboard.html:145 templates/customer/dashboard.html:148
+#: templates/contact/dashboard.html:145 templates/contact/dashboard.html:148
 #: templates/dashboard.html:323
 msgid "All Statuses"
 msgstr ""
@@ -1423,7 +1435,7 @@ msgstr ""
 msgid "Remove date filter"
 msgstr ""
 
-#: templates/customer/dashboard.html:158 templates/dashboard.html:351
+#: templates/contact/dashboard.html:158 templates/dashboard.html:351
 #: templates/dashboard.html:510 templates/search.html:82
 msgid "Clear"
 msgstr ""
@@ -1438,30 +1450,30 @@ msgstr ""
 msgid "Assignee"
 msgstr ""
 
-#: templates/customer/dashboard.html:174 templates/dashboard.html:371
+#: templates/contact/dashboard.html:174 templates/dashboard.html:371
 msgid "Age"
 msgstr ""
 
 #: templates/dashboard.html:390 templates/search.html:125
 #: templates/ticket.html:44
-msgid "Internal ticket: customers neither see it nor get e-mails about it"
+msgid "Internal ticket: contacts neither see it nor get e-mails about it"
 msgstr ""
 
 #: templates/dashboard.html:398
-msgid "The customer has replied and is waiting for a staff response."
+msgid "The contact has replied and is waiting for a staff response."
 msgstr ""
 
 #: templates/dashboard.html:403
 msgid "Watching"
 msgstr ""
 
-#: templates/customer/dashboard.html:189 templates/dashboard.html:412
+#: templates/contact/dashboard.html:189 templates/dashboard.html:412
 msgid "Has attachments"
 msgstr ""
 
 #: templates/dashboard.html:416
 #, python-format
-msgid "Entries in the thread: %(n)d (customer: %(c)d, team: %(t)d)"
+msgid "Entries in the thread: %(n)d (contact: %(c)d, team: %(t)d)"
 msgstr ""
 
 #: templates/dashboard.html:447 templates/ticket.html:431
@@ -1537,18 +1549,18 @@ msgstr ""
 msgid "Remove assignment"
 msgstr ""
 
-#: templates/customer/dashboard.html:219 templates/dashboard.html:494
+#: templates/contact/dashboard.html:219 templates/dashboard.html:494
 #: templates/search.html:116 templates/ticket.html:759
 msgid "Updated"
 msgstr ""
 
-#: templates/admin/employees.html:87 templates/customer/dashboard.html:219
-#: templates/dashboard.html:494 templates/manager/customers.html:73
+#: templates/admin/employees.html:87 templates/contact/dashboard.html:219
+#: templates/dashboard.html:494 templates/manager/contacts.html:73
 #: templates/search.html:115 templates/ticket.html:758
 msgid "Created"
 msgstr ""
 
-#: templates/customer/dashboard.html:239 templates/customer/dashboard.html:244
+#: templates/contact/dashboard.html:239 templates/contact/dashboard.html:244
 #: templates/dashboard.html:507
 msgid "No tickets match your filters."
 msgstr ""
@@ -1565,26 +1577,26 @@ msgstr ""
 msgid "No open tickets."
 msgstr ""
 
-#: templates/customer/dashboard.html:258 templates/dashboard.html:527
+#: templates/contact/dashboard.html:258 templates/dashboard.html:527
 msgid "No tickets"
 msgstr ""
 
-#: templates/customer/dashboard.html:260 templates/dashboard.html:529
+#: templates/contact/dashboard.html:260 templates/dashboard.html:529
 #, python-format
 msgid "%(total)s tickets"
 msgstr ""
 
-#: templates/customer/dashboard.html:264 templates/dashboard.html:533
+#: templates/contact/dashboard.html:264 templates/dashboard.html:533
 #: templates/search.html:171
 #, python-format
 msgid "%(first)s–%(last)s of %(total)s tickets"
 msgstr ""
 
-#: templates/customer/dashboard.html:297 templates/dashboard.html:566
+#: templates/contact/dashboard.html:297 templates/dashboard.html:566
 msgid "Recent Activity"
 msgstr ""
 
-#: templates/customer/dashboard.html:372 templates/dashboard.html:624
+#: templates/contact/dashboard.html:372 templates/dashboard.html:624
 #: templates/ticket.html:335 templates/ticket_status.html:102
 msgid "Support Team"
 msgstr ""
@@ -1650,10 +1662,10 @@ msgid "made internal"
 msgstr ""
 
 #: templates/dashboard.html:656
-msgid "released to customers"
+msgid "released to contacts"
 msgstr ""
 
-#: templates/customer/dashboard.html:394 templates/dashboard.html:670
+#: templates/contact/dashboard.html:394 templates/dashboard.html:670
 msgid "No activity yet."
 msgstr ""
 
@@ -1662,7 +1674,7 @@ msgid "d"
 msgstr ""
 
 #: templates/dashboard.html:709
-msgid "customer waiting, days:"
+msgid "contact waiting, days:"
 msgstr ""
 
 #: templates/dashboard.html:709
@@ -1690,13 +1702,13 @@ msgid "Contents"
 msgstr ""
 
 #: templates/admin/employees.html:25 templates/admin/employees.html:284
-#: templates/customer/login.html:14 templates/login.html:15
-#: templates/manager/customers.html:22 templates/manager/customers.html:70
-#: templates/manager/customers.html:310 templates/setup.html:20
+#: templates/contact/login.html:14 templates/login.html:15
+#: templates/manager/contacts.html:22 templates/manager/contacts.html:70
+#: templates/manager/contacts.html:310 templates/setup.html:20
 msgid "Email"
 msgstr ""
 
-#: templates/customer/login.html:20 templates/login.html:21
+#: templates/contact/login.html:20 templates/login.html:21
 #: templates/setup.html:25 templates/setup_password.html:18
 msgid "Password"
 msgstr ""
@@ -1705,7 +1717,7 @@ msgstr ""
 msgid "Remember me"
 msgstr ""
 
-#: templates/customer/login.html:26 templates/login.html:31
+#: templates/contact/login.html:26 templates/login.html:31
 msgid "Log In"
 msgstr ""
 
@@ -1775,9 +1787,9 @@ msgid "Create the initial admin account."
 msgstr ""
 
 #: templates/admin/employees.html:20 templates/admin/employees.html:82
-#: templates/admin/employees.html:280 templates/manager/customers.html:17
-#: templates/manager/customers.html:69 templates/manager/customers.html:217
-#: templates/manager/customers.html:306 templates/setup.html:15
+#: templates/admin/employees.html:280 templates/manager/contacts.html:17
+#: templates/manager/contacts.html:69 templates/manager/contacts.html:217
+#: templates/manager/contacts.html:306 templates/setup.html:15
 msgid "Name"
 msgstr ""
 
@@ -1821,7 +1833,7 @@ msgid "On behalf of"
 msgstr ""
 
 #: templates/submit.html:30
-msgid "Customer or e-mail address; empty: myself"
+msgid "Contact or e-mail address; empty: myself"
 msgstr ""
 
 #: templates/submit.html:37
@@ -1853,11 +1865,11 @@ msgid "Description"
 msgstr ""
 
 #: templates/submit.html:121
-msgid "Internal: customers do not see it"
+msgid "Internal: contacts do not see it"
 msgstr ""
 
 #: templates/submit.html:126
-msgid "Tell the customer by e-mail"
+msgid "Tell the contact by e-mail"
 msgstr ""
 
 #: templates/submit.html:131
@@ -1887,11 +1899,11 @@ msgid "Reply"
 msgstr ""
 
 #: templates/ticket.html:35
-msgid "Let customers see this ticket?"
+msgid "Let contacts see this ticket?"
 msgstr ""
 
 #: templates/ticket.html:38
-msgid "Hide this ticket from customers?"
+msgid "Hide this ticket from contacts?"
 msgstr ""
 
 #: templates/ticket.html:38
@@ -1931,7 +1943,7 @@ msgid "[deleted]"
 msgstr ""
 
 #: templates/ticket.html:172
-msgid "Visible to customer"
+msgid "Visible to contact"
 msgstr ""
 
 #: templates/ticket.html:176
@@ -1943,7 +1955,7 @@ msgid "edited"
 msgstr ""
 
 #: templates/admin/employees.html:171 templates/admin/employees.html:188
-#: templates/manager/customers.html:124 templates/ticket.html:187
+#: templates/manager/contacts.html:124 templates/ticket.html:187
 msgid "Edit"
 msgstr ""
 
@@ -1952,7 +1964,7 @@ msgid "Delete this message?"
 msgstr ""
 
 #: templates/admin/employees.html:208 templates/admin/employees.html:261
-#: templates/manager/customers.html:287 templates/ticket.html:197
+#: templates/manager/contacts.html:287 templates/ticket.html:197
 msgid "Delete"
 msgstr ""
 
@@ -1989,15 +2001,15 @@ msgstr ""
 msgid "created this ticket for %(name)s"
 msgstr ""
 
-#: templates/customer/dashboard.html:365 templates/ticket.html:329
+#: templates/contact/dashboard.html:365 templates/ticket.html:329
 msgid "submitted this ticket"
 msgstr ""
 
-#: templates/customer/dashboard.html:374 templates/ticket.html:337
+#: templates/contact/dashboard.html:374 templates/ticket.html:337
 msgid "added an internal message"
 msgstr ""
 
-#: templates/customer/dashboard.html:370 templates/customer/dashboard.html:376
+#: templates/contact/dashboard.html:370 templates/contact/dashboard.html:376
 #: templates/ticket.html:339
 msgid "added a message"
 msgstr ""
@@ -2023,7 +2035,7 @@ msgid "made the ticket internal"
 msgstr ""
 
 #: templates/ticket.html:365
-msgid "released the ticket to customers"
+msgid "released the ticket to contacts"
 msgstr ""
 
 #: templates/ticket.html:383
@@ -2035,7 +2047,7 @@ msgid "Attach file"
 msgstr ""
 
 #: templates/ticket.html:405
-msgid "Visible to customer (sends email)"
+msgid "Visible to contact (sends email)"
 msgstr ""
 
 #: templates/ticket.html:408
@@ -2044,7 +2056,7 @@ msgstr ""
 
 #: templates/ticket.html:409 templates/ticket.html:410
 #: templates/ticket_status.html:168
-msgid "Send to customer"
+msgid "Send to contact"
 msgstr ""
 
 #: templates/ticket.html:410
@@ -2067,15 +2079,15 @@ msgstr ""
 
 #: templates/ticket.html:450
 msgid ""
-"Assign this ticket to a project. All customers in that project can see "
-"the ticket in their Project Tickets tab."
+"Assign this ticket to a project. All contacts in that project can see the"
+" ticket in their Project Tickets tab."
 msgstr ""
 
 #: templates/ticket.html:453
 #, python-format
 msgid ""
-"Assign ticket #%(id)s to project “%(name)s”? All customers in that "
-"project can then see it."
+"Assign ticket #%(id)s to project “%(name)s”? All contacts in that project"
+" can then see it."
 msgstr ""
 
 #: templates/ticket.html:454
@@ -2088,7 +2100,7 @@ msgid "Suggest project"
 msgstr ""
 
 #: templates/ticket.html:477
-msgid "Visible to all customers in"
+msgid "Visible to all contacts in"
 msgstr ""
 
 #: templates/ticket.html:482
@@ -2097,7 +2109,7 @@ msgstr ""
 
 #: templates/ticket.html:495
 msgid ""
-"The assigned employee is notified when a customer replies and when first "
+"The assigned employee is notified when a contact replies and when first "
 "assigned. Status changes and staff messages notify watchers instead."
 msgstr ""
 
@@ -2138,7 +2150,7 @@ msgid "Remove this watcher?"
 msgstr ""
 
 #: templates/ticket.html:567
-msgid "CUSTOMERS"
+msgid "CONTACTS"
 msgstr ""
 
 #: templates/ticket.html:585
@@ -2155,7 +2167,7 @@ msgstr ""
 
 #: templates/ticket.html:620
 msgid ""
-"Staff-only label shown in the ticket list instead of the customer's "
+"Staff-only label shown in the ticket list instead of the contact's "
 "subject. Also used as the GitHub issue title."
 msgstr ""
 
@@ -2214,7 +2226,7 @@ msgstr ""
 msgid "Suggest repository"
 msgstr ""
 
-#: templates/admin/employees.html:62 templates/manager/customers.html:48
+#: templates/admin/employees.html:62 templates/manager/contacts.html:48
 #: templates/ticket.html:722
 msgid "Create"
 msgstr ""
@@ -2236,7 +2248,7 @@ msgid "ID"
 msgstr ""
 
 #: templates/ticket.html:762
-msgid "Customer Rating"
+msgid "Contact Rating"
 msgstr ""
 
 #: templates/ticket.html:773
@@ -2245,8 +2257,8 @@ msgstr ""
 
 #: templates/ticket.html:775
 msgid ""
-"Share with the customer to let them view and reply to this ticket without"
-" logging in."
+"Share with the contact to let them view and reply to this ticket without "
+"logging in."
 msgstr ""
 
 #: templates/ticket.html:777
@@ -2357,7 +2369,7 @@ msgid "Submit a new ticket"
 msgstr ""
 
 #: templates/ticket_closed.html:25
-msgid "Log in to your customer account"
+msgid "Log in to your contact account"
 msgstr ""
 
 #: templates/ticket_status.html:2
@@ -2473,8 +2485,8 @@ msgstr ""
 
 #: templates/admin/employees.html:42 templates/admin/employees.html:301
 msgid ""
-"Can manage customers (including creating projects inline), and edit staff"
-" employees. Cannot access system settings."
+"Can manage contacts (including creating projects inline), and edit staff "
+"employees. Cannot access system settings."
 msgstr ""
 
 #: templates/admin/employees.html:47
@@ -2533,50 +2545,50 @@ msgstr ""
 msgid "Link this employee's GitHub account so they can log in with GitHub OAuth."
 msgstr ""
 
-#: templates/admin/employees.html:155 templates/manager/customers.html:100
+#: templates/admin/employees.html:155 templates/manager/contacts.html:100
 msgid "Active"
 msgstr ""
 
-#: templates/admin/employees.html:157 templates/manager/customers.html:102
+#: templates/admin/employees.html:157 templates/manager/contacts.html:102
 msgid "Inactive"
 msgstr ""
 
-#: templates/admin/employees.html:159 templates/manager/customers.html:104
+#: templates/admin/employees.html:159 templates/manager/contacts.html:104
 msgid "Recorded to the hour, since this was introduced."
 msgstr ""
 
-#: templates/admin/employees.html:160 templates/manager/customers.html:105
+#: templates/admin/employees.html:160 templates/manager/contacts.html:105
 #, python-format
 msgid "seen %(date)s"
 msgstr ""
 
-#: templates/admin/employees.html:160 templates/manager/customers.html:105
+#: templates/admin/employees.html:160 templates/manager/contacts.html:105
 msgid "not seen yet"
 msgstr ""
 
 #: templates/admin/employees.html:170 templates/admin/employees.html:187
-#: templates/manager/customers.html:123
+#: templates/manager/contacts.html:123
 #, python-format
 msgid "Edit %(name)s"
 msgstr ""
 
-#: templates/admin/employees.html:195 templates/manager/customers.html:130
+#: templates/admin/employees.html:195 templates/manager/contacts.html:130
 #, python-format
 msgid "Deactivate %(name)s? They will not be able to log in."
 msgstr ""
 
-#: templates/admin/employees.html:195 templates/manager/customers.html:130
+#: templates/admin/employees.html:195 templates/manager/contacts.html:130
 #, python-format
 msgid "Activate %(name)s? This will restore their login access."
 msgstr ""
 
 #: templates/admin/employees.html:197 templates/admin/employees.html:199
-#: templates/manager/customers.html:134
+#: templates/manager/contacts.html:134
 msgid "Deactivate"
 msgstr ""
 
 #: templates/admin/employees.html:197 templates/admin/employees.html:199
-#: templates/manager/customers.html:136
+#: templates/manager/contacts.html:136
 msgid "Activate"
 msgstr ""
 
@@ -2588,7 +2600,7 @@ msgstr ""
 msgid "Restores login access for this employee."
 msgstr ""
 
-#: templates/admin/employees.html:206 templates/manager/customers.html:143
+#: templates/admin/employees.html:206 templates/manager/contacts.html:143
 #, python-format
 msgid "Permanently delete %(name)s? This cannot be undone."
 msgstr ""
@@ -2601,7 +2613,7 @@ msgstr ""
 msgid "No employees yet."
 msgstr ""
 
-#: templates/admin/employees.html:233 templates/manager/customers.html:177
+#: templates/admin/employees.html:233 templates/manager/contacts.html:177
 msgid "Delete selected"
 msgstr ""
 
@@ -2621,35 +2633,35 @@ msgstr ""
 msgid "Send a password reset link to this employee?"
 msgstr ""
 
-#: templates/admin/employees.html:326 templates/manager/customers.html:338
+#: templates/admin/employees.html:326 templates/manager/contacts.html:338
 msgid "Send Reset Link"
 msgstr ""
 
 #: templates/admin/mail_domains.html:5
 msgid ""
-"Mails from these domains open tickets, even if the sender has no customer"
-" account. Subdomains have to be listed separately. Do not list public "
+"Mails from these domains open tickets, even if the sender has no contact "
+"account. Subdomains have to be listed separately. Do not list public "
 "providers such as gmail.com."
 msgstr ""
 
 #: templates/admin/mail_domains.html:7
 msgid ""
 "Mails from every sender are accepted at the moment, so the list only "
-"decides the project. Set INBOUND_CUSTOMERS_ONLY=true to restrict them."
+"decides the project. Set INBOUND_CONTACTS_ONLY=true to restrict them."
 msgstr ""
 
 #: templates/admin/mail_domains.html:13
 msgid "Add domains"
 msgstr ""
 
-#: templates/admin/mail_domains.html:16 templates/manager/customers.html:196
+#: templates/admin/mail_domains.html:16 templates/manager/contacts.html:196
 msgid "Add"
 msgstr ""
 
 #: templates/admin/mail_domains.html:22
 msgid ""
 "With a project, mails from senders of the domain who are in no project "
-"yet go into it. Customers who see all tickets of that project can read "
+"yet go into it. Contacts who see all tickets of that project can read "
 "them."
 msgstr ""
 
@@ -2767,215 +2779,215 @@ msgstr ""
 msgid "writes to DB, cleaned up automatically"
 msgstr ""
 
-#: templates/customer/dashboard.html:47 templates/customer/dashboard.html:88
+#: templates/contact/dashboard.html:47 templates/contact/dashboard.html:88
 msgid "Awaiting reply"
 msgstr ""
 
-#: templates/customer/dashboard.html:60 templates/customer/dashboard.html:97
+#: templates/contact/dashboard.html:60 templates/contact/dashboard.html:97
 msgid "Resolved / Closed"
 msgstr ""
 
-#: templates/customer/dashboard.html:106
+#: templates/contact/dashboard.html:106
 msgid "Project Tickets"
 msgstr ""
 
-#: templates/customer/dashboard.html:173
+#: templates/contact/dashboard.html:173
 msgid "Replies"
 msgstr ""
 
-#: templates/customer/dashboard.html:193
+#: templates/contact/dashboard.html:193
 msgid "Reply from support"
 msgstr ""
 
-#: templates/customer/dashboard.html:232
+#: templates/contact/dashboard.html:232
 msgid "No tickets are awaiting your reply."
 msgstr ""
 
-#: templates/customer/dashboard.html:234
+#: templates/contact/dashboard.html:234
 msgid "No resolved or closed tickets."
 msgstr ""
 
-#: templates/customer/dashboard.html:237
+#: templates/contact/dashboard.html:237
 msgid "You are not assigned to any projects."
 msgstr ""
 
-#: templates/customer/dashboard.html:241
+#: templates/contact/dashboard.html:241
 msgid "No open tickets in your projects."
 msgstr ""
 
-#: templates/customer/dashboard.html:246
+#: templates/contact/dashboard.html:246
 msgid "You haven't submitted any tickets yet."
 msgstr ""
 
-#: templates/customer/dashboard.html:248
+#: templates/contact/dashboard.html:248
 msgid "Submit your first ticket"
 msgstr ""
 
-#: templates/customer/dashboard.html:342
+#: templates/contact/dashboard.html:342
 msgid "Status changed"
 msgstr ""
 
-#: templates/customer/dashboard.html:345
+#: templates/contact/dashboard.html:345
 msgid "You replied"
 msgstr ""
 
-#: templates/customer/dashboard.html:347
+#: templates/contact/dashboard.html:347
 msgid "File attached"
 msgstr ""
 
-#: templates/customer/dashboard.html:350
+#: templates/contact/dashboard.html:350
 msgid "Assigned to"
 msgstr ""
 
-#: templates/customer/dashboard.html:352
+#: templates/contact/dashboard.html:352
 msgid "Assignment removed"
 msgstr ""
 
-#: templates/customer/dashboard.html:356
+#: templates/contact/dashboard.html:356
 msgid "Added to project"
 msgstr ""
 
-#: templates/customer/dashboard.html:358
+#: templates/contact/dashboard.html:358
 msgid "Removed from project"
 msgstr ""
 
-#: templates/customer/dashboard.html:362
+#: templates/contact/dashboard.html:362
 msgid "You submitted this ticket"
 msgstr ""
 
-#: templates/customer/dashboard.html:380
+#: templates/contact/dashboard.html:380
 msgid "You rated this ticket"
 msgstr ""
 
-#: templates/customer/login.html:2 templates/customer/login.html:10
-msgid "Customer Login"
+#: templates/contact/login.html:2 templates/contact/login.html:10
+msgid "Contact Login"
 msgstr ""
 
-#: templates/customer/login.html:31
+#: templates/contact/login.html:31
 msgid "Employee Login"
 msgstr ""
 
-#: templates/manager/customers.html:13
-msgid "Create Customer"
+#: templates/manager/contacts.html:13
+msgid "Create Contact"
 msgstr ""
 
-#: templates/manager/customers.html:27 templates/manager/customers.html:314
+#: templates/manager/contacts.html:27 templates/manager/contacts.html:314
 msgid "Further e-mail addresses"
 msgstr ""
 
-#: templates/manager/customers.html:29 templates/manager/customers.html:316
+#: templates/manager/contacts.html:29 templates/manager/contacts.html:316
 msgid ""
 "Private or old addresses, one per line. Mails from them count like mails "
 "from the main address, and the account sees their tickets."
 msgstr ""
 
-#: templates/manager/customers.html:34
+#: templates/manager/contacts.html:34
 msgid ""
-"Projects organise customers by company or team and can be used to filter "
+"Projects organise contacts by company or team and can be used to filter "
 "tickets on the dashboard."
 msgstr ""
 
-#: templates/manager/customers.html:42 templates/manager/customers.html:326
+#: templates/manager/contacts.html:42 templates/manager/contacts.html:326
 msgid "Hold Ctrl/Cmd to select multiple."
 msgstr ""
 
-#: templates/manager/customers.html:44 templates/manager/customers.html:328
+#: templates/manager/contacts.html:44 templates/manager/contacts.html:328
 msgid "No projects yet. Create one in the Projects section below."
 msgstr ""
 
-#: templates/manager/customers.html:58
-msgid "All Customers"
+#: templates/manager/contacts.html:58
+msgid "All Contacts"
 msgstr ""
 
-#: templates/manager/customers.html:74
+#: templates/manager/contacts.html:74
 msgid "Created by"
 msgstr ""
 
-#: templates/manager/customers.html:108
+#: templates/manager/contacts.html:108
 #, python-format
 msgid "invited %(date)s"
 msgstr ""
 
-#: templates/manager/customers.html:145
+#: templates/manager/contacts.html:145
 #, python-format
 msgid "Delete %(name)s"
 msgstr ""
 
-#: templates/manager/customers.html:158
-msgid "No customers yet."
+#: templates/manager/contacts.html:158
+msgid "No contacts yet."
 msgstr ""
 
-#: templates/manager/customers.html:166
-msgid "Select customers not yet invited"
+#: templates/manager/contacts.html:166
+msgid "Select contacts not yet invited"
 msgstr ""
 
-#: templates/manager/customers.html:171
+#: templates/manager/contacts.html:171
 msgid "Invite selected"
 msgstr ""
 
-#: templates/manager/customers.html:194
+#: templates/manager/contacts.html:194
 msgid "New project name…"
 msgstr ""
 
-#: templates/manager/customers.html:204
+#: templates/manager/contacts.html:204
 #, python-format
 msgid "Delete all %(n)d unused project(s)? This cannot be undone."
 msgstr ""
 
-#: templates/manager/customers.html:206
+#: templates/manager/contacts.html:206
 msgid "Remove All Unused"
 msgstr ""
 
-#: templates/manager/customers.html:220
-msgid "Whether customers of the project see each other's tickets"
+#: templates/manager/contacts.html:220
+msgid "Whether contacts of the project see each other's tickets"
 msgstr ""
 
-#: templates/manager/customers.html:220 templates/manager/customers.html:235
+#: templates/manager/contacts.html:220 templates/manager/contacts.html:235
 msgid "See all tickets"
 msgstr ""
 
-#: templates/manager/customers.html:236
+#: templates/manager/contacts.html:236
 #, python-format
-msgid "Customers of \"%(name)s\" then see only their own tickets; watching ends."
+msgid "Contacts of \"%(name)s\" then see only their own tickets; watching ends."
 msgstr ""
 
-#: templates/manager/customers.html:236
+#: templates/manager/contacts.html:236
 #, python-format
-msgid "All customers of \"%(name)s\" then see each other's tickets. Continue?"
+msgid "All contacts of \"%(name)s\" then see each other's tickets. Continue?"
 msgstr ""
 
-#: templates/manager/customers.html:242
+#: templates/manager/contacts.html:242
 #, python-format
 msgid "Delete project \"%(name)s\"? This cannot be undone."
 msgstr ""
 
-#: templates/manager/customers.html:248
+#: templates/manager/contacts.html:248
 msgid "Has tickets"
 msgstr ""
 
-#: templates/manager/customers.html:261
+#: templates/manager/contacts.html:261
 msgid "No projects yet."
 msgstr ""
 
-#: templates/manager/customers.html:274
-msgid "Delete selected customers?"
+#: templates/manager/contacts.html:274
+msgid "Delete selected contacts?"
 msgstr ""
 
-#: templates/manager/customers.html:279
-msgid "The following customers will be permanently deleted:"
+#: templates/manager/contacts.html:279
+msgid "The following contacts will be permanently deleted:"
 msgstr ""
 
-#: templates/manager/customers.html:300
-msgid "Edit Customer"
+#: templates/manager/contacts.html:300
+msgid "Edit Contact"
 msgstr ""
 
-#: templates/manager/customers.html:337
-msgid "Send a password reset link to this customer?"
+#: templates/manager/contacts.html:337
+msgid "Send a password reset link to this contact?"
 msgstr ""
 
-#: templates/manager/customers.html:378
+#: templates/manager/contacts.html:378
 msgid ""
-"Send a link to set the password to the selected customers not yet "
-"invited? Number: "
+"Send a link to set the password to the selected contacts not yet invited?"
+" Number: "
 msgstr ""
 

@@ -32,16 +32,16 @@
             <i class="bi bi-reply me-1"></i>{{ _('Reply') }}
           </button>
           {% if ticket.is_internal %}
-            {% set question = _('Let customers see this ticket?') %}
+            {% set question = _('Let contacts see this ticket?') %}
           {% else %}
-            {% set sight = customers_with_sight(ticket) %}
-            {% set question = _('Hide this ticket from customers?') ~ ('\n\n' ~ _('Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them.', names=sight|join(', ')) if sight else '') %}
+            {% set sight = contacts_with_sight(ticket) %}
+            {% set question = _('Hide this ticket from contacts?') ~ ('\n\n' ~ _('Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them.', names=sight|join(', ')) if sight else '') %}
           {% endif %}
           <form method="post" action="{{ url_for('set_ticket_internal', ticket_id=ticket.id) }}"
                 onsubmit="return confirm({{ question|js_attr }})">
             <input type="hidden" name="internal" value="{{ '0' if ticket.is_internal else '1' }}">
             <button type="submit" class="btn btn-sm text-nowrap {{ 'btn-warning' if ticket.is_internal else '' }}"
-                    title="{{ _('Internal ticket: customers neither see it nor get e-mails about it') if ticket.is_internal else _('Make internal') }}">
+                    title="{{ _('Internal ticket: contacts neither see it nor get e-mails about it') if ticket.is_internal else _('Make internal') }}">
               <i class="bi {{ 'bi-lock-fill' if ticket.is_internal else 'bi-unlock' }}"></i>
             </button>
           </form>
@@ -57,10 +57,10 @@
       <div class="card-body{{ ' internal-ticket' if ticket.is_internal }}">
         <p class="text-muted small mb-2">
           <i class="bi bi-person me-1"></i>
-          {% if submitter_customer %}
-            <strong class="text-dark">{{ submitter_customer.name }}</strong>
+          {% if submitter_contact %}
+            <strong class="text-dark">{{ submitter_contact.name }}</strong>
             <span class="ms-1">&lt;{{ ticket.submitter_email }}&gt;</span>
-            {% set grps = submitter_customer.groups %}
+            {% set grps = submitter_contact.projects %}
             {% for grp in grps[:3] %}
             <span class="badge bg-secondary ms-1">{{ grp.name }}</span>
             {% endfor %}
@@ -85,8 +85,8 @@
           &nbsp;&middot;&nbsp;
           <i class="bi bi-clock me-1"></i>{{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}
           &nbsp;&middot;&nbsp;
-          {% if ticket.group and not (submitter_customer and ticket.group in submitter_customer.groups) %}
-          <i class="bi bi-folder me-1"></i>{{ ticket.group.name }}
+          {% if ticket.project and not (submitter_contact and ticket.project in submitter_contact.projects) %}
+          <i class="bi bi-folder me-1"></i>{{ ticket.project.name }}
           &nbsp;&middot;&nbsp;
           {% endif %}
           {% if ticket.mantis_id %}
@@ -135,12 +135,12 @@
     {% for kind, item in timeline %}
       {% if kind == 'message' %}
       {% set msg = item %}
-      {% if msg.is_customer_reply %}
-      <div class="card gh-comment gh-from-customer shadow-sm">
+      {% if msg.is_contact_reply %}
+      <div class="card gh-comment gh-from-contact shadow-sm">
         <div class="card-body">
           <div class="gh-comment-head d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="small fw-semibold">
-              <i class="bi bi-person me-1"></i>{{ sender_name(msg.sender_email) if msg.sender_email and msg.sender_email != ticket.submitter_email|lower else (submitter_customer.name if submitter_customer else (submitter_employee.username if submitter_employee else ticket.submitter_email)) }}
+              <i class="bi bi-person me-1"></i>{{ sender_name(msg.sender_email) if msg.sender_email and msg.sender_email != ticket.submitter_email|lower else (submitter_contact.name if submitter_contact else (submitter_employee.username if submitter_employee else ticket.submitter_email)) }}
             </span>
             <span class="text-muted small">{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
           </div>
@@ -160,16 +160,16 @@
         </div>
       </div>
       {% else %}
-      <div class="card gh-comment {{ 'gh-public' if msg.is_customer_visible else 'gh-internal' }} shadow-sm">
+      <div class="card gh-comment {{ 'gh-public' if msg.is_contact_visible else 'gh-internal' }} shadow-sm">
         <div class="card-body">
           <div class="gh-comment-head d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="small fw-semibold">
               <i class="bi bi-person-circle me-1"></i>{{ msg.author.username if msg.author else msg.author_name or (_('Support mailbox') if msg.from_mailbox else _('[deleted]')) }}
             </span>
             <div class="d-flex align-items-center gap-2">
-              {% if msg.is_customer_visible %}
+              {% if msg.is_contact_visible %}
               <span class="badge bg-success">
-                <i class="bi bi-eye me-1"></i>{{ _('Visible to customer') }}
+                <i class="bi bi-eye me-1"></i>{{ _('Visible to contact') }}
               </span>
               {% else %}
               <span class="badge bg-secondary">
@@ -246,8 +246,8 @@
               <span class="flex-grow-1">
                 {% if ev.actor %}
                   <strong>{{ ev.actor.username }}</strong>
-                {% elif submitter_customer %}
-                  <strong>{{ submitter_customer.name }}</strong>
+                {% elif submitter_contact %}
+                  <strong>{{ submitter_contact.name }}</strong>
                 {% elif submitter_employee %}
                   <strong>{{ submitter_employee.username }}</strong>
                 {% else %}
@@ -260,7 +260,7 @@
             {% elif ev.event_type == 'edit' %}
               <i class="bi bi-pencil text-muted mt-1 flex-shrink-0"></i>
               <span class="flex-grow-1">
-                <strong>{{ ev.actor.username if ev.actor else submitter_customer.name if submitter_customer else ticket.submitter_email }}</strong>
+                <strong>{{ ev.actor.username if ev.actor else submitter_contact.name if submitter_contact else ticket.submitter_email }}</strong>
                 {{ _('edited the ticket') }}
               </span>
             {% elif ev.event_type == 'assignment' %}
@@ -296,7 +296,7 @@
                 <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
                 {{ _('attached') }} <em>{{ ev.to_value }}</em>
               </span>
-            {% elif ev.event_type == 'group' %}
+            {% elif ev.event_type == 'project' %}
               <i class="bi bi-folder text-primary mt-1 flex-shrink-0"></i>
               <span class="flex-grow-1">
                 <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
@@ -307,10 +307,10 @@
                   {% if ev.from_value %}({{ _('was') }} {{ ev.from_value }}){% endif %}
                 {% endif %}
               </span>
-            {% elif ev.event_type == 'customer_reply' %}
+            {% elif ev.event_type == 'contact_reply' %}
               <i class="bi bi-person-exclamation text-warning mt-1 flex-shrink-0"></i>
               <span class="flex-grow-1 text-muted">
-                <strong>{{ submitter_customer.name if submitter_customer else (submitter_employee.username if submitter_employee else ticket.submitter_email) }}</strong>
+                <strong>{{ submitter_contact.name if submitter_contact else (submitter_employee.username if submitter_employee else ticket.submitter_email) }}</strong>
                 {{ _('replied') }}
               </span>
             {% elif ev.event_type == 'ticket_created' %}
@@ -319,8 +319,8 @@
                 {% if ev.actor and ev.actor.email|lower != ticket.submitter_email|lower %}
                   <strong>{{ ev.actor.username }}</strong> {{ _('created this ticket for %(name)s', name=ev.to_value) }}
                 {% else %}
-                {% if submitter_customer %}
-                  <strong>{{ submitter_customer.name }}</strong>
+                {% if submitter_contact %}
+                  <strong>{{ submitter_contact.name }}</strong>
                 {% elif submitter_employee %}
                   <strong>{{ submitter_employee.username }}</strong>
                 {% else %}
@@ -352,7 +352,7 @@
             {% elif ev.event_type == 'rating' %}
               <i class="bi bi-star-fill text-warning mt-1 flex-shrink-0"></i>
               <span class="flex-grow-1">
-                <strong>{{ submitter_customer.name if submitter_customer else (submitter_employee.username if submitter_employee else ticket.submitter_email) }}</strong>
+                <strong>{{ submitter_contact.name if submitter_contact else (submitter_employee.username if submitter_employee else ticket.submitter_email) }}</strong>
                 {{ _('rated this ticket') }}
                 {% for i in range(1, 6) %}
                 <i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }}" style="font-size:.8rem;"></i>
@@ -362,7 +362,7 @@
               <i class="bi bi-lock text-secondary mt-1 flex-shrink-0"></i>
               <span class="flex-grow-1">
                 <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
-                {{ _('made the ticket internal') if ev.to_value == 'internal' else _('released the ticket to customers') }}
+                {{ _('made the ticket internal') if ev.to_value == 'internal' else _('released the ticket to contacts') }}
               </span>
             {% elif ev.event_type == 'mantis_history' %}
               <i class="bi bi-bug text-secondary mt-1 flex-shrink-0"></i>
@@ -399,15 +399,15 @@
           </div>
           <div class="d-flex justify-content-between align-items-center mt-2">
             <div class="form-check">
-              <input type="checkbox" class="form-check-input" id="customer_visible"
-                     name="is_customer_visible" checked>
-              <label class="form-check-label small" for="customer_visible">
-                <i class="bi bi-eye me-1 text-success"></i>{{ _('Visible to customer (sends email)') }}
+              <input type="checkbox" class="form-check-input" id="contact_visible"
+                     name="is_contact_visible" checked>
+              <label class="form-check-label small" for="contact_visible">
+                <i class="bi bi-eye me-1 text-success"></i>{{ _('Visible to contact (sends email)') }}
               </label>
             </div>
             <button type="submit" class="btn btn-primary btn-sm" id="msgSubmit" title="{{ _('Ctrl+Enter') }}">
-              <i class="bi bi-send me-1"></i><span id="msgSubmitLabel" data-label-public="{{ _('Send to customer') }}"
-                data-label-internal="{{ _('Save internal note') }}">{{ _('Send to customer') }}</span>
+              <i class="bi bi-send me-1"></i><span id="msgSubmitLabel" data-label-public="{{ _('Send to contact') }}"
+                data-label-internal="{{ _('Save internal note') }}">{{ _('Send to contact') }}</span>
             </button>
           </div>
         </form>
@@ -428,7 +428,7 @@
         <form method="post" action="{{ url_for('change_status', ticket_id=ticket.id) }}" class="mb-3"
               data-auto {% set mail_choice = status_mail_choice(ticket) %}
               {% if mail_choice %}data-offer-mail="{{ mail_choice }}"{% endif %}
-              data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter gets no e-mail about it; watching employees are notified.', id=ticket.id, status='__NAME__') if not mail_choice else _('Change the status of ticket #%(id)s to “%(status)s”? Watchers are notified.', id=ticket.id, status='__NAME__') if customer_auto_mails() else _('Change the status of ticket #%(id)s to “%(status)s”? Watching employees are notified.', id=ticket.id, status='__NAME__') }}">
+              data-confirm="{{ _('Change the status of ticket #%(id)s to “%(status)s”? The submitter gets no e-mail about it; watching employees are notified.', id=ticket.id, status='__NAME__') if not mail_choice else _('Change the status of ticket #%(id)s to “%(status)s”? Watchers are notified.', id=ticket.id, status='__NAME__') if contact_auto_mails() else _('Change the status of ticket #%(id)s to “%(status)s”? Watching employees are notified.', id=ticket.id, status='__NAME__') }}">
           <label class="form-label small fw-semibold text-muted mb-1">
             {{ _('Status') }}
             <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
@@ -447,17 +447,17 @@
         <label class="form-label small fw-semibold text-muted mb-1" for="projectSelect">
           {{ _('Project') }}
           <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
-             data-bs-title="{{ _('Assign this ticket to a project. All customers in that project can see the ticket in their Project Tickets tab.') }}"></i>
+             data-bs-title="{{ _('Assign this ticket to a project. All contacts in that project can see the ticket in their Project Tickets tab.') }}"></i>
         </label>
-        <form method="post" action="{{ url_for('set_ticket_group', ticket_id=ticket.id) }}" id="projectForm"
-              data-auto data-confirm="{{ _('Assign ticket #%(id)s to project “%(name)s”? All customers in that project can then see it.', id=ticket.id, name='__NAME__') }}"
+        <form method="post" action="{{ url_for('set_ticket_project', ticket_id=ticket.id) }}" id="projectForm"
+              data-auto data-confirm="{{ _('Assign ticket #%(id)s to project “%(name)s”? All contacts in that project can then see it.', id=ticket.id, name='__NAME__') }}"
               data-confirm-empty="{{ _('Remove ticket #%(id)s from its project?', id=ticket.id) }}">
-          {% set suggest_project = ai_available and not ticket.group and groups %}
+          {% set suggest_project = ai_available and not ticket.project and projects %}
           <div class="input-group input-group-sm">
-          <select name="group_id" id="projectSelect" class="form-select form-select-sm" aria-label="{{ _('Project') }}" autocomplete="off">
+          <select name="project_id" id="projectSelect" class="form-select form-select-sm" aria-label="{{ _('Project') }}" autocomplete="off">
             <option value="">— {{ _('No project') }} —</option>
-            {% for grp in groups %}
-            <option value="{{ grp.id }}" {{ 'selected' if ticket.group_id == grp.id }}>
+            {% for grp in projects %}
+            <option value="{{ grp.id }}" {{ 'selected' if ticket.project_id == grp.id }}>
               {{ grp.name }}
             </option>
             {% endfor %}
@@ -471,10 +471,10 @@
           {% endif %}
           <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Save') }}</button></noscript>
         </form>
-        {% if ticket.group %}
+        {% if ticket.project %}
         <p class="text-muted small mt-2 mb-0">
           <i class="bi bi-people me-1"></i>
-          {{ _('Visible to all customers in') }} <strong>{{ ticket.group.name }}</strong>
+          {{ _('Visible to all contacts in') }} <strong>{{ ticket.project.name }}</strong>
         </p>
         {% endif %}
         {% if responsible %}
@@ -492,7 +492,7 @@
           <label class="form-label small fw-semibold text-muted mb-1">
             {{ _('Assignee') }}
             <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
-               data-bs-title="{{ _('The assigned employee is notified when a customer replies and when first assigned. Status changes and staff messages notify watchers instead.') }}"></i>
+               data-bs-title="{{ _('The assigned employee is notified when a contact replies and when first assigned. Status changes and staff messages notify watchers instead.') }}"></i>
           </label>
           <select name="employee_id" class="form-select form-select-sm" aria-label="{{ _('Assignee') }}" autocomplete="off">
             <option value="">— {{ _('Unassigned') }} —</option>
@@ -542,7 +542,7 @@
 
         {# Watcher list + add watcher #}
         {% set emp_watchers  = watchers | selectattr('employee') | list %}
-        {% set cust_watchers = watchers | selectattr('customer') | list %}
+        {% set cust_watchers = watchers | selectattr('contact') | list %}
         <div class="mb-1">
           {% if watchers %}
           <div id="watcherList">
@@ -564,11 +564,11 @@
             </ul>
             {% endif %}
             {% if cust_watchers %}
-            <p class="text-muted mb-1" style="font-size:0.7rem;letter-spacing:.04em;">{{ _('CUSTOMERS') }}</p>
+            <p class="text-muted mb-1" style="font-size:0.7rem;letter-spacing:.04em;">{{ _('CONTACTS') }}</p>
             <ul class="list-unstyled mb-2">
               {% for w in cust_watchers %}
               <li class="d-flex align-items-center justify-content-between py-1 border-bottom">
-                <span class="small"><i class="bi bi-person-heart me-1 text-success opacity-75"></i>{{ w.customer.name }}</span>
+                <span class="small"><i class="bi bi-person-heart me-1 text-success opacity-75"></i>{{ w.contact.name }}</span>
                 <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline">
                   <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-2"
                           title="{{ _('Remove watcher') }}"
@@ -586,7 +586,7 @@
           {% endif %}
         </div>
 
-        {% if addable_employees or addable_customers %}
+        {% if addable_employees or addable_contacts %}
         <form method="post" action="{{ url_for('add_watcher', ticket_id=ticket.id) }}" class="mb-0">
           <select name="employee_id" id="addWatcherSelect" class="form-select form-select-sm" aria-label="{{ _('Add Watcher') }}" autocomplete="off">
             <option value="">— {{ _('Add watcher…') }} —</option>
@@ -597,15 +597,15 @@
               {% endfor %}
             </optgroup>
             {% endif %}
-            {% if addable_customers %}
-            <optgroup label="{{ _('Customers') }}" data-type="customer">
-              {% for cust in addable_customers %}
-              <option value="" data-customer-id="{{ cust.id }}">{{ cust.name }}</option>
+            {% if addable_contacts %}
+            <optgroup label="{{ _('Contacts') }}" data-type="contact">
+              {% for cust in addable_contacts %}
+              <option value="" data-contact-id="{{ cust.id }}">{{ cust.name }}</option>
               {% endfor %}
             </optgroup>
             {% endif %}
           </select>
-          <input type="hidden" name="customer_id" id="addWatcherCustomerId">
+          <input type="hidden" name="contact_id" id="addWatcherContactId">
           <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Add Watcher') }}</button></noscript>
         </form>
         {% endif %}
@@ -617,7 +617,7 @@
       <div class="card-header">
         <h6 class="mb-0">{{ _('Internal Title') }}
           <i class="bi bi-info-circle ms-1 fw-normal" data-bs-toggle="tooltip"
-             data-bs-title="{{ _('Staff-only label shown in the ticket list instead of the customer\'s subject. Also used as the GitHub issue title.') }}"></i>
+             data-bs-title="{{ _('Staff-only label shown in the ticket list instead of the contact\'s subject. Also used as the GitHub issue title.') }}"></i>
         </h6>
       </div>
       <div class="card-body">
@@ -759,7 +759,7 @@
         <p class="mb-1"><strong>{{ _('Updated') }}:</strong> {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}</p>
         {% if ticket.satisfaction_rating %}
         <p class="mb-1">
-          <strong>{{ _('Customer Rating') }}:</strong><br>
+          <strong>{{ _('Contact Rating') }}:</strong><br>
           {% for i in range(1, 6) %}
           <i class="bi {{ 'bi-star-fill text-warning' if i <= ticket.satisfaction_rating else 'bi-star text-muted' }}"></i>
           {% endfor %}
@@ -772,7 +772,7 @@
         <p class="{{ 'mb-0' if not current_user.is_admin else 'mb-3' }}">
           <strong>{{ _('Public link') }}
             <i class="bi bi-info-circle text-muted ms-1 fw-normal" data-bs-toggle="tooltip"
-               data-bs-title="{{ _('Share with the customer to let them view and reply to this ticket without logging in.') }}"></i>:
+               data-bs-title="{{ _('Share with the contact to let them view and reply to this ticket without logging in.') }}"></i>:
           </strong>
           <a href="{{ url_for('ticket_status', token=ticket.token) }}" target="_blank" class="mx-1">{{ _('Open link') }}</a>
           <button type="button" id="copyLinkBtn" class="btn btn-link btn-sm p-0 align-baseline"
@@ -939,9 +939,9 @@
     const data = await resp.json().catch(() => ({ error: resp.statusText }));
     if (!resp.ok || data.error) throw new Error(data.error || resp.statusText);
     const note = document.getElementById('aiProjectNote');
-    if (data.group_id) {
+    if (data.project_id) {
       const select = document.getElementById('projectSelect');
-      select.value = data.group_id;
+      select.value = data.project_id;
       aiMarkFilled(select);
       note.textContent = '{{ _("Suggestion") }}: ' + data.name;
       const apply = document.createElement('button');
@@ -1029,10 +1029,10 @@
   }));
   {% endif %}
 
-  // Internal note or mail to the customer: the form says which before it is sent
+  // Internal note or mail to the contact: the form says which before it is sent
   (function () {
     const form    = document.getElementById('msgForm');
-    const visible = document.getElementById('customer_visible');
+    const visible = document.getElementById('contact_visible');
     const submit  = document.getElementById('msgSubmit');
     const label   = document.getElementById('msgSubmitLabel');
     function sync() {
@@ -1208,7 +1208,7 @@
 
   // The visibility box is part of the draft: an internal note must never come back as a reply
   Drafts.attach({
-    key: {{ draft_key('ticket:' ~ ticket.id)|tojson }}, quill: quill, fields: ['is_customer_visible'],
+    key: {{ draft_key('ticket:' ~ ticket.id)|tojson }}, quill: quill, fields: ['is_contact_visible'],
     form: document.getElementById('msgForm'),
     notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
   });
@@ -1316,17 +1316,17 @@
     }
   });
 
-// Add-watcher select: route customer options to customer_id hidden field
+// Add-watcher select: route contact options to contact_id hidden field
 (function() {
   var sel = document.getElementById('addWatcherSelect');
-  var custInput = document.getElementById('addWatcherCustomerId');
+  var custInput = document.getElementById('addWatcherContactId');
   if (!sel) return;
   sel.addEventListener('change', function() {
     var opt = sel.options[sel.selectedIndex];
-    var custId = opt.dataset.customerId || '';
+    var custId = opt.dataset.contactId || '';
     if (custId) {
       custInput.value = custId;
-      opt.value = '';          // clear employee_id so server sees only customer_id
+      opt.value = '';          // clear employee_id so server sees only contact_id
     } else {
       custInput.value = '';
     }

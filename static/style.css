@@ -1093,7 +1093,7 @@ body {
 /* One thin frame all round; its colour and the header tint tell the kind of message */
 .gh-comment { --gh-accent: var(--bs-secondary-color); --gh-line: 22%; }
 .gh-comment.gh-public        { --gh-accent: var(--tf-done); --gh-line: 45%; }
-.gh-comment.gh-from-customer { --gh-accent: var(--tf-open); --gh-line: 45%; }
+.gh-comment.gh-from-contact { --gh-accent: var(--tf-open); --gh-line: 45%; }
 .gh-comment.gh-support       { --gh-accent: var(--bs-primary); --gh-line: 45%; }
 .card.gh-comment {
   --bs-card-border-color: color-mix(in srgb, var(--gh-accent) var(--gh-line), var(--bs-border-color));
@@ -1597,7 +1597,7 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 .dash-feed .activity-feed .feed-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dash-feed .activity-feed :is(time, .feed-number) { flex: 0 0 2.4rem; text-align: right; }
 
-/* Tickets customers do not see are tinted amber, with a stripe on the left */
+/* Tickets contacts do not see are tinted amber, with a stripe on the left */
 tr.ticket-internal { --bs-table-bg: rgba(255, 193, 7, .16); }
 tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 .internal-ticket { background: rgba(255, 193, 7, .12); box-shadow: inset 4px 0 0 #e0a800; }

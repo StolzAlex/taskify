@@ -26,10 +26,10 @@ Timestamp = db.DateTime().with_variant(MySQLDateTime(fsp=6), 'mysql', 'mariadb')
 
 
 # Projects an employee is responsible for: their unassigned tickets count as "Mine"
-employee_groups = db.Table(
-    _name('employee_groups'),
+employee_projects = db.Table(
+    _name('employee_projects'),
     db.Column('employee_id', db.Integer, db.ForeignKey(_name('employees.id')), primary_key=True),
-    db.Column('group_id',    db.Integer, db.ForeignKey(_name('groups.id')),    primary_key=True),
+    db.Column('project_id',    db.Integer, db.ForeignKey(_name('projects.id')),    primary_key=True),
 )
 
 
@@ -61,7 +61,7 @@ class Employee(UserMixin, db.Model):
 
     messages = db.relationship('Message', backref='author', lazy='dynamic')
     assignments = db.relationship('Assignment', backref='employee', lazy='dynamic')
-    responsible_projects = db.relationship('Group', secondary=employee_groups,
+    responsible_projects = db.relationship('Project', secondary=employee_projects,
                                            backref='responsible_employees')
 
     def get_pref(self, key, default=None):
@@ -90,34 +90,34 @@ class Employee(UserMixin, db.Model):
         return str(self.id)
 
 
-customer_groups = db.Table(
-    _name('customer_groups'),
-    db.Column('customer_id', db.Integer, db.ForeignKey(_name('customers.id')), primary_key=True),
-    db.Column('group_id',    db.Integer, db.ForeignKey(_name('groups.id')),    primary_key=True),
+contact_projects = db.Table(
+    _name('contact_projects'),
+    db.Column('contact_id', db.Integer, db.ForeignKey(_name('contacts.id')), primary_key=True),
+    db.Column('project_id',    db.Integer, db.ForeignKey(_name('projects.id')),    primary_key=True),
 )
 
 
-class Group(db.Model):
-    __tablename__ = _name('groups')
+class Project(db.Model):
+    __tablename__ = _name('projects')
 
     id         = db.Column(db.Integer, primary_key=True)
     name       = db.Column(db.String(120), unique=True, nullable=False)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
-    # Whether its customers see each other's tickets; off, everybody sees their own
+    # Whether its contacts see each other's tickets; off, everybody sees their own
     shared_tickets = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
 
 
-class CustomerEmail(db.Model):
-    """A further address of a customer, stored in lower case."""
-    __tablename__ = _name('customer_emails')
+class ContactEmail(db.Model):
+    """A further address of a contact, stored in lower case."""
+    __tablename__ = _name('contact_emails')
 
     id          = db.Column(db.Integer, primary_key=True)
-    customer_id = db.Column(db.Integer, db.ForeignKey(_name('customers.id')), nullable=False)
+    contact_id = db.Column(db.Integer, db.ForeignKey(_name('contacts.id')), nullable=False)
     email       = db.Column(db.String(120), unique=True, nullable=False)
 
 
-class Customer(db.Model):
-    __tablename__ = _name('customers')
+class Contact(db.Model):
+    __tablename__ = _name('contacts')
     __table_args__ = {'sqlite_autoincrement': True}
 
     id                  = db.Column(db.Integer, primary_key=True)
@@ -135,10 +135,10 @@ class Customer(db.Model):
     # When the last link to set a password was sent to them
     invited_at          = db.Column(Timestamp, nullable=True)
 
-    created_by = db.relationship('Employee', backref='created_customers')
-    groups     = db.relationship('Group', secondary=customer_groups, backref='customers')
+    created_by = db.relationship('Employee', backref='created_contacts')
+    projects     = db.relationship('Project', secondary=contact_projects, backref='contacts')
     # Private or old addresses; staff enter them. Login stays with ``email``.
-    other_emails = db.relationship('CustomerEmail', backref='customer',
+    other_emails = db.relationship('ContactEmail', backref='contact',
                                    cascade='all, delete-orphan')
 
     @property
@@ -151,9 +151,9 @@ class Customer(db.Model):
         return bool(self.is_active and not self.invited_at and not self.last_seen_at)
 
     @property
-    def shared_groups(self):
-        """The projects whose tickets this customer may see, also those of others."""
-        return [g for g in self.groups if g.shared_tickets]
+    def shared_projects(self):
+        """The projects whose tickets this contact may see, also those of others."""
+        return [g for g in self.projects if g.shared_tickets]
 
     def owns(self, address):
         return (address or '').strip().lower() in self.all_emails
@@ -180,7 +180,7 @@ class Ticket(db.Model):
     internal_title = db.Column(db.String(200), nullable=True)
     # Number in the former MantisBT; old links lead here by it
     mantis_id = db.Column(db.Integer, nullable=True)
-    # For staff only: customers neither see the ticket nor get mail about it
+    # For staff only: contacts neither see the ticket nor get mail about it
     is_internal = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
     github_pr_url = db.Column(db.String(500), nullable=True)
     github_pr_title = db.Column(db.String(500), nullable=True)
@@ -190,12 +190,12 @@ class Ticket(db.Model):
     satisfaction_comment      = db.Column(LongText, nullable=True)
     satisfaction_submitted_at = db.Column(Timestamp, nullable=True)
 
-    group_id = db.Column(db.Integer, db.ForeignKey(_name('groups.id')), nullable=True)
+    project_id = db.Column(db.Integer, db.ForeignKey(_name('projects.id')), nullable=True)
 
     messages = db.relationship('Message', backref='ticket', lazy='dynamic', order_by='Message.created_at')
     attachments = db.relationship('Attachment', backref='ticket', lazy='dynamic')
     assignment = db.relationship('Assignment', backref='ticket', uselist=False)
-    group = db.relationship('Group', backref=db.backref('tickets', lazy='dynamic'))
+    project = db.relationship('Project', backref=db.backref('tickets', lazy='dynamic'))
     events = db.relationship('TicketEvent', backref='ticket', lazy='dynamic',
                              order_by='TicketEvent.created_at')
     watches = db.relationship('TicketWatch', backref='ticket', lazy='dynamic',
@@ -239,14 +239,14 @@ class Message(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     ticket_id = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False)
-    employee_id = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)  # None for customer replies
+    employee_id = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)  # None for contact replies
     body = db.Column(LongText, nullable=False)
-    is_customer_visible = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
-    is_customer_reply = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
+    is_contact_visible = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
+    is_contact_reply = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
     edited_at = db.Column(Timestamp, nullable=True)
     from_mailbox = db.Column(db.Boolean, nullable=True)   # sent from the support mailbox
-    sender_email = db.Column(db.String(255), nullable=True)   # of a customer reply, if known
+    sender_email = db.Column(db.String(255), nullable=True)   # of a contact reply, if known
     author_name = db.Column(db.String(120), nullable=True)    # of an author without an account
 
     attachments = db.relationship('Attachment', backref='message', lazy='dynamic')
@@ -258,7 +258,7 @@ class TicketEvent(db.Model):
     id          = db.Column(db.Integer, primary_key=True)
     ticket_id   = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False)
     employee_id = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)
-    event_type  = db.Column(db.String(50),  nullable=False)  # status|assignment|github_link|attachment|customer_reply
+    event_type  = db.Column(db.String(50),  nullable=False)  # status|assignment|github_link|attachment|contact_reply
     from_value  = db.Column(db.String(500), nullable=True)
     to_value    = db.Column(db.String(500), nullable=True)
     created_at  = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
@@ -271,14 +271,14 @@ class TicketWatch(db.Model):
     id          = db.Column(db.Integer, primary_key=True)
     ticket_id   = db.Column(db.Integer, db.ForeignKey(_name('tickets.id')), nullable=False)
     employee_id = db.Column(db.Integer, db.ForeignKey(_name('employees.id')), nullable=True)
-    customer_id = db.Column(db.Integer, db.ForeignKey(_name('customers.id')), nullable=True)
+    contact_id = db.Column(db.Integer, db.ForeignKey(_name('contacts.id')), nullable=True)
     created_at  = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
     __table_args__ = (
         db.UniqueConstraint('ticket_id', 'employee_id'),
-        db.UniqueConstraint('ticket_id', 'customer_id'),
+        db.UniqueConstraint('ticket_id', 'contact_id'),
     )
     employee = db.relationship('Employee', backref='watches')
-    customer = db.relationship('Customer', backref='watches')
+    contact = db.relationship('Contact', backref='watches')
 
 
 class InlineImage(db.Model):
@@ -310,10 +310,10 @@ class MailDomain(db.Model):
 
     domain     = db.Column(db.String(253), primary_key=True)    # lower case, without "@"
     # The project mails from this domain belong to, if staff have said so
-    group_id   = db.Column(db.Integer, db.ForeignKey(_name('groups.id')), nullable=True)
+    project_id   = db.Column(db.Integer, db.ForeignKey(_name('projects.id')), nullable=True)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
 
-    group = db.relationship('Group')
+    project = db.relationship('Project')
 
 
 class Attachment(db.Model):
@@ -339,23 +339,23 @@ def _index(model, *columns, unique=False):
 
 _index(Ticket, 'mantis_id', unique=True)     # an issue is imported once
 _index(Ticket, 'submitter_email', 'updated_at')
-_index(Ticket, 'group_id', 'status')
+_index(Ticket, 'project_id', 'status')
 _index(Ticket, 'status', 'updated_at')
 _index(Ticket, 'updated_at')
 _index(Ticket, 'created_at')
 _index(Ticket, 'satisfaction_rating')
 _index(Message, 'ticket_id', 'created_at')
-_index(Message, 'ticket_id', 'is_customer_visible')
+_index(Message, 'ticket_id', 'is_contact_visible')
 _index(Attachment, 'ticket_id', 'filename')
 _index(Attachment, 'message_id')
 _index(TicketEvent, 'ticket_id', 'created_at')
 _index(TicketEvent, 'created_at')
 _index(TicketWatch, 'employee_id')
-_index(TicketWatch, 'customer_id')
+_index(TicketWatch, 'contact_id')
 _index(Assignment, 'employee_id')
-_index(CustomerEmail, 'customer_id')
-_index(customer_groups, 'group_id')
-_index(employee_groups, 'group_id')
+_index(ContactEmail, 'contact_id')
+_index(contact_projects, 'project_id')
+_index(employee_projects, 'project_id')
 _index(InboundMail, 'ticket_id')
 
 # utf8mb4 even where the shared database defaults to something else
@@ -367,7 +367,7 @@ for _table in db.metadata.tables.values():
 # Free-text columns that may be cut off. Unlike SQLite, a database server rejects
 # values longer than the column (a long mail subject, for instance).
 TRUNCATABLE = {
-    Customer: ('name',),
+    Contact: ('name',),
     Ticket: ('subject', 'internal_title', 'github_pr_title'),
     Message: ('author_name',),
     TicketEvent: ('from_value', 'to_value'),

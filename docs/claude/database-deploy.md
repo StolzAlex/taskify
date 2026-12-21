@@ -6,10 +6,16 @@ Read this before changing models or SQL, touching `mantis.py`, or deploying.
 
 - Taskify lives in the **same database as MantisBT** on the server, with its own table prefix. Its settings (`TASKIFY_DB_*`, `TASKIFY_TABLE_PREFIX`, or `DATABASE_URL`) are independent of `MANTIS_DB_*`, so a different or local database stays possible. Without any setting the app uses `instance/taskify.db` (SQLite, no prefix).
 - Supported: SQLite, MariaDB/MySQL (`pymysql`), PostgreSQL. Everything you write must work on all of them: no dialect-only SQL without a fallback, booleans as `db.true()`/`db.false()` or explicit defaults, `LongText` for long text, `Timestamp` for times.
-- Always name tables through `_name()` in `models.py`, and in raw SQL use the prefixed name (`{groups}` placeholders in the migration list). The prefix must differ from `MANTIS_TABLE_PREFIX` (`config.table_prefix` enforces it).
+- Always name tables through `_name()` in `models.py`, and in raw SQL use the prefixed name (`{projects}` placeholders in the migration list). The prefix must differ from `MANTIS_TABLE_PREFIX` (`config.table_prefix` enforces it).
 - **Never modify Mantis tables.** `mantis.py` reads them and only writes Taskify tables. Preview (dry-run) before an import and keep it re-runnable ("nothing is imported twice").
 - Schema changes: model plus an entry in the startup migration list (`architecture.md`). The old SQL list in the README ("Migrating an existing database") is for very old installs and is not extended.
 - Tests use SQLite only; for a change that touches queries or columns, also try a MariaDB with a prefix if one is available, and say if it was not.
+
+## The rename to contacts and projects (December 2026)
+
+`_rename_to_contacts()` in `app.py` runs before `db.create_all()` in `_init_database()`: it renames the tables and columns listed in `_RENAMED_TABLES` and `_RENAMED_COLUMNS` (with the table prefix), `_drop_stale_indexes()` and `_rename_events()` finish it. Each step is repeatable. Columns are renamed with `RENAME COLUMN` (MariaDB 10.5.2, MySQL 8.0). The README section "Contacts and projects (renamed tables)" tells operators what to expect. Do not delete this code while an installation from before may still exist.
+
+How it was tested, and how to test a migration like it: check out the old commit as a worktree (`git worktree add <scratchpad>/old <commit>`), let its code create and fill a database (SQLite file, and a throwaway MariaDB or PostgreSQL started with Docker under a name of your own; stop it afterwards, and leave other containers alone), copy that database, open the copy with the new code, and compare tables, columns, row counts, relations and page responses. Put a dummy `mantis_*` table into the database to see that it stays untouched. Dump the old database so that the run can be repeated.
 
 ## Mantis import
 
