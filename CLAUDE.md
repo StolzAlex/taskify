@@ -17,7 +17,7 @@ Support ticket system: Flask, SQLAlchemy, Jinja2 templates, Bootstrap, no build 
 ## Workflow
 
 - Work on a feature branch and open a pull request; do not commit to `main` directly. Commit subjects are short English imperative sentences without prefix, as in `git log`. Push only when asked.
-- Deploy with `./deploy.sh` once all tests and self-tests pass. It syncs with `rsync --delete` and restarts the production service, so read `docs/claude/database-deploy.md` first and report the result of the smoke test.
+- Deploy with `./deploy.sh` only from an up-to-date `main`, after the pull request is merged and `python -m unittest` and the admin self-tests pass. `deploy.sh` syncs whatever is checked out, with `rsync --delete`, and restarts the production service, so check `git branch --show-current` and `git status` first, read `docs/claude/database-deploy.md`, and report the result of the smoke test. Never deploy a feature branch.
 - `python -m unittest` before every commit. Renew the snapshot only for an intended change (`UPDATE_SNAPSHOT=1 python -m unittest`) and check its diff.
 
 ## Layout
