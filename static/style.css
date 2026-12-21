@@ -710,6 +710,8 @@ body {
   text-align: right;
   white-space: nowrap;
 }
+/* the empty first row, as high as the month row beside it */
+.heatmap-ylabels > .heatmap-ylabels-head { height: 16px; }
 
 .heatmap-months {
   display: flex;
@@ -1602,3 +1604,42 @@ tr.ticket-internal { --bs-table-bg: rgba(255, 193, 7, .16); }
 tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 .internal-ticket { background: rgba(255, 193, 7, .12); box-shadow: inset 4px 0 0 #e0a800; }
 .internal-lock { color: #b58100; }
+
+/* ── Small helpers instead of style="…" in the pages ──────────────────────── */
+.fsz-065 { font-size: .65rem; }
+.fsz-08  { font-size: .8rem; }
+.fsz-100 { font-size: 1rem; }
+.fsz-110 { font-size: 1.1rem; }
+.fsz-300 { font-size: 3rem; }
+.size-275 { width: 2.75rem; height: 2.75rem; }
+.w-220px  { width: 220px; }
+.minh-160 { min-height: 160px; }
+.pre-wrap { white-space: pre-wrap; }
+.pre-detail { white-space: pre-wrap; word-break: break-word; background: transparent; }
+.fsz-07  { font-size: .7rem; }
+.fsz-075 { font-size: .75rem; }
+.cursor-pointer { cursor: pointer; }
+.maxw-260 { max-width: 260px; }
+.w-3rem   { width: 3rem; }
+.minh-120 { min-height: 120px; }
+.minh-180 { min-height: 180px; }
+.minh-100 { min-height: 100px; }
+.tiny-caps { font-size: .7rem; letter-spacing: .04em; }
+/* @mention list, fixed so it works above any editor on the page */
+#mention-dropdown {
+  display: none; position: fixed; z-index: 1055; min-width: 180px;
+  max-height: 200px; overflow-y: auto;
+  background: var(--bs-body-bg); border: 1px solid var(--bs-border-color);
+  border-radius: 0.375rem; box-shadow: 0 4px 12px rgba(0,0,0,.15);
+}
+/* GitHub search results; ticket.js shows and hides it */
+#ghDropdown { display: none; max-height: 320px; overflow-y: auto; }
+.w-36px   { width: 36px; }
+.maxw-220 { max-width: 220px; }
+.minw-140 { min-width: 140px; }
+.h-18px   { height: 18px; }
+.w-60px   { width: 60px; }
+/* Mantis sync: log time column and the scrolling log */
+.log-time { width: 70px; white-space: nowrap; }
+#logWrap  { max-height: 360px; overflow-y: auto; }
+#progressBar { width: 0%; }

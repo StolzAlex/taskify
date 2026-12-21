@@ -41,12 +41,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-  (function () {
-    var form  = document.querySelector('form');
-    var input = document.getElementById('password');
-    var err   = document.getElementById('pwError');
-    attachPasswordValidation(form, input, err, true);
-  })();
-</script>
+<script src="{{ url_for('static', filename='password-form.js') }}"></script>
 {% endblock %}

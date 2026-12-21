@@ -38,7 +38,7 @@
             {% set question = _('Hide this ticket from contacts?') ~ ('\n\n' ~ _('Until now it could be seen by: %(names)s. What they have read or received by e-mail stays with them.', names=sight|join(', ')) if sight else '') %}
           {% endif %}
           <form method="post" action="{{ url_for('set_ticket_internal', ticket_id=ticket.id) }}"
-                onsubmit="return confirm({{ question|js_attr }})">
+                data-confirm-submit="{{ (question)|plain }}">
             <input type="hidden" name="internal" value="{{ '0' if ticket.is_internal else '1' }}">
             <button type="submit" class="btn btn-sm text-nowrap {{ 'btn-warning' if ticket.is_internal else '' }}"
                     title="{{ _('Internal ticket: contacts neither see it nor get e-mails about it') if ticket.is_internal else _('Make internal') }}">
@@ -65,11 +65,8 @@
             <span class="badge bg-secondary ms-1">{{ grp.name }}</span>
             {% endfor %}
             {% if grps|length > 3 %}
-            <span class="badge bg-secondary ms-1 text-muted" style="cursor:pointer"
-                  id="grpToggle" onclick="
-                    document.getElementById('grpExtra').classList.toggle('d-none');
-                    this.classList.add('d-none');
-                  ">+{{ grps|length - 3 }} more</span>
+            <span class="badge bg-secondary ms-1 text-muted cursor-pointer"
+                  id="grpToggle">+{{ grps|length - 3 }} more</span>
             <span id="grpExtra" class="d-none">
               {% for grp in grps[3:] %}
               <span class="badge bg-secondary ms-1">{{ grp.name }}</span>
@@ -182,7 +179,7 @@
               {% endif %}
               {% if msg.employee_id == current_user.id %}
               <button type="button" class="btn btn-link btn-sm p-0 text-muted"
-                      onclick="startEdit({{ msg.id }})"
+                      data-edit-start="{{ msg.id }}"
                       id="editBtn-{{ msg.id }}"
                       title="{{ _('Edit') }}">
                 <i class="bi bi-pencil"></i>
@@ -192,7 +189,7 @@
               <form method="post"
                     action="{{ url_for('delete_message', ticket_id=ticket.id, message_id=msg.id) }}"
                     class="d-inline"
-                    onsubmit="return confirm({{ (_('Delete this message?'))|js_attr }})">
+                    data-confirm-submit="{{ (_('Delete this message?'))|plain }}">
                 <button type="submit" class="btn btn-link btn-sm p-0 text-danger"
                         title="{{ _('Delete') }}">
                   <i class="bi bi-trash"></i>
@@ -209,14 +206,14 @@
             <form method="post"
                   action="{{ url_for('edit_message', ticket_id=ticket.id, message_id=msg.id) }}"
                   id="editForm-{{ msg.id }}">
-              <div id="editQuill-{{ msg.id }}" style="min-height: 100px;"></div>
+              <div id="editQuill-{{ msg.id }}" class="minh-100"></div>
               <input type="hidden" name="body" id="editBodyInput-{{ msg.id }}">
               <div class="d-flex gap-2 mt-2">
                 <button type="submit" class="btn btn-primary btn-sm">
                   <i class="bi bi-check-lg me-1"></i>{{ _('Save') }}
                 </button>
                 <button type="button" class="btn btn-outline-secondary btn-sm"
-                        onclick="cancelEdit({{ msg.id }})">
+                        data-edit-cancel="{{ msg.id }}">
                   {{ _('Cancel') }}
                 </button>
               </div>
@@ -355,7 +352,7 @@
                 <strong>{{ submitter_contact.name if submitter_contact else (submitter_employee.username if submitter_employee else ticket.submitter_email) }}</strong>
                 {{ _('rated this ticket') }}
                 {% for i in range(1, 6) %}
-                <i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }}" style="font-size:.8rem;"></i>
+                <i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }} fsz-08"></i>
                 {% endfor %}
               </span>
             {% elif ev.event_type == 'visibility' %}
@@ -386,7 +383,7 @@
         {% include '_draft_notice.html' %}
         <form method="post" action="{{ url_for('add_message', ticket_id=ticket.id) }}"
               id="msgForm" enctype="multipart/form-data">
-          <div id="quill-editor" style="min-height: 120px;" class="mb-2"></div>
+          <div id="quill-editor" class="mb-2 minh-120"></div>
           {% if ai_available %}
           {% include '_ai_assistant.html' %}
           {% endif %}
@@ -547,16 +544,15 @@
           {% if watchers %}
           <div id="watcherList">
             {% if emp_watchers %}
-            <p class="text-muted mb-1" style="font-size:0.7rem;letter-spacing:.04em;">{{ _('STAFF') }}</p>
+            <p class="text-muted mb-1 tiny-caps">{{ _('STAFF') }}</p>
             <ul class="list-unstyled mb-2">
               {% for w in emp_watchers %}
               <li class="d-flex align-items-center justify-content-between py-1 border-bottom">
                 <span class="small"><i class="bi bi-person me-1 text-primary opacity-75"></i>{{ w.employee.username }}</span>
-                <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline">
+                <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline" data-confirm-submit="{{ (_('Remove this watcher?'))|plain }}">
                   <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-2"
-                          title="{{ _('Remove watcher') }}"
-                          onclick="return confirm({{ (_('Remove this watcher?'))|js_attr }})">
-                    <i class="bi bi-x-lg" style="font-size:.7rem"></i>
+                          title="{{ _('Remove watcher') }}">
+                    <i class="bi bi-x-lg fsz-07"></i>
                   </button>
                 </form>
               </li>
@@ -564,16 +560,15 @@
             </ul>
             {% endif %}
             {% if cust_watchers %}
-            <p class="text-muted mb-1" style="font-size:0.7rem;letter-spacing:.04em;">{{ _('CONTACTS') }}</p>
+            <p class="text-muted mb-1 tiny-caps">{{ _('CONTACTS') }}</p>
             <ul class="list-unstyled mb-2">
               {% for w in cust_watchers %}
               <li class="d-flex align-items-center justify-content-between py-1 border-bottom">
                 <span class="small"><i class="bi bi-person-heart me-1 text-success opacity-75"></i>{{ w.contact.name }}</span>
-                <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline">
+                <form method="post" action="{{ url_for('remove_watcher', ticket_id=ticket.id, watch_id=w.id) }}" class="d-inline" data-confirm-submit="{{ (_('Remove this watcher?'))|plain }}">
                   <button type="submit" class="btn btn-link btn-sm text-danger p-0 ms-2"
-                          title="{{ _('Remove watcher') }}"
-                          onclick="return confirm({{ (_('Remove this watcher?'))|js_attr }})">
-                    <i class="bi bi-x-lg" style="font-size:.7rem"></i>
+                          title="{{ _('Remove watcher') }}">
+                    <i class="bi bi-x-lg fsz-07"></i>
                   </button>
                 </form>
               </li>
@@ -664,7 +659,7 @@
             <div class="small text-muted">{{ github_ref_label(ticket.github_pr_url) }}</div>
           </a>
           <button type="button" class="btn btn-outline-secondary btn-sm flex-shrink-0 py-0 px-1 mt-1"
-                  onclick="ghClear()" title="{{ _('Unlink') }}">
+                  id="ghClearBtn" title="{{ _('Unlink') }}">
             <i class="bi bi-x-lg"></i>
           </button>
         </div>
@@ -676,8 +671,7 @@
           <div class="form-check form-switch mb-0">
             <input class="form-check-input" type="checkbox" role="switch"
                    id="ghSyncToggle" name="enabled" value="1"
-                   {{ 'checked' if ticket.github_sync }}
-                   onchange="this.form.submit()">
+                   {{ 'checked' if ticket.github_sync }} data-autosubmit>
             <label class="form-check-label small text-muted" for="ghSyncToggle">
               {{ _('Sync status from GitHub') }}
               <i class="bi bi-info-circle ms-1" data-bs-toggle="tooltip"
@@ -701,8 +695,7 @@
             {% endif %}
           </div>
           <div id="ghDropdown"
-               class="dropdown-menu w-100 p-0 shadow-sm"
-               style="display:none; max-height:320px; overflow-y:auto;">
+               class="dropdown-menu w-100 p-0 shadow-sm">
           </div>
         </div>
         {% if ai_available and github_org %}
@@ -743,7 +736,7 @@
         </label>
         <form method="post" action="{{ url_for('set_ticket_language', ticket_id=ticket.id) }}">
           <select name="locale" id="localeSelect" class="form-select form-select-sm" aria-label="{{ _('Language') }}"
-                  autocomplete="off" onchange="this.form.submit()">
+                  autocomplete="off" data-autosubmit>
             <option value="de" {{ 'selected' if ticket.locale == 'de' }}>Deutsch</option>
             <option value="en" {{ 'selected' if ticket.locale == 'en' }}>English</option>
           </select>
@@ -783,7 +776,7 @@
         </p>
         {% if current_user.is_admin %}
         <form method="post" action="{{ url_for('delete_ticket', ticket_id=ticket.id) }}"
-              onsubmit="return confirm({{ (_('Permanently delete ticket #%(id)s and all its messages and attachments? This cannot be undone.', id=ticket.id))|js_attr }})">
+              data-confirm-submit="{{ (_('Permanently delete ticket #%(id)s and all its messages and attachments? This cannot be undone.', id=ticket.id))|plain }}">
           <button type="submit" class="btn btn-link btn-sm text-danger p-0">
             <i class="bi bi-trash me-1"></i>{{ _('Delete Ticket') }}
           </button>
@@ -797,575 +790,42 @@
 </div>
 
 {# Shared @mention dropdown — fixed so it works above any editor on the page #}
-<div id="mention-dropdown"
-     style="display:none; position:fixed; z-index:1055; min-width:180px;
-            max-height:200px; overflow-y:auto;
-            background:var(--bs-body-bg); border:1px solid var(--bs-border-color);
-            border-radius:0.375rem; box-shadow:0 4px 12px rgba(0,0,0,.15);">
+<div id="mention-dropdown">
 </div>
 {% include '_confirm.html' %}
 {% endblock %}
+
+{% block page_data %}{% from '_ai.html' import ai_texts with context %}
+{% set summary_actions = dict(
+     [('reply', _("Suggest reply"))]
+     + ([('in_progress', _("Set to in progress"))] if ticket.status != 'in_progress' else [])
+     + ([('resolve', _("Mark as resolved"))] if ticket.status not in ('resolved', 'closed') else [])
+     + ([('close', _("Close ticket"))] if ticket.status != 'closed' else [])
+     + ([('take', _("Take over"))] if not ticket.assignee else [])) %}
+{{ {'placeholder': _("Write your message\u2026"), 'draftKey': draft_key('ticket:' ~ ticket.id),
+    'ticketId': ticket.id,
+    'githubTexts': {'searching': _("Searching\u2026"), 'noResults': _("No results"),
+                    'failed': _("Search failed"), 'selectRepo': _("Select repo")},
+    'ai': {'urls': {'reply': url_for('ai_suggest_reply', ticket_id=ticket.id),
+                    'summary': url_for('ai_summarize_ticket', ticket_id=ticket.id),
+                    'repo': url_for('ai_suggest_repo', ticket_id=ticket.id),
+                    'project': url_for('ai_suggest_project', ticket_id=ticket.id),
+                    'github': url_for('ai_suggest_github_link', ticket_id=ticket.id),
+                    'title': url_for('ai_suggest_title', ticket_id=ticket.id)},
+           'texts': {'suggestion': _("Suggestion"),
+                     'noRepo': _("No clearly fitting repository found. Please choose one yourself."),
+                     'noProject': _("No clearly fitting project found."),
+                     'apply': _("Apply suggestion"), 'link': _("Link"),
+                     'noMatch': _("No matching issue or pull request found."),
+                     'openNew': _("Suggestion: open a new issue in"), 'createIssue': _("Create Issue"),
+                     'createConfirm': _("Create a new issue in this repository?")},
+           'summaryActions': summary_actions} if ai_available else None,
+    'aiTexts': ai_texts}|tojson }}{% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
 <script src="{{ url_for('static', filename='ticket-edit.js') }}"></script>
 <script src="{{ url_for('static', filename='paste.js') }}"></script>
-<script>
-  // ── Mention blot (must be registered before any Quill instance is created) ─
-  // Stores the canonical username in data-mention so the backend can extract it
-  // regardless of what the user typed — handles names with spaces, dots, etc.
-  (function () {
-    const Inline = Quill.import('blots/inline');
-    class MentionBlot extends Inline {
-      static create(value) {
-        const node = super.create();
-        node.setAttribute('data-mention', value);
-        return node;
-      }
-      static formats(node) { return node.getAttribute('data-mention'); }
-    }
-    MentionBlot.blotName  = 'mention';
-    MentionBlot.tagName   = 'span';
-    MentionBlot.className = 'mention';
-    Quill.register(MentionBlot);
-  })();
-
-  const TOOLBAR = [
-    ['bold', 'italic', 'underline', 'strike'],
-    [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-    ['link', 'blockquote', 'code-block'],
-    ['clean']
-  ];
-
-  // New-message editor
-  const quill = new Quill('#quill-editor', {
-    theme: 'snow',
-    placeholder: '{{ _("Write your message\u2026") }}',
-    modules: { toolbar: TOOLBAR }
-  });
-
-  document.getElementById('msgForm').addEventListener('submit', function () {
-    document.getElementById('msgBody').value = quill.root.innerHTML;
-  });
-
-  {% if ai_available %}
-  {% include '_ai_script.html' %}
-  aiReplyAssistant(quill, '{{ url_for("ai_suggest_reply", ticket_id=ticket.id) }}');
-
-  // Thread briefing
-  const summaryBtn   = document.getElementById('aiSummaryBtn');
-  const summaryAction = document.getElementById('aiSummaryAction');
-  // What the briefing may propose; each works like doing it by hand
-  const setStatus = status => {
-    const select = document.querySelector('select[name="status"]');
-    select.value = status;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  };
-  const summaryActions = {
-    reply: ['{{ _("Suggest reply") }}', step => {
-      document.getElementById('aiHint').value = step;
-      document.getElementById('replyCard').scrollIntoView({ behavior: 'smooth' });
-      document.getElementById('aiReplyBtn').click();
-    }],
-    {% if ticket.status != 'in_progress' %}
-    in_progress: ['{{ _("Set to in progress") }}', () => setStatus('in_progress')],
-    {% endif %}
-    {% if ticket.status not in ('resolved', 'closed') %}
-    resolve: ['{{ _("Mark as resolved") }}', () => setStatus('resolved')],
-    {% endif %}
-    {% if ticket.status != 'closed' %}
-    close: ['{{ _("Close ticket") }}', () => setStatus('closed')],
-    {% endif %}
-    {% if not ticket.assignee %}
-    take: ['{{ _("Take over") }}', () => document.getElementById('takeForm').requestSubmit()],
-    {% endif %}
-  };
-  let summaryStep = '', summaryCode = '';
-  summaryAction.addEventListener('click', () => summaryActions[summaryCode][1](summaryStep));
-
-  function aiBriefing(btn) {
-    aiRun(btn, async signal => {
-      const panel   = document.getElementById('aiSummaryPanel');
-      const content = document.getElementById('aiSummaryContent');
-      let text = '';
-      panel.classList.remove('d-none');
-      summaryAction.classList.add('d-none');
-      content.innerHTML = '<span class="text-muted">{{ _("AI is thinking…") }}</span>';
-      // The action line is for this page, not for the reader
-      const visible = () => text.replace(/\n[*_` ]*(A|AC|ACT|ACTI|ACTIO|ACTION\b[\s\S]*)$/, '').trim();
-      await aiStream('{{ url_for("ai_summarize_ticket", ticket_id=ticket.id) }}', {},
-        chunk => {
-          text += chunk;
-          content.innerHTML = esc(visible()).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
-        }, signal);
-      summaryCode = ((text.match(/\bACTION\b[*_`: ]*([a-z_]+)/) || [])[1]) || '';
-      if (!Object.hasOwn(summaryActions, summaryCode)) return;
-      summaryStep = visible().split('\n').pop().replace(/^\*\*[^*]+\*\*\s*/, '');
-      summaryAction.textContent = summaryActions[summaryCode][0];
-      summaryAction.classList.remove('d-none');
-    });
-  }
-  document.getElementById('aiSummaryClose').addEventListener('click', () => {
-    aiRunning.forEach((controller, btn) => { if (btn === summaryBtn) controller.abort(); });
-    document.getElementById('aiSummaryPanel').classList.add('d-none');
-  });
-  summaryBtn.addEventListener('click', () => aiBriefing(summaryBtn));
-
-  // Repository suggestion for a new GitHub issue: preselects, never creates
-  const repoBtn = document.getElementById('aiRepoBtn');
-  if (repoBtn) repoBtn.addEventListener('click', () => aiRun(repoBtn, async signal => {
-    const note   = document.getElementById('aiRepoReason');
-    const select = document.getElementById('ghRepoSelect');
-    note.classList.add('d-none');
-    const resp = await fetch('{{ url_for("ai_suggest_repo", ticket_id=ticket.id) }}', { method: 'POST', signal });
-    const data = await resp.json().catch(() => ({ error: resp.statusText }));
-    if (!resp.ok || data.error) throw new Error(data.error || resp.statusText);
-    if (data.repo) {
-      // the list may still be loading
-      if (![...select.options].some(o => o.value === data.repo)) select.add(new Option(data.name, data.repo));
-      select.value = data.repo;
-      aiMarkFilled(select);
-      note.textContent = '{{ _("Suggestion") }}: ' + data.name + (data.reason ? ' – ' + data.reason : '');
-    } else {
-      note.textContent = '{{ _("No clearly fitting repository found. Please choose one yourself.") }}';
-    }
-    note.classList.remove('d-none');
-  }));
-
-  // Project suggestion: preselects, applying stays a deliberate step
-  const projectBtn = document.getElementById('aiProjectBtn');
-  if (projectBtn) projectBtn.addEventListener('click', () => aiRun(projectBtn, async signal => {
-    const resp = await fetch('{{ url_for("ai_suggest_project", ticket_id=ticket.id) }}', { method: 'POST', signal });
-    const data = await resp.json().catch(() => ({ error: resp.statusText }));
-    if (!resp.ok || data.error) throw new Error(data.error || resp.statusText);
-    const note = document.getElementById('aiProjectNote');
-    if (data.project_id) {
-      const select = document.getElementById('projectSelect');
-      select.value = data.project_id;
-      aiMarkFilled(select);
-      note.textContent = '{{ _("Suggestion") }}: ' + data.name;
-      const apply = document.createElement('button');
-      apply.type = 'button';
-      apply.className = 'btn btn-primary btn-sm w-100 mt-1';
-      apply.textContent = '{{ _("Apply suggestion") }}';
-      apply.addEventListener('click', () => select.dispatchEvent(new Event('change')));
-      note.append(apply);
-    } else {
-      note.textContent = '{{ _("No clearly fitting project found.") }}';
-    }
-    note.classList.remove('d-none');
-  }));
-
-  // Existing issue or PR for this ticket; otherwise a place for a new one
-  const matchBtn = document.getElementById('aiGhBtn');
-  if (matchBtn) matchBtn.addEventListener('click', () => aiRun(matchBtn, async signal => {
-    const box = document.getElementById('aiGhResult');
-    box.replaceChildren();
-    const resp = await fetch('{{ url_for("ai_suggest_github_link", ticket_id=ticket.id) }}', { method: 'POST', signal });
-    const data = await resp.json().catch(() => ({ error: resp.statusText }));
-    if (!resp.ok || data.error) throw new Error(data.error || resp.statusText);
-    const el = (tag, cls, text) => {
-      const node = document.createElement(tag);
-      node.className = cls;
-      if (text) node.textContent = text;   // GitHub and AI text is never treated as markup
-      return node;
-    };
-    const action = (label, run) => {
-      const b = el('button', 'btn btn-outline-primary btn-sm mt-1', label);
-      b.type = 'button';
-      b.addEventListener('click', run);
-      return b;
-    };
-    data.items.forEach(item => {
-      const entry = el('div', 'ai-result mb-2');
-      const link = el('a', 'fw-semibold d-block text-break', item.title);
-      link.href = item.url; link.target = '_blank'; link.rel = 'noopener';
-      entry.append(link, el('div', 'text-muted',
-        (item.is_pr ? 'PR' : 'Issue') + ' · ' + item.repo + '#' + item.number + ' · ' + item.state));
-      if (item.reason) entry.append(el('div', '', item.reason));
-      entry.append(action('{{ _("Link") }}', () => ghSelect(item.url, item.title)));
-      box.append(entry);
-    });
-    if (data.items.length) return;
-    const entry = el('div', 'ai-result');
-    entry.append(el('div', '', '{{ _("No matching issue or pull request found.") }}'));
-    box.append(entry);
-    const proposal = data.new_issue;
-    const form = document.getElementById('ghCreateForm');
-    if (!proposal) return;
-    entry.append(el('div', 'fw-semibold mt-2', '{{ _("Suggestion: open a new issue in") }} ' + proposal.name));
-    if (proposal.reason) entry.append(el('div', '', proposal.reason));
-    if (form) {
-      const select = document.getElementById('ghRepoSelect');
-      const choose = () => {
-        if (![...select.options].some(o => o.value === proposal.repo)) select.add(new Option(proposal.name, proposal.repo));
-        select.value = proposal.repo;
-      };
-      choose();
-      entry.append(action('{{ _("Create Issue") }}', () => {
-        if (!confirm('{{ _("Create a new issue in this repository?") }}\n' + proposal.repo)) return;
-        choose();
-        form.requestSubmit();
-      }));
-    }
-  }));
-
-  // Internal title suggestion
-  const titleBtn = document.getElementById('aiTitleBtn');
-  if (titleBtn) titleBtn.addEventListener('click', () => aiRun(titleBtn, async signal => {
-    const inp = document.getElementById('internalTitleInput');
-    document.getElementById('aiTitleNote').classList.add('d-none');
-    let text = '';
-    await aiStream('{{ url_for("ai_suggest_title", ticket_id=ticket.id) }}',
-      {},
-      chunk => { text += chunk; inp.value = text.replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 200); }, signal);
-    if (text) {
-      aiMarkFilled(inp);
-      document.getElementById('aiTitleNote').classList.remove('d-none');
-      titleChanged();
-      inp.focus();
-    }
-    inp.focus(); inp.select();
-  }));
-  {% endif %}
-
-  // Internal note or mail to the contact: the form says which before it is sent
-  (function () {
-    const form    = document.getElementById('msgForm');
-    const visible = document.getElementById('contact_visible');
-    const submit  = document.getElementById('msgSubmit');
-    const label   = document.getElementById('msgSubmitLabel');
-    function sync() {
-      label.textContent = visible.checked ? label.dataset.labelPublic : label.dataset.labelInternal;
-      document.getElementById('replyCard').classList.toggle('reply-internal', !visible.checked);
-    }
-    visible.addEventListener('change', sync);
-    sync();
-    // Ctrl/⌘+Enter sends; caught before the editor turns it into a line break
-    form.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || submit.disabled) return;
-      e.preventDefault(); e.stopPropagation();
-      form.requestSubmit(submit);
-    }, true);
-    // No second mail from a double click
-    form.addEventListener('submit', () => setTimeout(() => { submit.disabled = true; }));
-    window.addEventListener('pageshow', () => { submit.disabled = false; });
-
-    document.getElementById('replyJump').addEventListener('click', () => {
-      document.getElementById('replyCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      quill.focus({ preventScroll: true });
-    });
-
-    const copy = document.getElementById('copyLinkBtn');
-    // The clipboard is only available over HTTPS or on localhost
-    if (!navigator.clipboard) copy.classList.replace('d-block', 'd-none');
-    else copy.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(copy.dataset.url);
-      const text = copy.querySelector('span');
-      const before = text.textContent;
-      if (before === copy.dataset.done) return;
-      text.textContent = copy.dataset.done;
-      setTimeout(() => { text.textContent = before; }, 2000);
-    });
-  })();
-
-  // Per-message inline edit editors
-  attachTicketEdit(TOOLBAR);
-
-  const editQuills = {};
-
-  function startEdit(msgId) {
-    const bodyEl   = document.getElementById('msgBody-'    + msgId);
-    const panelEl  = document.getElementById('editPanel-'  + msgId);
-    const btnEl    = document.getElementById('editBtn-'    + msgId);
-
-    bodyEl.classList.add('d-none');
-    panelEl.classList.remove('d-none');
-    btnEl.classList.add('d-none');
-
-    if (!editQuills[msgId]) {
-      const q = new Quill('#editQuill-' + msgId, {
-        theme: 'snow',
-        modules: { toolbar: TOOLBAR }
-      });
-      q.root.innerHTML = document.getElementById('msgSource-' + msgId).innerHTML;
-      editQuills[msgId] = q;
-      attachMentionAutocomplete(q, document.getElementById('editQuill-' + msgId));
-
-      document.getElementById('editForm-' + msgId).addEventListener('submit', function () {
-        document.getElementById('editBodyInput-' + msgId).value = editQuills[msgId].root.innerHTML;
-      });
-    }
-  }
-
-  function cancelEdit(msgId) {
-    document.getElementById('msgBody-'   + msgId).classList.remove('d-none');
-    document.getElementById('editPanel-' + msgId).classList.add('d-none');
-    document.getElementById('editBtn-'   + msgId).classList.remove('d-none');
-  }
-
-  // ── @mention autocomplete ────────────────────────────────────────────────
-  const mentionDropdown = document.getElementById('mention-dropdown');
-  // Prevent dropdown clicks from stealing focus from whichever editor is active
-  mentionDropdown.addEventListener('mousedown', function (e) { e.preventDefault(); });
-
-  // Attach mention autocomplete to any Quill instance.
-  // editorEl — the container div (used for dropdown positioning).
-  function attachMentionAutocomplete(quillInst, editorEl) {
-    let timer;
-    let mStart = -1;   // Quill char index of the triggering '@'
-    let mEnd   = -1;   // delta-computed cursor index (avoids getSelection() timing issues)
-
-    function hide() {
-      mentionDropdown.style.display = 'none';
-      mentionDropdown.innerHTML = '';
-      mStart = -1;
-      mEnd   = -1;
-    }
-
-    function insert(username) {
-      // Prefer delta-cached cursor; fall back to getSelection() for click-driven inserts
-      const cursorIdx = mEnd !== -1 ? mEnd : (quillInst.getSelection(true) || {}).index;
-      if (cursorIdx == null || mStart === -1) { hide(); return; }
-      const fragLen    = cursorIdx - mStart;
-      const afterIndex = mStart + 1 + username.length;
-      quillInst.deleteText(mStart, fragLen);
-      quillInst.insertText(mStart, '@' + username, { mention: username });
-      quillInst.insertText(afterIndex, ' ');
-      quillInst.formatText(afterIndex, 1, { mention: false });
-      quillInst.setSelection(afterIndex + 1);
-      mStart = -1;
-      hide();
-    }
-
-    async function doFetch(q) {
-      try {
-        const r    = await fetch('/employees/for-mention?q=' + encodeURIComponent(q));
-        const data = await r.json();
-        const emps = data.employees ?? [];
-        if (!emps.length) { hide(); return; }
-        const rect = editorEl.getBoundingClientRect();
-        mentionDropdown.style.top  = (rect.bottom + 4) + 'px';
-        mentionDropdown.style.left = rect.left          + 'px';
-        mentionDropdown.innerHTML  = emps.map(function (e) {
-          return '<button type="button" class="dropdown-item py-1 px-3 small">@' + esc(e.username) + '</button>';
-        }).join('');
-        mentionDropdown.querySelectorAll('button').forEach(function (btn, i) {
-          btn.addEventListener('click', function () { insert(emps[i].username); });
-        });
-        mentionDropdown.style.display = 'block';
-      } catch { hide(); }
-    }
-
-    // Compute exact post-change cursor from delta ops (avoids getSelection() timing skew
-    // in Quill 2 where text-change fires via MutationObserver before selectionchange).
-    function cursorFromDelta(delta) {
-      let idx = 0;
-      (delta.ops || []).forEach(function (op) {
-        if (op.retain !== undefined)           idx += op.retain;
-        else if (typeof op.insert === 'string') idx += op.insert.length;
-        else if (op.insert !== undefined)       idx += 1; // embed
-        // op.delete: no movement
-      });
-      return idx;
-    }
-
-    // State-based: once '@' is typed, spaces do NOT close the dropdown
-    quillInst.on('text-change', function (delta, _old, source) {
-      if (source !== 'user') return;
-      const cursorIndex = cursorFromDelta(delta);
-      if (mStart !== -1) {
-        if (cursorIndex <= mStart || quillInst.getText(mStart, 1) !== '@') { hide(); return; }
-        mEnd = cursorIndex;
-        const fragment = quillInst.getText(mStart + 1, cursorIndex - mStart - 1);
-        clearTimeout(timer);
-        timer = setTimeout(function () { doFetch(fragment); }, 200);
-        return;
-      }
-      if (cursorIndex >= 1 && quillInst.getText(cursorIndex - 1, 1) === '@') {
-        const before = cursorIndex >= 2 ? quillInst.getText(cursorIndex - 2, 1) : ' ';
-        if (/[\s\u00a0]/.test(before) || cursorIndex === 1) {
-          mStart = cursorIndex - 1;
-          mEnd   = cursorIndex;
-          doFetch('');
-        }
-      }
-    });
-
-    quillInst.on('selection-change', function (range) {
-      if (range && mStart !== -1 && range.index <= mStart) hide();
-    });
-
-    quillInst.root.addEventListener('blur', hide);
-    quillInst.root.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && mentionDropdown.style.display !== 'none') {
-        e.preventDefault(); hide();
-      }
-    });
-  }
-
-  attachMentionAutocomplete(quill, document.getElementById('quill-editor'));
-
-  // The visibility box is part of the draft: an internal note must never come back as a reply
-  Drafts.attach({
-    key: {{ draft_key('ticket:' ~ ticket.id)|tojson }}, quill: quill, fields: ['is_contact_visible'],
-    form: document.getElementById('msgForm'),
-    notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
-  });
-
-  // ── GitHub search picker ──────────────────────────────────────────────────
-  const ghSearch   = document.getElementById('ghSearch');
-  const ghDropdown = document.getElementById('ghDropdown');
-  const ghUrl      = document.getElementById('ghUrl');
-  const ghForm     = document.getElementById('ghForm');
-  let ghTimer;
-
-  function esc(s) {
-    return String(s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  const ghTitle = document.getElementById('ghTitle');
-
-  function ghClear() {
-    ghUrl.value = '';
-    ghTitle.value = '';
-    ghForm.submit();
-  }
-
-  function ghSelect(url, title) {
-    ghUrl.value = url;
-    ghTitle.value = title || '';
-    ghForm.submit();
-  }
-
-  function ghShowMsg(msg, cls) {
-    ghDropdown.innerHTML =
-      `<div class="dropdown-item text-${cls} py-2 small">${esc(msg)}</div>`;
-    ghDropdown.style.display = 'block';
-  }
-
-  async function ghDoSearch(q) {
-    ghShowMsg('{{ _("Searching\u2026") }}', 'muted');
-    try {
-      const r = await fetch(
-        `/tickets/{{ ticket.id }}/github_search?q=${encodeURIComponent(q)}`
-      );
-      const data = await r.json();
-      if (data.error) { ghShowMsg(data.error, 'danger'); return; }
-      const items = data.items ?? data;
-      if (!items.length) { ghShowMsg('{{ _("No results") }}', 'muted'); return; }
-
-      ghDropdown.innerHTML = items.map(item => {
-        const typeLabel = item.is_pr ? 'PR' : 'Issue';
-        const typeCls   = item.is_pr ? 'primary' : 'warning text-dark';
-        const stateCls  = item.state === 'open' ? 'success' : 'secondary';
-        const title     = esc(item.title.length > 72
-                            ? item.title.slice(0, 72) + '\u2026' : item.title);
-        return `<button type="button" class="dropdown-item py-2 border-bottom"
-                        data-url="${esc(item.url)}" data-title="${esc(item.title)}"
-                        onclick="ghSelect(this.dataset.url, this.dataset.title)">
-          <div class="d-flex align-items-center gap-1 mb-1">
-            <span class="badge bg-${typeCls}">${typeLabel}</span>
-            <span class="badge bg-${stateCls}">${esc(item.state)}</span>
-            <span class="text-muted small">${esc(item.repo)}#${item.number}</span>
-          </div>
-          <div class="small">${title}</div>
-        </button>`;
-      }).join('');
-      ghDropdown.style.display = 'block';
-    } catch {
-      ghShowMsg('{{ _("Search failed") }}', 'danger');
-    }
-  }
-
-  ghSearch?.addEventListener('input', function () {
-    clearTimeout(ghTimer);
-    const q = this.value.trim();
-    if (q.length < 2) { ghDropdown.style.display = 'none'; return; }
-    ghTimer = setTimeout(() => ghDoSearch(q), 350);
-  });
-
-  // ── GitHub repo loader ───────────────────────────────────────────────────
-  const ghRepoSelect = document.getElementById('ghRepoSelect');
-  if (ghRepoSelect) {
-    (async function () {
-      try {
-        const r = await fetch(`/tickets/{{ ticket.id }}/github_repos`);
-        const data = await r.json();
-        if (data.error) {
-          ghRepoSelect.innerHTML = `<option value="">${esc(data.error)}</option>`;
-          return;
-        }
-        const chosen = ghRepoSelect.value;
-        setTimeout(() => { if (chosen) ghRepoSelect.value = chosen; });
-        ghRepoSelect.innerHTML =
-          `<option value="">— {{ _('Select repo') }} —</option>` +
-          data.repos.map(r => `<option value="${esc(r.full_name)}">${esc(r.name)}</option>`).join('');
-      } catch {
-        ghRepoSelect.innerHTML = `<option value="">{{ _('Search failed') }}</option>`;
-      }
-    })();
-  }
-
-  document.addEventListener('click', function (e) {
-    if (ghSearch && !ghSearch.contains(e.target) && !ghDropdown.contains(e.target)) {
-      ghDropdown.style.display = 'none';
-    }
-  });
-
-// Add-watcher select: route contact options to contact_id hidden field
-(function() {
-  var sel = document.getElementById('addWatcherSelect');
-  var custInput = document.getElementById('addWatcherContactId');
-  if (!sel) return;
-  sel.addEventListener('change', function() {
-    var opt = sel.options[sel.selectedIndex];
-    var custId = opt.dataset.contactId || '';
-    if (custId) {
-      custInput.value = custId;
-      opt.value = '';          // clear employee_id so server sees only contact_id
-    } else {
-      custInput.value = '';
-    }
-    if (custId || sel.value) sel.form.submit();
-  });
-})();
-
-// Choosing in these drop-downs is the action; changes with consequences are confirmed first
-// Saving the internal title is only offered once it differs from the stored one
-const titleInput = document.getElementById('internalTitleInput');
-function titleChanged() {
-  const same = titleInput.value.trim() === titleInput.defaultValue.trim();
-  document.getElementById('titleSave').classList.toggle('d-none', same);
-}
-titleInput.addEventListener('input', titleChanged);
-titleInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && titleInput.value.trim() === titleInput.defaultValue.trim()) e.preventDefault();
-  if (e.key !== 'Escape') return;
-  titleInput.value = titleInput.defaultValue;
-  titleInput.classList.remove('ai-filled');
-  document.getElementById('aiTitleNote')?.classList.add('d-none');
-  titleChanged();
-});
-titleChanged();
-
-document.querySelectorAll('form[data-auto]').forEach(form => {
-  const select = form.querySelector('select');
-  select.addEventListener('change', async () => {
-    const option = select.options[select.selectedIndex];
-    let message = form.dataset.confirm;
-    if (!select.value && form.dataset.confirmEmpty) message = form.dataset.confirmEmpty;
-    if (message && !await askConfirm(message.replace('__NAME__', () => option.text.trim()), form)) {
-      select.value = [...select.options].find(o => o.defaultSelected)?.value ?? select.options[0].value;
-      select.classList.remove('ai-filled');
-      return;
-    }
-    form.submit();
-  });
-});
-
-</script>
+{% if ai_available %}<script src="{{ url_for('static', filename='ai.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='ticket.js') }}"></script>
 {% endblock %}

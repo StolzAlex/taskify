@@ -152,7 +152,7 @@
               id="replyForm" enctype="multipart/form-data">
           <input type="hidden" name="body" id="replyBody">
           {% if own_ticket and support_reply %}<input type="hidden" name="as" value="support">{% endif %}
-          <div id="quill-reply" style="min-height: 120px;" class="mb-3"></div>
+          <div id="quill-reply" class="mb-3 minh-120"></div>
           {% if ai_assistant %}
           {% include '_ai_assistant.html' %}
           {% endif %}
@@ -174,7 +174,7 @@
     <div class="mt-2 text-end">
             {% if current_contact and current_contact.owns(ticket.submitter_email) %}
             <form method="post" action="{{ url_for('contact_resolve', token=ticket.token) }}"
-                  onsubmit="return confirm({{ (_('Mark this ticket as resolved?'))|js_attr }})">
+                  data-confirm-submit="{{ (_('Mark this ticket as resolved?'))|plain }}">
               <button type="submit" class="btn btn-outline-success btn-sm">
                 <i class="bi bi-check-circle me-1"></i>{{ _('Mark as Resolved') }}
               </button>
@@ -244,82 +244,16 @@
 </div>
 {% endblock %}
 
+{% block page_data %}{% from '_ai.html' import ai_texts with context %}
+{{ {'placeholder': _("Write your reply\u2026"), 'draftKey': draft_key('reply:' ~ ticket.token),
+    'ai': url_for('ai_suggest_reply', ticket_id=ticket.id)
+          if ai_assistant and ticket.status not in ('resolved', 'closed') else None,
+    'aiTexts': ai_texts}|tojson }}{% endblock %}
+
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
 <script src="{{ url_for('static', filename='paste.js') }}"></script>
 <script src="{{ url_for('static', filename='ticket-edit.js') }}"></script>
-<script>
-  attachTicketEdit([['bold', 'italic', 'underline'], [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-                    ['link', 'blockquote', 'code-block'], ['clean']]);
-  // Quill only exists on open/in-progress tickets
-  var replyQuill = null;
-  if (document.getElementById('quill-reply')) {
-    replyQuill = new Quill('#quill-reply', {
-      theme: 'snow',
-      placeholder: '{{ _("Write your reply\u2026") }}',
-      modules: {
-        toolbar: [
-          ['bold', 'italic', 'underline'],
-          [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-          ['link', 'blockquote', 'code-block'],
-          ['clean']
-        ]
-      }
-    });
-
-    document.getElementById('replyForm').addEventListener('submit', function (e) {
-      if (replyQuill.getText().trim().length === 0) {
-        e.preventDefault();
-        replyQuill.root.classList.add('is-invalid');
-        return;
-      }
-      document.getElementById('replyBody').value = replyQuill.root.innerHTML;
-    });
-
-    replyQuill.on('text-change', function () {
-      replyQuill.root.classList.remove('is-invalid');
-    });
-
-    {% if ai_assistant and ticket.status not in ('resolved', 'closed') %}
-    {% include '_ai_script.html' %}
-    aiReplyAssistant(replyQuill, '{{ url_for("ai_suggest_reply", ticket_id=ticket.id) }}');
-    {% endif %}
-
-    Drafts.attach({
-      key: {{ draft_key('reply:' ~ ticket.token)|tojson }}, quill: replyQuill,
-      form: document.getElementById('replyForm'),
-      notice: document.getElementById('draftNotice'), discard: document.getElementById('draftDiscard')
-    });
-  }
-
-  // Star rating widget
-  (function () {
-    var stars = document.querySelectorAll('.star-btn');
-    var ratingInput = document.getElementById('csatRating');
-    var submitBtn = document.getElementById('csatSubmit');
-    if (!stars.length) return;
-
-    function highlight(upTo, permanent) {
-      stars.forEach(function (s, i) {
-        s.querySelector('i').className = i <= upTo
-          ? 'bi bi-star-fill fs-2 text-warning'
-          : 'bi bi-star fs-2 text-warning';
-      });
-    }
-
-    var selected = -1;
-    stars.forEach(function (star, idx) {
-      star.addEventListener('mouseenter', function () { highlight(idx); });
-      star.addEventListener('click', function () {
-        selected = idx;
-        ratingInput.value = idx + 1;
-        highlight(idx);
-        submitBtn.disabled = false;
-      });
-    });
-    document.getElementById('starWidget').addEventListener('mouseleave', function () {
-      highlight(selected);
-    });
-  })();
-</script>
+{% if ai_assistant and ticket.status not in ('resolved', 'closed') %}<script src="{{ url_for('static', filename='ai.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='ticket-status.js') }}"></script>
 {% endblock %}

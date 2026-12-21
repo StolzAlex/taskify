@@ -62,9 +62,9 @@
         <table class="table table-hover table-sm align-middle mb-0" id="contactTable">
           <thead class="table-light">
             <tr>
-                            <th style="width:36px">
+                            <th class="w-36px">
                 <input type="checkbox" class="form-check-input" id="chkAllContacts"
-                       onchange="toggleAll('chkContact', this.checked)">
+                      >
               </th>
               <th>{{ _('Name') }}</th>
               <th>{{ _('Email') }}</th>
@@ -82,7 +82,7 @@
                 <input type="checkbox" class="form-check-input chkContact"
                        name="chkContact" value="{{ cust.id }}"
                        {% if cust.can_be_invited %}data-uninvited{% endif %}
-                       onchange="updateBulkBtn('chkContact', 'btnDeleteContacts')">
+                      >
               </td>
               <td class="fw-semibold">{{ cust.name }}</td>
               <td class="text-muted small">{{ cust.email }}{% for row in cust.other_emails %}<div class="text-muted small">{{ row.email }}</div>{% endfor %}</td>
@@ -127,7 +127,7 @@
                 <form method="post"
                       action="{{ url_for('toggle_contact', cust_id=cust.id) }}"
                       class="d-inline"
-                      onsubmit="return confirm({{ (_('Deactivate %(name)s? They will not be able to log in.', name=cust.name) if cust.is_active else _('Activate %(name)s? This will restore their login access.', name=cust.name))|js_attr }})">
+                      data-confirm-submit="{{ (_('Deactivate %(name)s? They will not be able to log in.', name=cust.name) if cust.is_active else _('Activate %(name)s? This will restore their login access.', name=cust.name))|plain }}">
                   <button type="submit"
                           class="btn btn-sm {{ 'btn-outline-danger' if cust.is_active else 'btn-outline-success' }} ms-1">
                     {% if cust.is_active %}
@@ -140,7 +140,7 @@
                 <form method="post"
                       action="{{ url_for('delete_contact', cust_id=cust.id) }}"
                       class="d-inline"
-                      onsubmit="return confirm({{ (_('Permanently delete %(name)s? This cannot be undone.', name=cust.name))|js_attr }})">
+                      data-confirm-submit="{{ (_('Permanently delete %(name)s? This cannot be undone.', name=cust.name))|plain }}">
                   <button type="submit" class="btn btn-sm btn-outline-danger ms-1"
                           aria-label="{{ _('Delete %(name)s', name=cust.name) }}">
                     <i class="bi bi-trash"></i>
@@ -190,7 +190,7 @@
       <div class="card-header d-flex justify-content-between align-items-center gap-2">
         <h6 class="mb-0 flex-shrink-0"><i class="bi bi-folder me-1"></i>{{ _('Projects') }}</h6>
         <form method="post" action="{{ url_for('create_project') }}" class="d-flex gap-2 flex-grow-1 justify-content-end">
-          <input type="text" name="name" class="form-control form-control-sm" style="max-width:220px;"
+          <input type="text" name="name" class="form-control form-control-sm maxw-220"
                  placeholder="{{ _('New project name\u2026') }}" required>
           <button type="submit" class="btn btn-sm btn-outline-primary flex-shrink-0">
             <i class="bi bi-plus-lg me-1"></i>{{ _('Add') }}
@@ -201,7 +201,7 @@
         {% for grp in all_projects %}{% if project_ticket_counts[grp.id] == 0 %}{% set unused_count.n = unused_count.n + 1 %}{% endif %}{% endfor %}
         {% if unused_count.n %}
         <form method="post" action="{{ url_for('delete_unused_projects') }}" class="flex-shrink-0"
-              onsubmit="return confirm({{ (_('Delete all %(n)d unused project(s)? This cannot be undone.', n=unused_count.n))|js_attr }})">
+              data-confirm-submit="{{ (_('Delete all %(n)d unused project(s)? This cannot be undone.', n=unused_count.n))|plain }}">
           <button type="submit" class="btn btn-sm btn-outline-danger">
             <i class="bi bi-trash me-1"></i>{{ _('Remove All Unused') }} ({{ unused_count.n }})
           </button>
@@ -233,13 +233,13 @@
                   <input type="hidden" name="shared" value="{{ '0' if grp.shared_tickets else '1' }}">
                   <input type="checkbox" class="form-check-input" {{ 'checked' if grp.shared_tickets }}
                          aria-label="{{ _('See all tickets') }} – {{ grp.name }}"
-                         onclick="if (confirm({{ (_('Contacts of \"%(name)s\" then see only their own tickets; watching ends.', name=grp.name) if grp.shared_tickets else _('All contacts of \"%(name)s\" then see each other\'s tickets. Continue?', name=grp.name))|js_attr }})) { this.form.submit(); } else { return false; }">
+                         data-confirm-click="{{ (_('Contacts of \"%(name)s\" then see only their own tickets; watching ends.', name=grp.name) if grp.shared_tickets else _('All contacts of \"%(name)s\" then see each other\'s tickets. Continue?', name=grp.name))|plain }}">
                 </form>
               </td>
               <td class="text-end pe-3">
                 {% if ticket_count == 0 %}
                 <form method="post" action="{{ url_for('delete_project', project_id=grp.id) }}" class="d-inline"
-                      onsubmit="return confirm({{ (_('Delete project \"%(name)s\"? This cannot be undone.', name=grp.name))|js_attr }})">
+                      data-confirm-submit="{{ (_('Delete project \"%(name)s\"? This cannot be undone.', name=grp.name))|plain }}">
                   <button type="submit" class="btn btn-sm btn-outline-danger">
                     <i class="bi bi-trash"></i>
                   </button>
@@ -330,11 +330,10 @@
           </div>
         </div>
       </form>
-      <form id="resetPwForm" method="post"></form>
+      <form id="resetPwForm" method="post" data-confirm-submit="{{ (_('Send a password reset link to this contact?'))|plain }}"></form>
       <div class="modal-footer py-2">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
-        <button type="submit" form="resetPwForm" class="btn btn-outline-secondary btn-sm"
-                onclick="return confirm({{ (_('Send a password reset link to this contact?'))|js_attr }})">
+        <button type="submit" form="resetPwForm" class="btn btn-outline-secondary btn-sm">
           <i class="bi bi-envelope me-1"></i>{{ _('Send Reset Link') }}
         </button>
         <button type="submit" form="editUserForm" class="btn btn-primary btn-sm">{{ _('Save') }}</button>
@@ -344,86 +343,10 @@
 </div>
 {% endblock %}
 
+{% block page_data %}{{ {'domainProjects': domain_projects,
+                  'inviteQuestion': _('Send a link to set the password to the selected contacts not yet invited? Number: ')}|tojson }}{% endblock %}
+
 {% block scripts %}
 <script src="{{ url_for('static', filename='suggest-project.js') }}"></script>
-<script>
-const newSelect = document.querySelector('select[name="project_ids"]:not(#editProjectIds)');
-suggestProject(newSelect?.form.querySelector('input[name="email"]'), newSelect, {{ domain_projects|tojson }});
-
-function toggleAll(cls, checked) {
-  document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = checked; });
-  updateBulkBtn(cls, cls === 'chkContact' ? 'btnDeleteContacts' : 'btnDeleteEmployees');
-}
-
-function updateBulkBtn(cls, btnId) {
-  var any = !!document.querySelector('.' + cls + ':checked');
-  var btn = document.getElementById(btnId);
-  if (btn) btn.disabled = !any;
-  var invite = document.getElementById('btnInviteContacts');
-  if (cls === 'chkContact' && invite) invite.disabled = !document.querySelector('.chkContact[data-uninvited]:checked');
-  // Sync header checkbox
-  var all  = document.querySelectorAll('.' + cls);
-  var chkd = document.querySelectorAll('.' + cls + ':checked');
-  var hdr  = document.getElementById(cls === 'chkContact' ? 'chkAllContacts' : 'chkAllEmployees');
-  if (hdr) { hdr.checked = all.length && chkd.length === all.length; hdr.indeterminate = chkd.length && chkd.length < all.length; }
-}
-
-document.getElementById('btnPickUninvited')?.addEventListener('click', function() {
-  document.querySelectorAll('.chkContact').forEach(function(cb) { cb.checked = cb.hasAttribute('data-uninvited'); });
-  updateBulkBtn('chkContact', 'btnDeleteContacts');
-});
-
-document.getElementById('inviteForm')?.addEventListener('submit', function(event) {
-  var chosen = document.querySelectorAll('.chkContact[data-uninvited]:checked');
-  var question = {{ _('Send a link to set the password to the selected contacts not yet invited? Number: ')|tojson }};
-  if (!confirm(question + chosen.length)) { event.preventDefault(); return; }
-  this.querySelectorAll('input[name=ids]').forEach(function(i) { i.remove(); });
-  chosen.forEach(function(cb) {
-    var input = document.createElement('input');
-    input.type = 'hidden'; input.name = 'ids'; input.value = cb.value;
-    this.appendChild(input);
-  }, this);
-});
-
-document.getElementById('bulkDeleteContactModal') && document.getElementById('bulkDeleteContactModal').addEventListener('show.bs.modal', function() {
-  var list   = document.getElementById('bulkContactList');
-  var inputs = document.getElementById('bulkContactInputs');
-  list.innerHTML = '';
-  inputs.innerHTML = '';
-  document.querySelectorAll('.chkContact:checked').forEach(function(cb) {
-    var row  = cb.closest('tr');
-    var name = row.cells[1].textContent.trim();
-    var li   = document.createElement('li'); li.textContent = name; list.appendChild(li);
-    var inp  = document.createElement('input');
-    inp.type = 'hidden'; inp.name = 'ids'; inp.value = cb.value;
-    inputs.appendChild(inp);
-  });
-});
-
-document.querySelectorAll('.edit-contact-btn').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    var projectIds = JSON.parse(this.dataset.projectIds || '[]');
-    var modalEl  = document.getElementById('editUserModal');
-    document.getElementById('editUserForm').action = this.dataset.action;
-    document.getElementById('resetPwForm').action = this.dataset.resetUrl;
-    document.getElementById('editContactModalTitle').innerHTML =
-      '<i class="bi bi-pencil me-1"></i>';
-  document.getElementById('editContactModalTitle').append(this.dataset.name);
-    document.getElementById('editName').value  = this.dataset.name;
-    document.getElementById('editEmail').value = this.dataset.email;
-    document.getElementById('editOtherEmails').value = this.dataset.otherEmails;
-    var sel = document.getElementById('editProjectIds');
-    if (sel) {
-      for (var i = 0; i < sel.options.length; i++) {
-        sel.options[i].selected = projectIds.includes(parseInt(sel.options[i].value));
-      }
-    }
-    var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
-    modalEl.addEventListener('shown.bs.modal', function () {
-      document.getElementById('editName').focus();
-    }, { once: true });
-    modal.show();
-  });
-});
-</script>
+<script src="{{ url_for('static', filename='contacts.js') }}"></script>
 {% endblock %}

@@ -25,6 +25,17 @@ The compiled `.mo` files are committed and used in production. Check afterwards 
 
 Change the English and German manual together, in the same wording style: second person, short sections, features described from the user's side. A new feature that changes behaviour belongs in the manual of the role that uses it, and in `README.md` if it adds a setting or a command (also `.env.example`).
 
+## Script and style belong in `static/`
+
+No `<script>` with code, no `<style>`, no `style="…"` and no `onclick=…` in the templates (exception: `mail/layout.html`, mail programs need inline styles). `SeparationTest` enforces it for every template. Its `PENDING` set (pages still to move) is empty now and must stay so.
+
+- Code goes to a file of `static/`: `common.js` (every page; classic script, its functions are global), `confirm.js`, and one file per page or topic. Style goes to `style.css`, as a class; the small helpers `fsz-*`, `size-275` and so on are at its end.
+- **Data from the server is never script text.** Every page has `<script type="application/json" id="baseData">` (password messages, accepted drafts). A page adds its own with `{% block page_data %}{{ {'key': _('Text')}|tojson }}{% endblock %}`; the script reads `PAGE_DATA.key`. `_()` stays in the template, so extraction and `.po` files work as before.
+- Instead of inline handlers use the attributes `common.js` understands: `data-autosubmit` (send the form on change; `data-autosubmit="remember"` sets the field `remember` to 1 first), `data-clear-search` (the cross beside a search box) and `data-confirm-submit="Question?"` on a form (asks before sending; not `data-confirm`, which the dashboard forms use for their own dialog). `data-confirm-click` on a checkbox or button does the same for a click (OK sends its form, Cancel changes nothing). **Always write the question as `data-confirm-submit="{{ (_('…'))|plain }}"`**: Jinja's `_()` leaves its own text unescaped, so a `"` in the text would end the attribute early; `plain` turns it into plain text that the attribute then escapes once (a test checks it). For rows that repeat (the edit and cancel buttons of each message) put the id in a data attribute (`data-edit-start="12"`) and listen once on `document`. For anything else use `addEventListener` in the page's file.
+- The AI buttons (`aiRun`, `aiStream`, `aiReplyAssistant`) live in `ai.js`, loaded only where the AI is available; its texts come from `ai_texts` in `_ai.html`, which a page puts into its data block as `'aiTexts'`.
+- A style that used to be inline beat every class. Where the page's own CSS sets the same property (e.g. `.heatmap-ylabels > div { height }`), a helper class loses: write the rule next to the other one with equal or higher specificity. Screenshots before and after catch this (it did once).
+- Check a change in a browser, not only with the tests (they do not run JavaScript): Playwright with the Chromium in `~/.cache/ms-playwright` works (`executable_path`, `--no-sandbox`). Compare before and after: JSON of what the page does, computed styles and screenshots with `animations='disabled'`. Start the app only with a throwaway database.
+
 ## Look and feel
 
 - Top navigation bar black (`#2b2b2b`), card headers blue, buttons that save or confirm slate grey, other buttons light blue, AI elements flat light teal with the sparkles symbol and an **AI** tag. Do not restyle colours unasked.

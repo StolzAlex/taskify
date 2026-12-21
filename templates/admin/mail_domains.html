@@ -27,7 +27,7 @@
       <span class="font-monospace me-auto">@{{ row.domain }}</span>
       <form method="post" action="{{ url_for('admin_mail_domain_project') }}">
         <input type="hidden" name="domain" value="{{ row.domain }}">
-        <select class="form-select form-select-sm" name="project_id" onchange="this.form.submit()"
+        <select class="form-select form-select-sm" name="project_id" data-autosubmit
                 aria-label="{{ _('Project') }} @{{ row.domain }}">
           <option value="">— {{ _('No project') }} —</option>
           {% for grp in all_projects %}

@@ -630,5 +630,216 @@ class IsolationTest(unittest.TestCase):
             self.assertNotIn('Mail-Notiz-Intern', text, f'internal note mailed to {message.recipients}')
 
 
+class SeparationTest(unittest.TestCase):
+    """Script and style live in files of ``static/``, not in the pages.
+
+    The pages that are still to be moved are listed in ``PENDING``. The list is a
+    ratchet: it may only shrink. A page that is clean must leave it (second test),
+    a page that is not on it must be clean (first test). Data for the scripts goes
+    into ``<script type="application/json">`` blocks: they are data, not code."""
+
+    TEMPLATES = Path(__file__).resolve().parent.parent / 'templates'
+    STATIC = Path(__file__).resolve().parent.parent / 'static'
+    # Mail programs ignore external style sheets: these stay inline
+    KEEP_INLINE = {'mail/layout.html'}
+    PENDING = set()
+    SCRIPT = re.compile(r'<script\b(?![^>]*\bsrc=)(?![^>]*type="application/json")[^>]*>', re.I)
+    OTHER = (re.compile(r'<style\b', re.I), re.compile(r'\sstyle\s*=\s*["\']', re.I),
+             re.compile(r'\son[a-z]{3,}\s*=\s*["\']', re.I), re.compile(r'javascript:', re.I))
+
+    def inline_code(self, path):
+        text = (self.TEMPLATES / path).read_text()
+        found = [m.group(0) for m in self.SCRIPT.finditer(text)]
+        for pattern in self.OTHER:
+            found += [m.group(0) for m in pattern.finditer(text)]
+        return found
+
+    def pages(self):
+        return sorted(str(p.relative_to(self.TEMPLATES)) for p in self.TEMPLATES.rglob('*.html'))
+
+    def test_pages_hold_no_script_or_style(self):
+        for page in self.pages():
+            if page in self.PENDING or page in self.KEEP_INLINE:
+                continue
+            with self.subTest(page=page):
+                self.assertEqual(self.inline_code(page), [],
+                                 f'{page}: move it to static/ (data goes into a JSON block)')
+
+    def test_pending_list_only_holds_pages_that_still_need_work(self):
+        for page in sorted(self.PENDING):
+            with self.subTest(page=page):
+                self.assertTrue((self.TEMPLATES / page).exists(), f'{page} does not exist')
+                self.assertTrue(self.inline_code(page), f'{page} is clean: remove it from PENDING')
+
+    def test_static_files_named_in_pages_exist(self):
+        named = re.compile(r"""url_for\(\s*['"]static['"]\s*,\s*filename\s*=\s*['"]([^'"{}]+)['"]""")
+        seen = set()
+        for page in self.pages():
+            for name in named.findall((self.TEMPLATES / page).read_text()):
+                seen.add(name)
+                with self.subTest(page=page, file=name):
+                    self.assertTrue((self.STATIC / name).is_file(), f'static/{name} is missing')
+        self.assertIn('common.js', seen)
+
+    def json_blocks(self, html):
+        blocks = re.findall(r'<script type="application/json" id="(\w+)">(.*?)</script>', html, re.S)
+        return {name: json.loads(body) for name, body in blocks}
+
+    def test_data_blocks_are_valid_json(self):
+        from flask import render_template
+        client = app.test_client()
+        base = self.json_blocks(client.get('/login').get_data(as_text=True))
+        self.assertEqual(set(base['baseData']), {'passwordMessages', 'draftsAccepted'})
+        self.assertEqual(set(base['baseData']['passwordMessages']),
+                         {'length', 'upper', 'lower', 'digit', 'special'})
+        self.assertIsInstance(base['baseData']['draftsAccepted'], list)
+        with app.test_request_context('/setup-password/x'):
+            page = render_template('setup_password.html', user=Employee(username='x', email='x@x.invalid'))
+            data = self.json_blocks(page)
+            self.assertTrue(data['pageData']['mismatch'])
+            self.assertIn('baseData', data)
+        with app.test_request_context('/setup'):
+            self.assertIn('baseData', self.json_blocks(render_template('setup.html')))
+
+    def test_texts_in_data_blocks_follow_the_language(self):
+        client = app.test_client()
+        client.get('/set_language/de')
+        data = self.json_blocks(client.get('/login').get_data(as_text=True))
+        self.assertEqual(data['baseData']['passwordMessages']['length'],
+                         'Das Passwort muss mindestens 12 Zeichen lang sein.')
+
+    def test_busy_pages_hand_their_data_to_the_scripts(self):
+        """Dashboard, new ticket and status page: what their scripts need arrives in #pageData."""
+        app.config.update(AI_ENABLED=True, PUBLIC_TICKETS=True)
+        with app.app_context():
+            admin = Employee(username='sep-admin', email='sep-admin@example.invalid',
+                             is_admin=True, ai_enabled=True)
+            admin.set_password('x' * 12)
+            ticket = Ticket(submitter_email='sep@example.invalid', subject='Sep', body='<p>x</p>')
+            db.session.add_all([admin, ticket])
+            db.session.commit()
+            admin_id, token = admin.id, ticket.token
+        try:
+            c = app.test_client()
+            with c.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            dash = self.json_blocks(c.get('/dashboard').get_data(as_text=True))['pageData']
+            self.assertEqual(set(dash['overdue']), {'url', 'view', 'project', 'texts'})
+            self.assertTrue(dash['overdue']['texts']['unassigned'])
+            new = self.json_blocks(c.get('/').get_data(as_text=True))['pageData']
+            self.assertEqual(set(new), {'placeholder', 'draftKey', 'domainProjects', 'ai', 'aiTexts'})
+            self.assertEqual(set(new['ai']), {'description', 'subject'})
+            status = self.json_blocks(c.get(f'/status/{token}').get_data(as_text=True))['pageData']
+            self.assertEqual(set(status), {'placeholder', 'draftKey', 'ai', 'aiTexts'})
+            self.assertEqual(set(status['aiTexts']), {'stop', 'thinking', 'error', 'close'})
+            app.config['AI_ENABLED'] = False
+            self.assertIsNone(self.json_blocks(c.get('/dashboard').get_data(as_text=True))['pageData']['overdue'])
+            self.assertIsNone(self.json_blocks(c.get('/').get_data(as_text=True))['pageData']['ai'])
+        finally:
+            app.config['AI_ENABLED'] = True
+            with app.app_context():
+                taskify._hard_delete_ticket(db.session.query(Ticket).filter_by(token=token).one().id)
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
+
+    def test_ticket_page_hands_its_data_to_the_script(self):
+        """The staff ticket page: addresses, texts and the draft key arrive in #pageData."""
+        app.config.update(AI_ENABLED=True, PUBLIC_TICKETS=True)
+        with app.app_context():
+            admin = Employee(username='sep-admin2', email='sep-admin2@example.invalid',
+                             is_admin=True, ai_enabled=True)
+            admin.set_password('x' * 12)
+            ticket = Ticket(submitter_email='sep2@example.invalid', subject='Sep2', body='<p>x</p>')
+            db.session.add_all([admin, ticket])
+            db.session.commit()
+            admin_id, ticket_id = admin.id, ticket.id
+        try:
+            c = app.test_client()
+            with c.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            data = self.json_blocks(c.get(f'/tickets/{ticket_id}').get_data(as_text=True))['pageData']
+            self.assertEqual(set(data), {'placeholder', 'draftKey', 'ticketId', 'githubTexts',
+                                         'ai', 'aiTexts'})
+            self.assertEqual(data['ticketId'], ticket_id)
+            self.assertEqual(set(data['githubTexts']), {'searching', 'noResults', 'failed', 'selectRepo'})
+            self.assertEqual(set(data['ai']), {'urls', 'texts', 'summaryActions'})
+            self.assertEqual(set(data['ai']['urls']),
+                             {'reply', 'summary', 'repo', 'project', 'github', 'title'})
+            self.assertIn('reply', data['ai']['summaryActions'])
+            self.assertEqual(set(data['ai']['summaryActions']),   # an open, unassigned ticket
+                             {'reply', 'in_progress', 'resolve', 'close', 'take'})
+            app.config['AI_ENABLED'] = False
+            self.assertIsNone(self.json_blocks(c.get(f'/tickets/{ticket_id}').get_data(as_text=True))['pageData']['ai'])
+        finally:
+            app.config['AI_ENABLED'] = True
+            with app.app_context():
+                taskify._hard_delete_ticket(ticket_id)
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
+
+    def test_contacts_page_hands_its_data_to_the_script(self):
+        """The contacts page: mail domain suggestions and the invite question arrive in #pageData."""
+        with app.app_context():
+            admin = Employee(username='sep-admin3', email='sep-admin3@example.invalid', is_admin=True)
+            admin.set_password('x' * 12)
+            db.session.add(admin)
+            db.session.commit()
+            admin_id = admin.id
+        try:
+            c = app.test_client()
+            with c.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            data = self.json_blocks(c.get('/manager/contacts').get_data(as_text=True))['pageData']
+            self.assertEqual(set(data), {'domainProjects', 'inviteQuestion'})
+            self.assertIsInstance(data['domainProjects'], dict)
+            self.assertTrue(data['inviteQuestion'])
+        finally:
+            with app.app_context():
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
+
+    def test_confirm_texts_survive_quotes_in_attributes(self):
+        """A confirmation text with a double quote ends up whole in its data attribute (not cut off)."""
+        from html.parser import HTMLParser
+        from markupsafe import Markup
+
+        class Attrs(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.found = []
+
+            def handle_starttag(self, tag, attrs):
+                self.found += [v for k, v in attrs if k.startswith('data-confirm')]
+
+        # what Jinja's gettext hands over: literal text unescaped, variables escaped
+        html = app.jinja_env.from_string('<form data-confirm-submit="{{ text|plain }}"></form>').render(
+            text=Markup('Delete project "%(name)s"?') % {'name': 'O\'Neil "Q" & Co'})
+        parser = Attrs()
+        parser.feed(html)
+        self.assertEqual(parser.found, ['Delete project "O\'Neil "Q" & Co"?'])
+        with app.app_context():
+            admin = Employee(username='sep-admin4', email='sep-admin4@example.invalid', is_admin=True)
+            admin.set_password('x' * 12)
+            project = Project(name='Quote "Q" Project')
+            db.session.add_all([admin, project])
+            db.session.commit()
+            admin_id, project_id = admin.id, project.id
+        try:
+            c = app.test_client()
+            with c.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            parser = Attrs()
+            parser.feed(c.get('/manager/contacts').get_data(as_text=True))
+            self.assertTrue([t for t in parser.found if 'Quote "Q" Project' in t and t.startswith('Delete project')],
+                            parser.found)
+            self.assertTrue([t for t in parser.found if t.startswith('Contacts of "Quote "Q" Project"')
+                             or t.startswith('All contacts of "Quote "Q" Project"')], parser.found)
+        finally:
+            with app.app_context():
+                db.session.delete(db.session.get(Project, project_id))
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
+
+
 if __name__ == '__main__':
     unittest.main()

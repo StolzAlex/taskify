@@ -473,6 +473,7 @@
   "numberformat",
   "percentformat",
   "pgettext",
+  "plain",
   "pop_accepted_drafts",
   "pprint",
   "random",

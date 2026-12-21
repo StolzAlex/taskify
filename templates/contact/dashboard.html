@@ -112,7 +112,7 @@
         <!-- Filter row -->
         <form method="get" class="px-3 py-2 d-flex flex-wrap align-items-center gap-2">
           <input type="hidden" name="view" value="{{ view }}">
-          <div class="input-group input-group-sm" style="max-width:260px;">
+          <div class="input-group input-group-sm maxw-260">
             <span class="input-group-text border-end-0 bg-transparent">
               <i class="bi bi-search text-muted"></i>
             </span>
@@ -120,14 +120,14 @@
                    placeholder="{{ _('Search tickets…') }}" value="{{ q }}" autocomplete="off">
             {% if q %}
             <button type="button" class="btn btn-outline-secondary"
-                    onclick="document.querySelector('[name=q]').value=''; this.closest('form').submit();">
+                    data-clear-search>
               <i class="bi bi-x-lg"></i>
             </button>
             {% endif %}
           </div>
 
           {% if view == 'projects' and contact_projects | length > 1 %}
-          <select name="project_id" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+          <select name="project_id" class="form-select form-select-sm w-auto" data-autosubmit>
             <option value="">{{ _('All Projects') }}</option>
             {% for g in contact_projects %}
             <option value="{{ g.id }}" {{ 'selected' if project_id == g.id }}>{{ g.name }}</option>
@@ -140,7 +140,7 @@
           {% if view != 'awaiting' %}
           <input type="hidden" name="remember" value="">
           <select name="status" class="form-select form-select-sm w-auto" aria-label="{{ _('Status') }}"
-                  onchange="this.form.elements.remember.value = '1'; this.form.submit()">
+                  data-autosubmit="remember">
             {% if view == 'closed' %}
             <option value="">{{ _('All Statuses') }}</option>
             {% else %}
@@ -167,7 +167,7 @@
         <table class="table table-hover table-sm align-middle mb-0 ticket-table">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:3rem">#</th>
+              <th class="text-center w-3rem">#</th>
               <th>{{ _('Subject') }}</th>
               <th>{{ _('Status') }}</th>
               <th class="text-center">{{ _('Replies') }}</th>
@@ -380,7 +380,7 @@
                   {{ _('You rated this ticket') }}
                   <span class="text-nowrap">
                   {% for i in range(1, 6) %}
-                  <i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }}" style="font-size:.8rem;"></i>
+                  <i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }} fsz-08"></i>
                   {% endfor %}
                   </span>
                 {% endif %}
