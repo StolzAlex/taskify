@@ -2833,3 +2833,31 @@ msgstr "Version"
 #: templates/base.html
 msgid "Version running on this server"
 msgstr "Auf diesem Server laufende Version"
+
+#: templates/dashboard.html
+msgid "Updated __TIME__ ago"
+msgstr "Aktualisiert vor __TIME__"
+
+#: templates/dashboard.html
+msgid "No connection"
+msgstr "Keine Verbindung"
+
+#: templates/dashboard.html
+msgid "Paused"
+msgstr "Pausiert"
+
+#: templates/dashboard.html
+msgid "There are changes."
+msgstr "Es gibt Änderungen."
+
+#: templates/dashboard.html
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+#: templates/dashboard.html
+msgid "s"
+msgstr "s"
+
+#: templates/dashboard.html
+msgid "min"
+msgstr "min"

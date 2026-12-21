@@ -121,7 +121,7 @@
 {% endif %}
 
 <!-- Stats row — counts are scoped to the active tab; a second click removes the filter -->
-<div class="row stat-strip mb-4">
+<div class="row stat-strip mb-4" data-live-region="stats">
   <div class="col-12 col-md-3">
     <a href="{{ url_for('dashboard', view=view, awaiting=None if awaiting_filter else '1') }}" class="text-decoration-none"
        {% if awaiting_filter %}aria-current="true"{% endif %}>
@@ -209,7 +209,7 @@
   {%- endmacro %}
   {# from here on the list gets a search field, and narrow screens a menu #}
   {% set many = projects|length >= 10 %}
-  <nav class="dash-projects card shadow-sm {{ 'many-projects' if many }}" aria-label="{{ _('Projects') }}">
+  <nav class="dash-projects card shadow-sm {{ 'many-projects' if many }}" data-live-region="projects" aria-label="{{ _('Projects') }}">
     <div class="card-header"><h6 class="mb-0">{{ _('Projects') }}</h6></div>
     {% if many %}
     <div class="project-search">
@@ -352,9 +352,18 @@
           </a>
           {% endif %}
 
+          {# Shown by dashboard.js: when the list was last checked for changes #}
+          <span id="liveStatus" class="live-status ms-auto small text-muted text-nowrap d-none" role="status">
+            <i id="liveIcon" class="bi bi-arrow-repeat me-1"></i><span id="liveText"></span>
+          </span>
         </form>
+        <div id="liveBar" class="live-bar d-none align-items-center justify-content-between gap-2 px-3 py-1 small" role="status">
+          <span><i class="bi bi-info-circle me-1"></i><span id="liveBarText"></span></span>
+          <button type="button" id="liveRefresh" class="btn btn-link btn-sm p-0"></button>
+        </div>
       </div>
 
+      <div data-live-region="tickets">
       {% if tickets %}
       {# the same columns whatever is filtered, as long as there are projects at all #}
       {% set show_project = projects|length > 0 %}
@@ -555,12 +564,13 @@
         </nav>
         {% endif %}
       </div>
+      </div><!-- /live-region tickets -->
 
     </div>
   </div><!-- /dash-tickets -->
 
   <!-- Recent activity feed -->
-  <div class="dash-feed">
+  <div class="dash-feed" data-live-region="feed">
     <div class="card shadow-sm card-quiet">
       <div class="card-header">
         <h6 class="mb-0"><i class="bi bi-clock-history me-1"></i>{{ _('Recent Activity') }}</h6>
@@ -678,7 +688,11 @@
 {% include '_confirm.html' %}
 {% endblock %}
 
-{% block page_data %}{% from '_ai.html' import ai_texts with context %}{{ {'overdue': {
+{% block page_data %}{% from '_ai.html' import ai_texts with context %}{{ {'live': {
+  'url': url_for('dashboard_changes'), 'view': view, 'stamp': live_stamp, 'interval': 60,
+  'texts': {'updated': _('Updated __TIME__ ago'), 'offline': _('No connection'), 'paused': _('Paused'),
+            'changes': _('There are changes.'), 'refresh': _('Refresh'), 'seconds': _('s'), 'minutes': _('min')}},
+  'overdue': {
   'url': url_for('ai_overdue_tickets'), 'view': view, 'project': project_filter,
   'texts': {'unassigned': _('Unassigned'), 'days': _('d'),
             'waitingTitle': _('contact waiting, days:'), 'idleTitle': _('days without a new message:'),

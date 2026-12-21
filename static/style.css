@@ -1643,3 +1643,9 @@ tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 .log-time { width: 70px; white-space: nowrap; }
 #logWrap  { max-height: 360px; overflow-y: auto; }
 #progressBar { width: 0%; }
+/* Dashboard: live check */
+.live-bar { background: var(--bs-tertiary-bg); border-top: 1px solid var(--bs-border-color); }
+.live-bar:not(.d-none) { display: flex; }
+.live-spin { display: inline-block; animation: live-spin 1s linear infinite; }
+@keyframes live-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .live-spin { animation: none; } }

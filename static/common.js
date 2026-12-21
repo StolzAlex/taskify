@@ -76,11 +76,12 @@ function attachPasswordValidation(form, input, errorEl, required) {
 })();
 
 // Bootstrap tooltip initialisation (picked up by every page)
-document.addEventListener('DOMContentLoaded', function () {
-  document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+function initTooltips(root) {
+  (root || document).querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
     new bootstrap.Tooltip(el);
   });
-});
+}
+document.addEventListener('DOMContentLoaded', function () { initTooltips(); });
 
 // Images in a thread are scaled down; show them large above the page, the next click closes
 (function () {

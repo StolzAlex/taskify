@@ -42,3 +42,11 @@ No `<script>` with code, no `<style>`, no `style="…"` and no `onclick=…` in 
 - Calm and compact: when something is too prominent, reduce size, spacing or alignment instead of changing colour. Tables stay readable at about 1000 CSS pixels.
 - Bootstrap 5, Bootstrap Icons, Inter and Quill are vendored in `static/vendor`; add new assets there, not via CDN. Page scripts are small files in `static/`.
 - Mark internal tickets and internal notes visibly; a button that sends text says whether the contact gets it (**Send to contact** or **Save internal note**).
+
+## Parts of a page that replace themselves
+
+The dashboard (`dashboard.js`, block "Live check") fetches its own address from time to time and swaps the parts marked `data-live-region` (`stats`, `projects`, `tickets`, `feed`). Rules for anything that joins in:
+- Never put the filter form or other input inside a marked part; what is typed must survive a swap. The check waits while a menu or dialog is open or a field has focus.
+- Whatever is in a marked part needs its handlers set up again after a swap: put them into a function (`initRowMenus`, `initProjects`, `initTooltips`) that the swap calls, or listen on `document`.
+- The background fetch sends `X-Live-Update: 1`; `base.html` then leaves flash messages alone, so they stay for the page they are meant for.
+- The stamp (`_dashboard_stamp`) holds no ticket data and follows the same view conditions as the list. Staff only.

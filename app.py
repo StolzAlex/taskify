@@ -1947,6 +1947,33 @@ def _view_conditions():
     return responsible_ids, assigned_to_me, mine, watch_conditions, followed
 
 
+def _dashboard_stamp(view):
+    """A short text that changes whenever a ticket of ``view`` is added, removed or touched, or gets
+    a message or an event. The dashboard compares it from time to time; it holds no ticket data."""
+    _, _, mine, _, followed = _view_conditions()
+    condition = {'mine': mine, 'watched': followed}.get(view)
+    tickets = db.session.query(Ticket.id)
+    if condition is not None:
+        tickets = tickets.filter(condition)
+    count, touched = (db.session.query(db.func.count(Ticket.id), db.func.max(Ticket.updated_at))
+                      .filter(Ticket.id.in_(tickets)).one())
+    last_event = db.session.query(db.func.max(TicketEvent.id)).filter(TicketEvent.ticket_id.in_(tickets)).scalar()
+    last_message = db.session.query(db.func.max(Message.id)).filter(Message.ticket_id.in_(tickets)).scalar()
+    return f'{count}.{touched.isoformat() if touched else ""}.{last_event or 0}.{last_message or 0}'
+
+
+@app.route('/dashboard/changes')
+@login_required
+def dashboard_changes():
+    """Polled by the dashboard: has anything changed in the chosen view?"""
+    view = request.args.get('view', '')
+    if view not in ('mine', 'all', 'watched'):
+        view = 'all' if current_user.is_admin or current_user.is_manager else 'mine'
+    response = jsonify(stamp=_dashboard_stamp(view))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -2216,7 +2243,7 @@ def dashboard():
     else:
         heatmap_weeks = []
 
-    return render_template('dashboard.html', tickets=tickets,
+    return render_template('dashboard.html', tickets=tickets, live_stamp=_dashboard_stamp(view),
                            pagination=pagination, per_page=per_page,
                            q=q,
                            status_filter=status_filter,
