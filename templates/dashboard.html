@@ -36,6 +36,8 @@
 </section>
 {% endif %}
 
+<!-- Heatmap and key figures: side by side on big windows -->
+<div class="dash-top{% if show_heatmap %} has-heatmap{% endif %}">
 <!-- Activity heatmap -->
 {% if show_heatmap %}
 <div class="card shadow-sm mb-4">
@@ -192,6 +194,7 @@
       </div>
     </a>
   </div>
+</div>
 </div>
 
 <div class="dash-grid {{ 'has-projects' if projects }}">
