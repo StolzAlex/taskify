@@ -1515,5 +1515,60 @@ class DashboardRowsTest(unittest.TestCase):
         self.assertNotIn('Rows Project', meta[:meta.index('</td>')])
 
 
+class MetaLineTest(unittest.TestCase):
+    """The small line below a subject stays one line however long project or submitter are: they are cut and
+    their full text is in the tooltip."""
+
+    root = Path(__file__).resolve().parent.parent
+    css = (root / 'static' / 'style.css').read_text()
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='meta-staff', email='meta-staff@example.invalid')
+            staff.set_password('x' * 12)
+            project = Project(name='Meta Project With A Rather Long Name')
+            db.session.add_all([staff, project])
+            db.session.commit()
+            ticket = Ticket(submitter_email='meta@example.invalid', subject='Metatest subject', body='<p>x</p>',
+                            project_id=project.id)
+            db.session.add(ticket)
+            db.session.commit()
+            cls.staff_id, cls.project_id, cls.ticket_id = staff.id, project.id, ticket.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            taskify._hard_delete_ticket(cls.ticket_id)
+            db.session.delete(db.session.get(Project, cls.project_id))
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def rule(self, selector):
+        found = re.findall(r'^' + re.escape(selector) + r'\s*\{([^}]*)\}', self.css, re.M)
+        self.assertTrue(found, selector)
+        return found[-1]
+
+    def test_line_does_not_wrap(self):
+        self.assertIn('flex-wrap: nowrap', self.rule('.ticket-table-staff .subject-meta'))
+
+    def test_long_parts_are_cut_with_dots(self):
+        rule = self.rule('.ticket-table-staff :is(.subject-project, .subject-from)')
+        for declaration in ('text-overflow: ellipsis', 'white-space: nowrap', 'min-width: 0', 'overflow: hidden'):
+            self.assertIn(declaration, rule)
+
+    def test_number_comments_and_eye_keep_their_place(self):
+        self.assertIn('flex-shrink: 0', self.rule('.ticket-table-staff :is(.subject-id, .thread-size, .bi-eye)'))
+
+    def test_project_tooltip_is_its_full_name(self):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        html = client.get('/dashboard?view=all&status=all').get_data(as_text=True)
+        meta = html[html.index('Metatest subject'):]
+        meta = meta[meta.index('subject-meta'):meta.index('</td>')]
+        self.assertRegex(meta, r'class="subject-project[^"]*"\s+title="Meta Project With A Rather Long Name"')
+
+
 if __name__ == '__main__':
     unittest.main()

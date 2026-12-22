@@ -1564,9 +1564,13 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 .ticket-table-staff .subject-flags { display: flex; align-items: center; gap: .6rem; margin-left: auto; white-space: nowrap; }
 .ticket-table-staff .subject-flags .rating { margin-top: 0; }
 .ticket-table-staff .reply-pending { color: var(--tf-open); font-size: 1rem; }
-.ticket-table-staff .subject-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: .85rem; margin-top: .1rem; }
+/* One line, however long project or submitter are: they are cut with dots (the tooltip has the full text) */
+.ticket-table-staff .subject-meta { display: flex; flex-wrap: nowrap; align-items: center; column-gap: .85rem; margin-top: .1rem; }
+.ticket-table-staff :is(.subject-project, .subject-from) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-table-staff .subject-project { max-width: 14rem; }
+.ticket-table-staff .subject-from { max-width: 20rem; }
+.ticket-table-staff :is(.subject-id, .thread-size, .bi-eye) { flex-shrink: 0; }
 .ticket-table-staff .subject-id { font-variant-numeric: tabular-nums; }
-.ticket-table-staff .subject-from { overflow-wrap: anywhere; }
 .ticket-table-staff .subject-project .bi-folder { display: inline-block; }
 .ticket-table-staff .assign-toggle { color: var(--bs-body-color); }
 /* status: a coloured dot and the word, no filled area */
