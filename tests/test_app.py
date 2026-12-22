@@ -2175,5 +2175,61 @@ class TodoBookmarkletContractTest(unittest.TestCase):
         self.assertRegex(select, r'<option value="">')
 
 
+class DashTopRowTest(unittest.TestCase):
+    """On big windows the key figures stand beside the heatmap instead of below it. Without the heatmap
+    nothing changes, and the part that is refreshed live stays one element."""
+
+    css = (Path(__file__).resolve().parent.parent / 'static' / 'style.css').read_text()
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='top-staff', email='top-staff@example.invalid', is_admin=True)
+            staff.set_password('x' * 12)
+            db.session.add(staff)
+            db.session.commit()
+            cls.staff_id = staff.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def client(self):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        return client
+
+    def page(self, heatmap):
+        client = self.client()
+        with app.app_context():
+            employee = db.session.get(Employee, self.staff_id)
+            employee.set_pref('show_heatmap', heatmap)
+            db.session.commit()
+        return client.get('/dashboard').get_data(as_text=True)
+
+    def test_heatmap_and_figures_share_one_row(self):
+        html = self.page(True)
+        top = html[html.index('class="dash-top has-heatmap"'):html.index('class="dash-grid')]
+        self.assertLess(top.index('Ticket Activity'), top.index('data-live-region="stats"'))
+
+    def test_without_heatmap_the_row_has_no_second_column(self):
+        self.assertNotIn('has-heatmap', self.page(False))
+        self.assertIn('dash-top', self.page(False))
+
+    def test_live_region_stays_one_element(self):
+        for heatmap in (True, False):
+            self.assertEqual(self.page(heatmap).count('data-live-region="stats"'), 1)
+
+    def test_two_columns_only_on_big_windows(self):
+        self.assertRegex(self.css, r'@media \(min-width: 1400px\)\s*\{[^@]*\.dash-top\.has-heatmap\s*\{[^}]*display:\s*grid')
+
+    def test_figures_form_a_narrow_block_of_two_columns(self):
+        self.assertRegex(self.css, r'\.dash-top\.has-heatmap \.stat-strip > \*\s*\{[^}]*flex:\s*0 0 50%')
+        self.assertRegex(self.css, r'\.dash-top\.has-heatmap \.stat-strip > :first-child\s*\{[^}]*flex-basis:\s*100%')
+
+
 if __name__ == '__main__':
     unittest.main()

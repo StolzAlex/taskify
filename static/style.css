@@ -1144,6 +1144,14 @@ body {
 }
 .stat-strip { --bs-gutter-x: .75rem; --bs-gutter-y: .75rem; }
 
+/* Big windows: the key figures stand beside the heatmap, in a block of two columns (the first one on its own) */
+@media (min-width: 1400px) {
+  .dash-top.has-heatmap { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; column-gap: 1.5rem; align-items: start; margin-bottom: 1.5rem; }
+  .dash-top.has-heatmap > * { margin-bottom: 0 !important; }
+  .dash-top.has-heatmap .stat-strip > * { flex: 0 0 50%; width: 50%; }
+  .dash-top.has-heatmap .stat-strip > :first-child { flex-basis: 100%; width: 100%; }
+}
+
 .stat-card[data-tone="warning"] { --tf-accent: var(--tf-open); }
 .stat-card[data-tone="reply"]   { --tf-accent: var(--tf-notice-text); }
 .stat-card[data-tone="primary"] { --tf-accent: var(--tf-progress); }
