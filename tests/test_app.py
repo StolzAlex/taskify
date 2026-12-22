@@ -1068,5 +1068,70 @@ class LiveUpdateTest(unittest.TestCase):
         self.assertIn('Unread message from another tab', shown)
 
 
+class TicketNumberTest(unittest.TestCase):
+    """Sentinel tickets of the self-tests must not use up ticket numbers."""
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(AI_ENABLED=False)
+        with app.app_context():
+            admin = Employee(username='number-admin', email='number-admin@example.invalid', is_admin=True)
+            admin.set_password('x' * 12)
+            db.session.add(admin)
+            db.session.commit()
+            cls.admin_id = admin.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.delete(db.session.get(Employee, cls.admin_id))
+            db.session.commit()
+
+    def new_ticket(self):
+        with app.app_context():
+            ticket = Ticket(submitter_email='number@example.invalid', subject='Number', body='<p>x</p>')
+            db.session.add(ticket)
+            db.session.commit()
+            return ticket.id
+
+    def drop(self, *ticket_ids):
+        with app.app_context():
+            for ticket_id in ticket_ids:
+                taskify._hard_delete_ticket(ticket_id)
+
+    def test_numbers_of_deleted_tickets_return_after_restore(self):
+        first = self.new_ticket()
+        with app.app_context():
+            before = taskify._ticket_counter()
+        spent = [self.new_ticket() for _ in range(3)]
+        self.drop(*spent)
+        with app.app_context():
+            taskify._restore_ticket_counter(before)
+        second = self.new_ticket()
+        self.drop(first, second)
+        self.assertEqual(second, first + 1)
+
+    def test_restore_never_goes_below_a_ticket_that_exists(self):
+        first = self.new_ticket()
+        with app.app_context():
+            before = taskify._ticket_counter()
+        kept = self.new_ticket()
+        with app.app_context():
+            taskify._restore_ticket_counter(before)
+        after = self.new_ticket()
+        self.drop(first, kept, after)
+        self.assertEqual(after, kept + 1)
+
+    def test_self_tests_leave_the_next_number_alone(self):
+        first = self.new_ticket()
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.admin_id), _fresh=True)
+        self.assertEqual(client.post('/admin/tests').status_code, 200)
+        second = self.new_ticket()
+        self.drop(first, second)
+        self.assertEqual(second, first + 1)
+
+
 if __name__ == '__main__':
     unittest.main()

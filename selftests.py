@@ -112,9 +112,12 @@ def admin_tests():
                                infra_categories=[])   # no results to project yet
     # The mail tests expect confirmations and status mails
     token = mails._contact_auto_mails_override.set(True)
+    # The sentinel tickets are deleted again; their numbers must not stay used up
+    counter = core._ticket_counter()
     try:
         return _run_admin_tests()
     finally:
+        core._restore_ticket_counter(counter)
         mails._contact_auto_mails_override.reset(token)
 
 
@@ -315,6 +318,30 @@ def _run_admin_tests():
                 detail.append(f'  #{t.id:<5} [{t.status:<11}] {t.subject[:55]}')
         return 'pass', f'{len(tickets)} total — {open_} open, {in_prog} in progress, {resolved} resolved', detail
     check('Database', 'Tickets', db_tickets)
+
+    def db_ticket_numbers():
+        steps = Steps()
+        counter = core._ticket_counter()
+        if counter is None:
+            return 'info', 'The ticket counter cannot be read on this database', steps
+        tid = None
+        try:
+            t = Ticket(submitter_email=f'sentinel-number{SENTINEL_SUFFIX}',
+                       subject='Ticket number self-test', body='Automated test.')
+            db.session.add(t)
+            db.session.commit()
+            tid = t.id
+            steps.add(f'INSERT Ticket #{tid} (counter was {counter})')
+        finally:
+            if tid:
+                core._hard_delete_ticket(tid)
+                steps.cleanup(f'Sentinel ticket #{tid} deleted')
+        core._restore_ticket_counter(counter)
+        after = core._ticket_counter()
+        steps.add(f'Counter after deleting the sentinel and restoring it: {after}')
+        assert after == counter, f'Counter is {after}, expected {counter}: sentinel tickets use up numbers'
+        return 'pass', 'Sentinel tickets of the self-tests do not use up ticket numbers', steps
+    check('Database', 'Ticket numbers', db_ticket_numbers)
 
     def cfg_secret():
         key = app.config.get('SECRET_KEY', '')

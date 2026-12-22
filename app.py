@@ -3434,6 +3434,65 @@ def _hard_delete_ticket(ticket_id):
         app.logger.warning('Could not remove upload dir %s: %s', upload_dir, e)
 
 
+def _ticket_counter():
+    """The last ticket number handed out so far (0 if none), or None where this
+    cannot be read. Deleted tickets keep their number used up: the counter of
+    the database does not go back by itself."""
+    table = Ticket.__table__.name
+    kind = db.engine.dialect.name
+    if kind == 'sqlite':
+        value = db.session.execute(_text('SELECT seq FROM sqlite_sequence WHERE name = :t'),
+                                   {'t': table}).scalar()
+        return int(value or 0)
+    if kind in ('mysql', 'mariadb'):
+        value = db.session.execute(_text(
+            'SELECT AUTO_INCREMENT FROM information_schema.TABLES '
+            'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t'), {'t': table}).scalar()
+        return max(int(value or 1) - 1, 0)
+    if kind == 'postgresql':
+        quoted = db.engine.dialect.identifier_preparer.quote(table)
+        sequence = db.session.execute(_text("SELECT pg_get_serial_sequence(:t, 'id')"),
+                                      {'t': quoted}).scalar()
+        if not sequence:
+            return None
+        last, called = db.session.execute(_text(f'SELECT last_value, is_called FROM {sequence}')).one()
+        return int(last) if called else 0
+    return None
+
+
+def _restore_ticket_counter(before):
+    """Take the ticket counter back to ``before`` after tickets that only existed
+    for a moment (the sentinels of the self-tests) were deleted, so they do not
+    use up numbers. Never below the highest ticket that exists, so no number is
+    given out twice; failing to do it is logged and changes nothing."""
+    table = Ticket.__table__.name
+    kind = db.engine.dialect.name
+    if before is None:
+        return
+    try:
+        quoted = db.engine.dialect.identifier_preparer.quote(table)
+        if kind == 'sqlite':
+            # One statement: a ticket arriving meanwhile cannot be passed over
+            db.session.execute(_text(
+                f'UPDATE sqlite_sequence SET seq = MAX(:b, (SELECT COALESCE(MAX(id), 0) FROM {quoted})) '
+                'WHERE name = :t'), {'b': before, 't': table})
+        else:
+            highest = db.session.execute(_text(f'SELECT COALESCE(MAX(id), 0) FROM {quoted}')).scalar()
+            number = max(before, int(highest or 0))
+            if kind in ('mysql', 'mariadb'):
+                db.session.execute(_text(f'ALTER TABLE {quoted} AUTO_INCREMENT = {number + 1}'))
+            elif kind == 'postgresql':
+                sequence = db.session.execute(_text("SELECT pg_get_serial_sequence(:t, 'id')"),
+                                              {'t': quoted}).scalar()
+                if sequence:
+                    db.session.execute(_text('SELECT setval(:s, :n, :called)'),
+                                       {'s': sequence, 'n': max(number, 1), 'called': number > 0})
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.warning('Could not restore the ticket counter', exc_info=True)
+
+
 @app.route('/tickets/<int:ticket_id>/delete', methods=['POST'])
 @login_required
 @admin_required
