@@ -1804,5 +1804,20 @@ class PrivacyLinkTest(unittest.TestCase):
         self.assertIn("PRIVACY_URL = os.environ.get('PRIVACY_URL'", text)
 
 
+class CardCornersTest(unittest.TestCase):
+    """The outer corners of cards are less round; pills and the other elements keep theirs."""
+
+    css = (Path(__file__).resolve().parent.parent / 'static' / 'style.css').read_text()
+
+    def test_card_radius_is_small(self):
+        self.assertRegex(self.css, r'--bs-card-border-radius:\s*\.3rem;')
+        self.assertRegex(self.css, r'--bs-card-inner-border-radius:\s*calc\(\.3rem - 1px\);')
+
+    def test_other_radii_are_unchanged(self):
+        self.assertIn('--bs-border-radius:    .375rem;', self.css)
+        self.assertIn('--bs-border-radius-lg: .5rem;', self.css)
+        self.assertGreaterEqual(self.css.count('border-radius: 50rem;'), 5)
+
+
 if __name__ == '__main__':
     unittest.main()
