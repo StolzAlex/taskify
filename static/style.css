@@ -1606,7 +1606,8 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 }
 
 /* ── Contact ticket list: like the staff list, without assignee ───────────────── */
-.ticket-table-contact .subject-line { display: flex; align-items: baseline; gap: .75rem; }
+.ticket-table-contact .subject-row { display: flex; align-items: center; gap: .75rem; }
+.ticket-table-contact .subject-main { flex: 1 1 auto; min-width: 0; }
 .ticket-table-contact .ticket-subject { min-width: 0; }
 .ticket-table-contact .subject-flags { display: flex; align-items: center; gap: .6rem; margin-left: auto; white-space: nowrap; }
 .ticket-table-contact .subject-meta { display: flex; flex-wrap: nowrap; align-items: center; column-gap: .85rem; margin-top: .1rem; }

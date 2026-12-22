@@ -256,10 +256,16 @@
     {% endif %}
     {# a background fetch of the dashboard (X-Live-Update) must not use up messages meant for a page #}
     {% with messages = [] if request.headers.get('X-Live-Update') else get_flashed_messages(with_categories=true) %}
+      {# one box per kind: errors first, then warnings, success, info; equal messages once, several as a list #}
       {% if messages %}
-        {% for category, message in messages %}
+        {% set kinds = ['danger', 'warning', 'success', 'info'] %}
+        {% set known = messages | map(attribute=0) | unique | list %}
+        {% for category in kinds + (known | reject('in', kinds) | list) if category in known %}
+          {% set texts = messages | selectattr(0, 'equalto', category) | map(attribute=1) | unique | list %}
           <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-            {{ message }}
+            {% if texts | length == 1 %}{{ texts[0] }}{% else %}
+            <ul class="mb-0 ps-3">{% for text in texts %}<li>{{ text }}</li>{% endfor %}</ul>
+            {% endif %}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
           </div>
         {% endfor %}
