@@ -1552,6 +1552,11 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 .ticket-sidebar #watcherList .small { font-size: .875rem !important; }
 .ticket-sidebar textarea.form-control { height: 2.15rem; }
 
+/* ── Page width: big windows use up to 1600 pixels (Bootstrap stops at 1320) ───── */
+@media (min-width: 1400px) {
+  .container-xl { max-width: 1600px; }
+}
+
 /* ── Ticket header: a long title wraps beside the buttons, not above them ──── */
 .ticket-main .card > .card-header > div:first-child { flex: 1 1 18rem; }
 

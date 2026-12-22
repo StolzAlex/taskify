@@ -2043,5 +2043,21 @@ class ContactDeleteDialogTest(unittest.TestCase):
         self.assertIn('Names and addresses written into a text are not changed', html)
 
 
+class ContainerWidthTest(unittest.TestCase):
+    """On big windows the page uses up to 1600 pixels instead of 1320; smaller windows are unchanged."""
+
+    css = (Path(__file__).resolve().parent.parent / 'static' / 'style.css').read_text()
+
+    def test_container_is_wider_from_1400_pixels(self):
+        self.assertRegex(self.css, r'@media \(min-width: 1400px\)\s*\{\s*\.container-xl\s*\{[^}]*max-width:\s*1600px')
+
+    def test_no_other_container_rule_narrows_it(self):
+        self.assertEqual(len(re.findall(r'\.container-xl\s*\{', self.css)), 1)
+
+    def test_navbar_and_page_share_the_container(self):
+        base = (Path(__file__).resolve().parent.parent / 'templates' / 'base.html').read_text()
+        self.assertEqual(base.count('<div class="container-xl">'), 2)   # top bar and page: the same width
+
+
 if __name__ == '__main__':
     unittest.main()
