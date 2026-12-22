@@ -93,6 +93,9 @@ class Config:
     # Optional: when set, the first-admin setup page needs ?token=<this value>
     SETUP_TOKEN = os.environ.get('SETUP_TOKEN', '').strip()
 
+    # Link to the privacy policy (https://...), shown in the footer and under the submit form; empty: no link
+    PRIVACY_URL = os.environ.get('PRIVACY_URL', '').strip()
+
     # Public address, used for links in mails sent outside a web request
     APP_BASE_URL = os.environ.get('APP_BASE_URL', '')
 

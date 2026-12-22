@@ -833,6 +833,13 @@ def _read_version(folder):
 _VERSION_INFO = _read_version(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _privacy_url():
+    """The configured privacy policy address, only if it is a complete http(s) address."""
+    url = (app.config.get('PRIVACY_URL') or '').strip()
+    parts = urlparse(url)
+    return url if parts.scheme in ('http', 'https') and parts.netloc else ''
+
+
 @app.context_processor
 def inject_globals():
     view_as_role = session.get('view_as_role') if current_user.is_authenticated else None
@@ -853,6 +860,7 @@ def inject_globals():
         'github_org': app.config.get('GITHUB_ORG', ''),
         'github_ref_label': github_ref_label,
         'app_name': app.config.get('APP_NAME', 'Taskify'),
+        'privacy_url': _privacy_url(),
         'view_as_role': view_as_role,
         'view_as_contact_id': view_as_contact_id,
         'view_as_contacts': view_as_contacts,

@@ -210,6 +210,7 @@ Die gesamte Konfiguration erfolgt über Umgebungsvariablen (oder eine `.env`-Dat
 | `UPLOAD_FOLDER` | `uploads/` | Verzeichnis für Ticket-Anhänge |
 | `APP_NAME` | `Taskify` | Wird in der Oberfläche und in E-Mails angezeigt |
 | `PUBLIC_TICKETS` | `false` | Auf `true` setzen, um anonyme Ticketeinreichung zu erlauben |
+| `PRIVACY_URL` | — | Link (`https://…`) zu Ihrer Datenschutzerklärung; wird in der Fußzeile und unter dem Formular angezeigt. Leer: kein Link. Der Systemtest *Configuration / Privacy policy* prüft die Angabe |
 | `MAIL_SERVER` | — | SMTP-Hostname |
 | `MAIL_PORT` | `587` | SMTP-Port |
 | `MAIL_USE_TLS` | `true` | STARTTLS aktivieren |

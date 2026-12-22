@@ -119,6 +119,7 @@ All settings are loaded from a **`.env` file** in the project root (via `python-
 | `MAIL_SENT_COPY` | `true` | Copy employees' answers into "Sent Items" of `GRAPH_MAILBOX` |
 | `NEW_TICKET_NOTIFY` | *(empty)* | Addresses notified about every ticket created with the web form, comma separated; may be the support mailbox (see [Mail loops](#mail-loops)) |
 | `SUBMIT_RATE_LIMIT` | `5 per minute;20 per hour` | Anonymous ticket submissions per IP address and Gunicorn worker |
+| `PRIVACY_URL` | *(empty)* | Link to your privacy policy (`https://…`), shown in the footer and under the submit form |
 | `CONTACT_AUTO_MAILS` | `true` | `false`: contacts get no confirmations and status mails. Answers that employees write for them in Taskify, watcher copies of these and password mails are still sent; employees get everything as before |
 | `CONFIRMATION_LIMIT_PER_HOUR` | `5` | Tickets per sender and hour that still get a confirmation |
 | `DATABASE_URL` | `sqlite:///taskify.db` | SQLAlchemy DB URI |

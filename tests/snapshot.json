@@ -267,6 +267,7 @@
   "pass | Tickets: Overview | Reply pending",
   "pass | Tickets: Overview | Reply pending filter",
   "pass | Tickets: Overview | Thread size",
+  "warn | Configuration | Privacy policy",
   "warn | Email | Links in e-mails",
   "warn | Email | Sending active",
   "warn | Inbound email | Configuration"
@@ -418,6 +419,7 @@
   "pass | Tickets: Overview | Reply pending",
   "pass | Tickets: Overview | Reply pending filter",
   "pass | Tickets: Overview | Thread size",
+  "warn | Configuration | Privacy policy",
   "warn | Email | Links in e-mails",
   "warn | Email | Sending active",
   "warn | Inbound email | Configuration"

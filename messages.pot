@@ -3022,3 +3022,7 @@ msgstr ""
 #: templates/dashboard.html
 msgid "Ticket number"
 msgstr ""
+
+#: templates/base.html templates/submit.html
+msgid "Privacy policy"
+msgstr ""

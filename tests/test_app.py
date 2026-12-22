@@ -1759,5 +1759,50 @@ class ContactLabelOnResolvedTest(unittest.TestCase):
         self.assertNotIn('Reply from support', self.row('Lab closed'))
 
 
+class PrivacyLinkTest(unittest.TestCase):
+    """PRIVACY_URL puts a link to the privacy policy in the footer and under the submit form. Empty: no link.
+    Only http(s) addresses are used."""
+
+    URL = 'https://example.invalid/datenschutz'
+
+    def get(self, path, url):
+        previous = app.config.get('PRIVACY_URL', ''), app.config.get('PUBLIC_TICKETS')
+        app.config.update(PRIVACY_URL=url, PUBLIC_TICKETS=True)
+        try:
+            return app.test_client().get(path).get_data(as_text=True)
+        finally:
+            app.config.update(PRIVACY_URL=previous[0], PUBLIC_TICKETS=previous[1])
+
+    def test_no_setting_no_link(self):
+        for path in ('/login', '/'):
+            self.assertNotIn('privacy-link', self.get(path, ''))
+
+    def test_footer_has_the_link(self):
+        html = self.get('/login', self.URL)
+        footer = html[html.index('<footer'):]
+        self.assertRegex(footer, r'<a [^>]*class="privacy-link[^"]*"[^>]*href="' + re.escape(self.URL) + '"')
+        self.assertIn('Privacy policy', footer)
+
+    def test_form_has_the_link_after_the_button(self):
+        html = self.get('/', self.URL)
+        form = html[html.index('<form'):html.index('</form>')]
+        self.assertIn(self.URL, form)
+        self.assertLess(form.index('type="submit"'), form.index('privacy-link'))
+
+    def test_link_opens_safely(self):
+        html = self.get('/login', self.URL)
+        tag = re.search(r'<a [^>]*privacy-link[^>]*>', html).group(0)
+        self.assertIn('rel="noopener noreferrer"', tag)
+        self.assertIn('target="_blank"', tag)
+
+    def test_unsafe_addresses_are_ignored(self):
+        for bad in ('javascript:alert(1)', 'data:text/html,x', '//evil.invalid/x', 'ftp://example.invalid/x', 'datenschutz'):
+            self.assertNotIn('privacy-link', self.get('/login', bad), bad)
+
+    def test_setting_is_read_from_the_environment(self):
+        text = (Path(__file__).resolve().parent.parent / 'config.py').read_text()
+        self.assertIn("PRIVACY_URL = os.environ.get('PRIVACY_URL'", text)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -279,6 +279,9 @@
 <footer class="py-3 mt-auto">
   <div class="container text-center text-muted small">
     {{ app_name }} &copy; {{ now.year if now else 2024 }}
+    {% if privacy_url %}
+    <span class="ms-2">·</span> <a class="privacy-link text-muted" href="{{ privacy_url }}" target="_blank" rel="noopener noreferrer">{{ _('Privacy policy') }}</a>
+    {% endif %}
     {% if app_version %}
     <span id="appVersion" class="ms-2" title="{{ _('Version running on this server') }}">
       · {{ _('Version') }} {{ app_version.number }}{% if app_version.commit %} ({{ app_version.commit }}{% if app_version.built %}, {{ app_version.built }}{% endif %}){% endif %}

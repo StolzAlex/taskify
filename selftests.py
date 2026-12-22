@@ -414,6 +414,15 @@ def _run_admin_tests():
         ]
     check('Configuration', 'App name', cfg_app_name)
 
+    def cfg_privacy_url():
+        url = (app.config.get('PRIVACY_URL') or '').strip()
+        if not url:
+            return 'warn', 'PRIVACY_URL is not set: there is no link to a privacy policy', None
+        if core._privacy_url() != url:
+            return 'fail', 'PRIVACY_URL is not a complete http(s) address, the link is not shown', [f'PRIVACY_URL: {url}']
+        return 'pass', 'The privacy policy is linked in the footer and under the submit form', [f'PRIVACY_URL: {url}']
+    check('Configuration', 'Privacy policy', cfg_privacy_url)
+
     def cfg_version():
         info = core._VERSION_INFO
         if not info:

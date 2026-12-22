@@ -211,6 +211,7 @@ All configuration is done via environment variables (or a `.env` file in the pro
 | `UPLOAD_FOLDER` | `uploads/` | Directory for ticket attachments |
 | `APP_NAME` | `Taskify` | Displayed in the UI and emails |
 | `PUBLIC_TICKETS` | `false` | Set to `true` to allow anonymous ticket submission |
+| `PRIVACY_URL` | — | Link (`https://…`) to your privacy policy; shown in the footer and under the submit form. Empty: no link. The system test *Configuration / Privacy policy* checks it |
 | `MAIL_SERVER` | — | SMTP hostname |
 | `MAIL_PORT` | `587` | SMTP port |
 | `MAIL_USE_TLS` | `true` | Enable STARTTLS |

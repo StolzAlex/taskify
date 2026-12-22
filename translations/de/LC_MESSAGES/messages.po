@@ -2893,3 +2893,7 @@ msgstr "Die letzte Nachricht des Kontakts als „keine Antwort nötig“ markier
 #: templates/dashboard.html
 msgid "Ticket number"
 msgstr "Ticketnummer"
+
+#: templates/base.html templates/submit.html
+msgid "Privacy policy"
+msgstr "Datenschutzerklärung"
