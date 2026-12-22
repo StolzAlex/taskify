@@ -1364,5 +1364,54 @@ class ReplyPendingTest(unittest.TestCase):
         self.assertNotIn(url % answered, self.staff().get(f'/tickets/{answered}').get_data(as_text=True))
 
 
+class StatTilesTest(unittest.TestCase):
+    """The key figures: fixed order, colour only for "Reply pending" and "Unassigned", a second click lifts the filter."""
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='tiles-staff', email='tiles-staff@example.invalid')
+            staff.set_password('x' * 12)
+            db.session.add(staff)
+            db.session.commit()
+            cls.staff_id = staff.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def page(self, query=''):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        html = client.get('/dashboard?view=all' + query).get_data(as_text=True)
+        strip = html[html.index('data-live-region="stats"'):html.index('class="dash-grid')]
+        # (tone, link) of each tile, in the order of the page
+        return re.findall(r'<a href="([^"]*)"[^>]*>\s*<div data-tone="([a-z]+)"', strip)
+
+    def test_order_and_tones(self):
+        tiles = self.page()
+        self.assertEqual([tone for _href, tone in tiles], ['reply', 'neutral', 'danger', 'neutral', 'neutral'])
+
+    def test_order_by_link(self):
+        hrefs = [href for href, _tone in self.page()]
+        for href, wanted in zip(hrefs, ('awaiting=1', 'status=open', 'unassigned=1', 'status=in_progress', 'resolved_week=1')):
+            self.assertIn(wanted, href)
+
+    def test_second_click_lifts_the_filter(self):
+        for query, name in (('&awaiting=1', 'awaiting'), ('&status=open', 'status=open'),
+                            ('&unassigned=1', 'unassigned'), ('&status=in_progress', 'status=in_progress'),
+                            ('&resolved_week=1', 'resolved_week')):
+            with self.subTest(filter=name):
+                tiles = self.page(query)
+                self.assertEqual(sum(name in href.replace('&amp;', '&') for href, _t in tiles), 0, name)
+
+    def test_neutral_tone_is_styled(self):
+        css = (Path(__file__).resolve().parent.parent / 'static' / 'style.css').read_text()
+        self.assertRegex(css, r'\.stat-card\[data-tone="neutral"\]\s*\{')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -138,25 +138,12 @@
   </div>
   <div class="col-6 col-md-3">
     <a href="{{ url_for('dashboard', view=view, status=None if status_filter == 'open' else 'open') }}" class="text-decoration-none">
-      <div data-tone="warning" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' and not unassigned_filter and not resolved_week_filter }}">
+      <div data-tone="neutral" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'open' and not unassigned_filter and not resolved_week_filter }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
           <div class="stat-text">
             <span class="stat-value">{{ stats.open }}</span>
             <span class="stat-label">{{ _('Open') }}</span>
-          </div>
-        </div>
-      </div>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a href="{{ url_for('dashboard', view=view, status=None if status_filter == 'in_progress' else 'in_progress') }}" class="text-decoration-none">
-      <div data-tone="primary" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' and not unassigned_filter and not resolved_week_filter }}">
-        <div class="card-body">
-          <span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
-          <div class="stat-text">
-            <span class="stat-value">{{ stats.in_progress }}</span>
-            <span class="stat-label">{{ _('In Progress') }}</span>
           </div>
         </div>
       </div>
@@ -179,8 +166,21 @@
   </div>
   {% endif %}
   <div class="col-6 col-md-3">
+    <a href="{{ url_for('dashboard', view=view, status=None if status_filter == 'in_progress' else 'in_progress') }}" class="text-decoration-none">
+      <div data-tone="neutral" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' and not unassigned_filter and not resolved_week_filter }}">
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.in_progress }}</span>
+            <span class="stat-label">{{ _('In Progress') }}</span>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
     <a href="{{ url_for('dashboard', view=view, resolved_week=None if resolved_week_filter else '1') }}" class="text-decoration-none">
-      <div data-tone="success" class="card stat-card {{ 'is-zero' if not stats.resolved_week }} shadow-sm h-100 {{ 'border-success border-2' if resolved_week_filter }}">
+      <div data-tone="neutral" class="card stat-card {{ 'is-zero' if not stats.resolved_week }} shadow-sm h-100 {{ 'border-primary border-2' if resolved_week_filter }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
           <div class="stat-text">

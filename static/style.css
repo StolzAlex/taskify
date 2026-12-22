@@ -1149,31 +1149,34 @@ body {
 .stat-card[data-tone="primary"] { --tf-accent: var(--tf-progress); }
 .stat-card[data-tone="danger"]  { --tf-accent: var(--tf-alert); }
 .stat-card[data-tone="success"] { --tf-accent: var(--tf-done); }
+/* Colour only where somebody has to act: the plain tiles are grey, their ring is the primary colour */
+.stat-card[data-tone="neutral"] { --tf-accent: var(--bs-primary); }
+.stat-card[data-tone="neutral"] .stat-icon { background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
 
 .stat-card { transition: border-color .15s ease; }
 a:hover > .stat-card { border-color: var(--tf-accent); }
 .stat-card .card-body {
   display: flex;
   align-items: center;
-  gap: .8rem;
-  padding: .7rem .9rem;
+  gap: .65rem;
+  padding: .45rem .8rem;
 }
 .stat-icon {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: .4rem;
   background: color-mix(in srgb, var(--tf-accent) 14%, var(--tf-surface));
   color: var(--tf-accent);
-  font-size: 1.15rem;
+  font-size: 1rem;
 }
 .stat-text { display: flex; flex-direction: column; min-width: 0; }
 .stat-value {
   color: var(--bs-body-color);
-  font-size: 1.5rem;
+  font-size: 1.3rem;
   font-weight: 600;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
