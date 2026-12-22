@@ -226,6 +226,6 @@ Am Ende jeder Seite sehen Mitarbeiter, Manager und Admins die Version der Instal
 
 ## Das Dashboard aktualisiert sich selbst
 
-Das Dashboard prüft einmal pro Minute, ob sich in der aktuellen Ansicht etwas geändert hat (ein neues Ticket, ein geänderter Status, eine neue Nachricht). Neben den Filtern steht „Aktualisiert vor 12 s“; während einer Prüfung dreht sich das kleine Symbol. Hat sich etwas geändert, werden die Liste, die Kennzahlen, die Projektliste und der Aktivitätsfeed ersetzt, ohne die Seite neu zu laden.
+Das Dashboard prüft einmal pro Minute, ob sich in der aktuellen Ansicht etwas geändert hat (ein neues Ticket, ein geänderter Status, eine neue Nachricht). Neben den Filtern füllt sich ein kurzer Balken bis zur nächsten Prüfung (zeigt man darauf, steht dort „Aktualisiert vor 12 s“); während einer Prüfung dreht sich das kleine Symbol. Hat sich etwas geändert, werden die Liste, die Kennzahlen, die Projektliste und der Aktivitätsfeed ersetzt, ohne die Seite neu zu laden.
 
 Solange Sie arbeiten, wird nichts ersetzt: Bei geöffnetem Menü oder Dialog und während Sie in ein Feld tippen, erscheint stattdessen die Leiste „Es gibt Änderungen. Aktualisieren“; die Seite aktualisiert sich von selbst, sobald Sie fertig sind (oder wenn Sie auf **Aktualisieren** klicken). In einem Tab im Hintergrund pausiert sie („Pausiert“) und prüft wieder, wenn Sie zurückkehren. Fehlt die Verbindung oder Ihre Anmeldung, steht dort „Keine Verbindung“; laden Sie die Seite dann neu.

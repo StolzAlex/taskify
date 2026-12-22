@@ -226,6 +226,6 @@ At the bottom of every page, employees, managers and admins see the version of t
 
 ## The dashboard updates itself
 
-The dashboard checks once a minute whether something changed in the current view (a new ticket, a changed status, a new message). Next to the filters it says "Updated 12 s ago"; while a check runs the small arrows turn. If something changed, the list, the figures, the project list and the activity feed are replaced without reloading the page.
+The dashboard checks once a minute whether something changed in the current view (a new ticket, a changed status, a new message). Next to the filters a short bar fills up until the next check (point at it to see "Updated 12 s ago"); while a check runs the small arrows turn. If something changed, the list, the figures, the project list and the activity feed are replaced without reloading the page.
 
 Nothing is replaced while you are working: with a menu or dialog open, or while you type in a field, a bar "There are changes. Refresh" appears instead, and the page updates by itself as soon as you are done (or when you click **Refresh**). In a tab in the background it pauses ("Paused") and checks again when you return. If the connection or your login is gone, it says "No connection"; reload the page then.
