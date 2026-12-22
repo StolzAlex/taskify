@@ -1708,5 +1708,56 @@ class ContactFlagsAlignTest(unittest.TestCase):
         self.assertIn('subject-meta', main)
 
 
+class ContactLabelOnResolvedTest(unittest.TestCase):
+    """"Reply from support" asks the contact to act: it shows on active tickets only, like the key figure."""
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='lab-staff', email='lab-staff@example.invalid')
+            staff.set_password('x' * 12)
+            contact = Contact(name='Lab Contact', email='lab-contact@example.invalid')
+            contact.set_password('x' * 12)
+            db.session.add_all([staff, contact])
+            db.session.commit()
+            cls.ids = []
+            for subject, status in (('Lab active', 'open'), ('Lab resolved', 'resolved'), ('Lab closed', 'closed')):
+                ticket = Ticket(submitter_email=contact.email, subject=subject, body='<p>x</p>', status=status)
+                db.session.add(ticket)
+                db.session.commit()
+                db.session.add(Message(ticket_id=ticket.id, employee_id=staff.id, body='<p>answer</p>',
+                                       is_contact_visible=True, is_contact_reply=False,
+                                       created_at=datetime(2026, 12, 1, 9, 0)))
+                cls.ids.append(ticket.id)
+            db.session.commit()
+            cls.staff_id, cls.contact_id = staff.id, contact.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            for ticket_id in cls.ids:
+                taskify._hard_delete_ticket(ticket_id)
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.delete(db.session.get(Contact, cls.contact_id))
+            db.session.commit()
+
+    def row(self, subject):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(contact_id=self.contact_id)
+        html = client.get('/contact/dashboard?status=all').get_data(as_text=True)
+        at = html.index(subject)
+        return html[html.rindex('<tr', 0, at):html.index('</tr>', at)]
+
+    def test_active_ticket_has_the_label(self):
+        self.assertIn('Reply from support', self.row('Lab active'))
+
+    def test_resolved_ticket_has_no_label(self):
+        self.assertNotIn('Reply from support', self.row('Lab resolved'))
+
+    def test_closed_ticket_has_no_label(self):
+        self.assertNotIn('Reply from support', self.row('Lab closed'))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1603,7 +1603,7 @@ def contact_dashboard():
     ticket_meta = {
         t.id: {
             'reply_count':    t.messages.filter_by(is_contact_visible=True).count(),
-            'awaiting_reply': t.id in awaiting_reply_ids,
+            'awaiting_reply': t.id in awaiting_reply_ids and t.status not in ('resolved', 'closed'),
             'has_attachment': t.id in _att_ids,
         }
         for t in tickets
