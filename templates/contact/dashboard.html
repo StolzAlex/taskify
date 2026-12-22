@@ -177,12 +177,34 @@
             {% set meta = ticket_meta[ticket.id] %}
             <tr>
               <td class="col-subject">
-                <div class="subject-line">
-                  <a href="{{ url_for('ticket_status', token=ticket.token) }}"
-                     class="ticket-subject text-decoration-none fw-semibold {{ 'text-muted' if ticket.status in ('resolved', 'closed') }}"
-                     title="{{ ticket.subject }}">
-                    {{ ticket.subject }}
-                  </a>
+                <div class="subject-row">
+                  <div class="subject-main">
+                    <div class="subject-line">
+                      <a href="{{ url_for('ticket_status', token=ticket.token) }}"
+                         class="ticket-subject text-decoration-none fw-semibold {{ 'text-muted' if ticket.status in ('resolved', 'closed') }}"
+                         title="{{ ticket.subject }}">
+                        {{ ticket.subject }}
+                      </a>
+                    </div>
+                    <div class="subject-meta small text-muted">
+                      <span class="subject-id" title="{{ _('Ticket number') }}">#{{ ticket.id }}</span>
+                      {% if ticket.project %}
+                      <a href="{{ url_for('contact_dashboard', view='projects', q=q or None) }}"
+                         class="subject-project text-decoration-none text-muted" title="{{ ticket.project.name }}">
+                        <i class="bi bi-folder me-1"></i>{{ ticket.project.name }}
+                      </a>
+                      {% endif %}
+                      {% if view == 'projects' and not contact.owns(ticket.submitter_email) %}
+                      {% set _name = submitter_map.get(ticket.submitter_email.lower()) %}
+                      <span class="subject-from" title="{{ _name or ticket.submitter_email }}">
+                        <i class="bi bi-person me-1"></i>{{ _name or ticket.submitter_email }}
+                      </span>
+                      {% endif %}
+                      {% if meta.reply_count %}
+                      <span class="thread-size" title="{{ _('Replies') }}"><i class="bi bi-chat me-1"></i>{{ meta.reply_count }}</span>
+                      {% endif %}
+                    </div>
+                  </div>
                   <span class="subject-flags small text-muted">
                     {% if meta.has_attachment %}
                     <i class="bi bi-paperclip" title="{{ _('Has attachments') }}"></i>
@@ -193,24 +215,6 @@
                     </span>
                     {% endif %}
                   </span>
-                </div>
-                <div class="subject-meta small text-muted">
-                  <span class="subject-id" title="{{ _('Ticket number') }}">#{{ ticket.id }}</span>
-                  {% if ticket.project %}
-                  <a href="{{ url_for('contact_dashboard', view='projects', q=q or None) }}"
-                     class="subject-project text-decoration-none text-muted" title="{{ ticket.project.name }}">
-                    <i class="bi bi-folder me-1"></i>{{ ticket.project.name }}
-                  </a>
-                  {% endif %}
-                  {% if view == 'projects' and not contact.owns(ticket.submitter_email) %}
-                  {% set _name = submitter_map.get(ticket.submitter_email.lower()) %}
-                  <span class="subject-from" title="{{ _name or ticket.submitter_email }}">
-                    <i class="bi bi-person me-1"></i>{{ _name or ticket.submitter_email }}
-                  </span>
-                  {% endif %}
-                  {% if meta.reply_count %}
-                  <span class="thread-size" title="{{ _('Replies') }}"><i class="bi bi-chat me-1"></i>{{ meta.reply_count }}</span>
-                  {% endif %}
                 </div>
               </td>
               <td class="col-status">

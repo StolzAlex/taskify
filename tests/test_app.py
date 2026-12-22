@@ -1648,5 +1648,65 @@ class ContactRowsTest(unittest.TestCase):
         self.assertNotIn('rows-other@example.invalid', html)
 
 
+class FlashGroupingTest(unittest.TestCase):
+    """Messages of one request come in one box per kind: errors first, then warnings, success, info.
+    Equal messages appear once; several messages of a kind are a list."""
+
+    def page(self, flashes):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session['_flashes'] = flashes
+        return client.get('/login').get_data(as_text=True)
+
+    def boxes(self, html):
+        return re.findall(r'<div class="alert alert-(\w+)[^"]*"[^>]*>(.*?)</div>', html, re.S)
+
+    def test_one_box_per_kind_in_fixed_order(self):
+        html = self.page([('info', 'Info A'), ('success', 'Success A'), ('danger', 'Danger A'),
+                          ('info', 'Info B'), ('warning', 'Warning A'), ('success', 'Success B')])
+        self.assertEqual([kind for kind, _ in self.boxes(html)], ['danger', 'warning', 'success', 'info'])
+
+    def test_several_messages_are_a_list(self):
+        html = self.page([('info', 'Mail to a'), ('info', 'Mail to b')])
+        (kind, body), = self.boxes(html)
+        self.assertEqual(re.findall(r'<li>\s*(.*?)\s*</li>', body, re.S), ['Mail to a', 'Mail to b'])
+
+    def test_one_message_stays_plain_text(self):
+        html = self.page([('success', 'Only one')])
+        (kind, body), = self.boxes(html)
+        self.assertIn('Only one', body)
+        self.assertNotIn('<li', body)
+
+    def test_equal_messages_appear_once(self):
+        html = self.page([('info', 'Same'), ('info', 'Same')])
+        (kind, body), = self.boxes(html)
+        self.assertEqual(body.count('Same'), 1)
+        self.assertNotIn('<li', body)
+
+    def test_each_box_can_be_closed(self):
+        html = self.page([('info', 'A'), ('success', 'B')])
+        self.assertEqual(html.count('data-bs-dismiss="alert"'), 2)
+
+
+class ContactFlagsAlignTest(unittest.TestCase):
+    """The "Reply from support" label of the contact list sits in the middle of the row, level with the status."""
+
+    css = (Path(__file__).resolve().parent.parent / 'static' / 'style.css').read_text()
+
+    def test_row_is_a_centred_flex_box(self):
+        found = re.findall(r'^\.ticket-table-contact \.subject-row\s*\{([^}]*)\}', self.css, re.M)
+        self.assertTrue(found)
+        self.assertIn('align-items: center', found[-1])
+        self.assertIn('display: flex', found[-1])
+
+    def test_flags_are_beside_subject_and_meta_not_in_the_first_line(self):
+        template = (Path(__file__).resolve().parent.parent / 'templates' / 'contact' / 'dashboard.html').read_text()
+        row = template[template.index('class="subject-row"'):template.index('col-status')]
+        self.assertLess(row.index('subject-main'), row.index('subject-flags'))
+        main = row[row.index('subject-main'):row.index('subject-flags')]
+        self.assertIn('subject-line', main)
+        self.assertIn('subject-meta', main)
+
+
 if __name__ == '__main__':
     unittest.main()
