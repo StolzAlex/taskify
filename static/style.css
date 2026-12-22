@@ -105,8 +105,8 @@ code { --bs-code-color: var(--bs-secondary-color); }
 .card {
   --bs-card-bg:             var(--tf-surface);
   --bs-card-border-color:   var(--bs-border-color);
-  --bs-card-border-radius:  var(--bs-border-radius-lg);
-  --bs-card-inner-border-radius: calc(var(--bs-border-radius-lg) - 1px);
+  --bs-card-border-radius:  .3rem;
+  --bs-card-inner-border-radius: calc(.3rem - 1px);
   --bs-card-cap-bg:         transparent;
   --bs-card-cap-padding-y:  .75rem;
 }
@@ -1559,6 +1559,8 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
    The subject, below it small the number, project, submitter, comments and eye;
    on the right status, assignee and age. */
 .ticket-list { container-type: inline-size; }
+.ticket-table-staff .subject-row { display: flex; align-items: center; gap: .75rem; }
+.ticket-table-staff .subject-main { flex: 1 1 auto; min-width: 0; }
 .ticket-table-staff .subject-line { display: flex; align-items: baseline; gap: .75rem; }
 .ticket-table-staff .ticket-subject { min-width: 0; }
 .ticket-table-staff .subject-flags { display: flex; align-items: center; gap: .6rem; margin-left: auto; white-space: nowrap; }

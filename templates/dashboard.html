@@ -384,11 +384,33 @@
               {% set sender_name = cust.name if cust else emp.username if emp else ticket.submitter_email %}
               {% set sender_icon = 'person' if cust or emp else 'envelope' %}
               <td class="col-subject">
-                <div class="subject-line">
-                  <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}"
-                     class="ticket-subject text-decoration-none fw-semibold" title="{{ ticket.subject }}">
-                    {{ ticket.subject }}
-                  </a>
+                <div class="subject-row">
+                  <div class="subject-main">
+                    <div class="subject-line">
+                      <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}"
+                         class="ticket-subject text-decoration-none fw-semibold" title="{{ ticket.subject }}">
+                        {{ ticket.subject }}
+                      </a>
+                    </div>
+                    {# the second line: number, project, submitter, comments, eye #}
+                    <div class="subject-meta small text-muted">
+                      <span class="subject-id" title="{{ _('Ticket number') }}">#{{ ticket.id }}</span>
+                      {% if ticket.project and not project_filter %}
+                      <a href="{{ url_for('dashboard', view=view, project=ticket.project.name) }}"
+                         class="subject-project text-decoration-none text-muted" title="{{ ticket.project.name }}"><i class="bi bi-folder me-1"></i>{{ ticket.project.name }}</a>
+                      {% endif %}
+                      <span class="subject-from" title="{{ ticket.submitter_email }}"><i class="bi bi-{{ sender_icon }} me-1"></i>{{ sender_name }}</span>
+                      {% if entries > 1 %}
+                      <span class="thread-size" data-bs-toggle="tooltip"
+                            data-bs-title="{{ _('Entries in the thread: %(n)d (contact: %(c)d, team: %(t)d)', n=entries, c=from_contact, t=entries - from_contact) }}">
+                        <i class="bi bi-chat"></i> {{ entries }}
+                      </span>
+                      {% endif %}
+                      {% if ticket.id in watched_ids %}
+                      <i class="bi bi-eye" title="{{ _('Watching') }}"></i>
+                      {% endif %}
+                    </div>
+                  </div>
                   <span class="subject-flags small text-muted">
                     {% if ticket.is_internal %}<i class="bi bi-lock-fill internal-lock me-1" title="{{ _('Internal ticket: contacts neither see it nor get e-mails about it') }}"></i>{% endif %}
                     {% if ticket.status in ('resolved', 'closed') and ticket.satisfaction_rating %}
@@ -412,24 +434,6 @@
                     <i class="bi bi-paperclip" title="{{ _('Has attachments') }}"></i>
                     {% endif %}
                   </span>
-                </div>
-                {# the second line: number, project, submitter, comments, eye #}
-                <div class="subject-meta small text-muted">
-                  <span class="subject-id" title="{{ _('Ticket number') }}">#{{ ticket.id }}</span>
-                  {% if ticket.project and not project_filter %}
-                  <a href="{{ url_for('dashboard', view=view, project=ticket.project.name) }}"
-                     class="subject-project text-decoration-none text-muted" title="{{ ticket.project.name }}"><i class="bi bi-folder me-1"></i>{{ ticket.project.name }}</a>
-                  {% endif %}
-                  <span class="subject-from" title="{{ ticket.submitter_email }}"><i class="bi bi-{{ sender_icon }} me-1"></i>{{ sender_name }}</span>
-                  {% if entries > 1 %}
-                  <span class="thread-size" data-bs-toggle="tooltip"
-                        data-bs-title="{{ _('Entries in the thread: %(n)d (contact: %(c)d, team: %(t)d)', n=entries, c=from_contact, t=entries - from_contact) }}">
-                    <i class="bi bi-chat"></i> {{ entries }}
-                  </span>
-                  {% endif %}
-                  {% if ticket.id in watched_ids %}
-                  <i class="bi bi-eye" title="{{ _('Watching') }}"></i>
-                  {% endif %}
                 </div>
               </td>
               <td class="col-status">
