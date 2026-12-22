@@ -3018,3 +3018,7 @@ msgstr ""
 #: templates/ticket.html
 msgid "Mark the contact's last message as needing no answer?"
 msgstr ""
+
+#: templates/dashboard.html
+msgid "Ticket number"
+msgstr ""

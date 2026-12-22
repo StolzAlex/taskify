@@ -1364,5 +1364,211 @@ class ReplyPendingTest(unittest.TestCase):
         self.assertNotIn(url % answered, self.staff().get(f'/tickets/{answered}').get_data(as_text=True))
 
 
+class StatTilesTest(unittest.TestCase):
+    """The key figures: fixed order, colour only for "Reply pending" and "Unassigned", a second click lifts the filter."""
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='tiles-staff', email='tiles-staff@example.invalid')
+            staff.set_password('x' * 12)
+            db.session.add(staff)
+            db.session.commit()
+            cls.staff_id = staff.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def page(self, query=''):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        html = client.get('/dashboard?view=all' + query).get_data(as_text=True)
+        strip = html[html.index('data-live-region="stats"'):html.index('class="dash-grid')]
+        # (tone, link) of each tile, in the order of the page
+        return re.findall(r'<a href="([^"]*)"[^>]*>\s*<div data-tone="([a-z]+)"', strip)
+
+    def test_order_and_tones(self):
+        tiles = self.page()
+        self.assertEqual([tone for _href, tone in tiles], ['reply', 'neutral', 'danger', 'neutral', 'neutral'])
+
+    def test_order_by_link(self):
+        hrefs = [href for href, _tone in self.page()]
+        for href, wanted in zip(hrefs, ('awaiting=1', 'status=open', 'unassigned=1', 'status=in_progress', 'resolved_week=1')):
+            self.assertIn(wanted, href)
+
+    def test_second_click_lifts_the_filter(self):
+        for query, name in (('&awaiting=1', 'awaiting'), ('&status=open', 'status=open'),
+                            ('&unassigned=1', 'unassigned'), ('&status=in_progress', 'status=in_progress'),
+                            ('&resolved_week=1', 'resolved_week')):
+            with self.subTest(filter=name):
+                tiles = self.page(query)
+                self.assertEqual(sum(name in href.replace('&amp;', '&') for href, _t in tiles), 0, name)
+
+    def test_neutral_tone_is_styled(self):
+        css = (Path(__file__).resolve().parent.parent / 'static' / 'style.css').read_text()
+        self.assertRegex(css, r'\.stat-card\[data-tone="neutral"\]\s*\{')
+
+
+class DashboardHeatmapLinkTest(unittest.TestCase):
+    """"Show activity heatmap" above the dashboard is plain text; "New ticket" stays the one filled button."""
+
+    root = Path(__file__).resolve().parent.parent
+    css = (root / 'static' / 'style.css').read_text()
+    page = (root / 'templates' / 'dashboard.html').read_text()
+
+    def rule(self, selector):
+        found = re.findall(r'^' + re.escape(selector) + r'\s*\{([^}]*)\}', self.css, re.M)
+        self.assertTrue(found, selector)
+        return found[-1]
+
+    def test_new_ticket_is_the_only_filled_button(self):
+        actions = self.page[self.page.index('page-actions'):self.page.index('</div>\n</div>', self.page.index('page-actions'))]
+        self.assertEqual(actions.count('btn-primary'), 1)
+        self.assertIn('url_for(\'submit\')', actions)
+
+    def test_heatmap_button_is_plain_text(self):
+        rule = self.rule('.page-actions .heatmap-toggle')
+        self.assertIn('background: transparent', rule)
+        self.assertRegex(rule, r'border:\s*(0|none)')
+
+    def test_ai_button_keeps_its_look(self):
+        # the AI buttons are one family: the dashboard does not restyle its own
+        self.assertNotIn('.page-actions .btn.btn-ai', self.css)
+
+
+class DashboardRowsTest(unittest.TestCase):
+    """A ticket of the staff list: the subject, below it small number, project, submitter, comments and eye;
+    status, assignee and age on the right."""
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='rows-staff', email='rows-staff@example.invalid')
+            staff.set_password('x' * 12)
+            project = Project(name='Rows Project')
+            db.session.add_all([staff, project])
+            db.session.commit()
+            ticket = Ticket(submitter_email='rows@example.invalid', subject='Rowtest subject', body='<p>x</p>',
+                            project_id=project.id)
+            db.session.add(ticket)
+            db.session.commit()
+            for n in range(3):
+                db.session.add(Message(ticket_id=ticket.id, employee_id=None, body='<p>m</p>',
+                                       is_contact_reply=True, created_at=datetime(2026, 12, 1, 9, n)))
+            db.session.add(TicketWatch(ticket_id=ticket.id, employee_id=staff.id))
+            db.session.commit()
+            cls.staff_id, cls.project_id, cls.ticket_id = staff.id, project.id, ticket.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            taskify._hard_delete_ticket(cls.ticket_id)
+            db.session.delete(db.session.get(Project, cls.project_id))
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def html(self, query=''):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        return client.get('/dashboard?view=all&status=all' + query).get_data(as_text=True)
+
+    def row(self, query=''):
+        html = self.html(query)
+        at = html.index('Rowtest subject')
+        return html[html.rindex('<tr', 0, at):html.index('</tr>', at)]
+
+    def test_columns_are_subject_status_assignee_age(self):
+        html = self.html()
+        head = html[html.index('<thead'):html.index('</thead>')]
+        titles = [re.sub(r'<[^>]+>|\s+', ' ', t).strip() for t in re.findall(r'<th[^>]*>(.*?)</th>', head, re.S)]
+        self.assertEqual(titles, ['Subject', 'Status', 'Assignee', 'Age'])
+
+    def test_row_has_no_columns_for_number_project_or_submitter(self):
+        row = self.row()
+        for name in ('col-id', 'col-project', 'col-submitter'):
+            self.assertNotIn(name, row)
+
+    def test_meta_line_holds_number_project_submitter_comments_and_eye(self):
+        row = self.row()
+        meta = row[row.index('subject-meta'):]
+        meta = meta[:meta.index('</td>')]
+        self.assertIn(f'#{self.ticket_id}', meta)
+        self.assertLess(meta.index(f'#{self.ticket_id}'), meta.index('Rows Project'))
+        self.assertLess(meta.index('Rows Project'), meta.index('rows@example.invalid'))
+        self.assertLess(meta.index('rows@example.invalid'), meta.index('thread-size'))
+        self.assertLess(meta.index('thread-size'), meta.index('bi-eye'))
+
+    def test_subject_line_keeps_only_the_marks(self):
+        row = self.row()
+        flags = row[row.index('subject-flags'):row.index('subject-meta')]
+        self.assertNotIn('thread-size', flags)
+        self.assertNotIn('bi-eye', flags)
+
+    def test_project_is_left_out_while_one_project_is_chosen(self):
+        row = self.row('&project=Rows Project')
+        meta = row[row.index('subject-meta'):]
+        self.assertNotIn('Rows Project', meta[:meta.index('</td>')])
+
+
+class MetaLineTest(unittest.TestCase):
+    """The small line below a subject stays one line however long project or submitter are: they are cut and
+    their full text is in the tooltip."""
+
+    root = Path(__file__).resolve().parent.parent
+    css = (root / 'static' / 'style.css').read_text()
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='meta-staff', email='meta-staff@example.invalid')
+            staff.set_password('x' * 12)
+            project = Project(name='Meta Project With A Rather Long Name')
+            db.session.add_all([staff, project])
+            db.session.commit()
+            ticket = Ticket(submitter_email='meta@example.invalid', subject='Metatest subject', body='<p>x</p>',
+                            project_id=project.id)
+            db.session.add(ticket)
+            db.session.commit()
+            cls.staff_id, cls.project_id, cls.ticket_id = staff.id, project.id, ticket.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            taskify._hard_delete_ticket(cls.ticket_id)
+            db.session.delete(db.session.get(Project, cls.project_id))
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def rule(self, selector):
+        found = re.findall(r'^' + re.escape(selector) + r'\s*\{([^}]*)\}', self.css, re.M)
+        self.assertTrue(found, selector)
+        return found[-1]
+
+    def test_line_does_not_wrap(self):
+        self.assertIn('flex-wrap: nowrap', self.rule('.ticket-table-staff .subject-meta'))
+
+    def test_long_parts_are_cut_with_dots(self):
+        rule = self.rule('.ticket-table-staff :is(.subject-project, .subject-from)')
+        for declaration in ('text-overflow: ellipsis', 'white-space: nowrap', 'min-width: 0', 'overflow: hidden'):
+            self.assertIn(declaration, rule)
+
+    def test_number_comments_and_eye_keep_their_place(self):
+        self.assertIn('flex-shrink: 0', self.rule('.ticket-table-staff :is(.subject-id, .thread-size, .bi-eye)'))
+
+    def test_project_tooltip_is_its_full_name(self):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        html = client.get('/dashboard?view=all&status=all').get_data(as_text=True)
+        meta = html[html.index('Metatest subject'):]
+        meta = meta[meta.index('subject-meta'):meta.index('</td>')]
+        self.assertRegex(meta, r'class="subject-project[^"]*"\s+title="Meta Project With A Rather Long Name"')
+
+
 if __name__ == '__main__':
     unittest.main()

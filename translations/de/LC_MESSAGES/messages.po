@@ -2889,3 +2889,7 @@ msgstr "Die Nachricht des Kontakts hat dieses Ticket nur wieder geöffnet. Als �
 #: templates/ticket.html
 msgid "Mark the contact's last message as needing no answer?"
 msgstr "Die letzte Nachricht des Kontakts als „keine Antwort nötig“ markieren?"
+
+#: templates/dashboard.html
+msgid "Ticket number"
+msgstr "Ticketnummer"

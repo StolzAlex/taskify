@@ -1149,31 +1149,34 @@ body {
 .stat-card[data-tone="primary"] { --tf-accent: var(--tf-progress); }
 .stat-card[data-tone="danger"]  { --tf-accent: var(--tf-alert); }
 .stat-card[data-tone="success"] { --tf-accent: var(--tf-done); }
+/* Colour only where somebody has to act: the plain tiles are grey, their ring is the primary colour */
+.stat-card[data-tone="neutral"] { --tf-accent: var(--bs-primary); }
+.stat-card[data-tone="neutral"] .stat-icon { background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
 
 .stat-card { transition: border-color .15s ease; }
 a:hover > .stat-card { border-color: var(--tf-accent); }
 .stat-card .card-body {
   display: flex;
   align-items: center;
-  gap: .8rem;
-  padding: .7rem .9rem;
+  gap: .65rem;
+  padding: .45rem .8rem;
 }
 .stat-icon {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: .4rem;
   background: color-mix(in srgb, var(--tf-accent) 14%, var(--tf-surface));
   color: var(--tf-accent);
-  font-size: 1.15rem;
+  font-size: 1rem;
 }
 .stat-text { display: flex; flex-direction: column; min-width: 0; }
 .stat-value {
   color: var(--bs-body-color);
-  font-size: 1.5rem;
+  font-size: 1.3rem;
   font-weight: 600;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
@@ -1553,18 +1556,22 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
 .ticket-main .card > .card-header > div:first-child { flex: 1 1 18rem; }
 
 /* ── Staff ticket list ─────────────────────────────────────────────────────────
-   Wide: one line per ticket in fixed columns. Narrow (beside the activity feed,
-   on phones): subject, and below it submitter and project. */
+   The subject, below it small the number, project, submitter, comments and eye;
+   on the right status, assignee and age. */
 .ticket-list { container-type: inline-size; }
 .ticket-table-staff .subject-line { display: flex; align-items: baseline; gap: .75rem; }
 .ticket-table-staff .ticket-subject { min-width: 0; }
 .ticket-table-staff .subject-flags { display: flex; align-items: center; gap: .6rem; margin-left: auto; white-space: nowrap; }
 .ticket-table-staff .subject-flags .rating { margin-top: 0; }
 .ticket-table-staff .reply-pending { color: var(--tf-open); font-size: 1rem; }
-.ticket-table-staff .subject-meta { display: flex; flex-wrap: wrap; column-gap: .85rem; margin-top: .1rem; }
-.ticket-table-staff .subject-from { overflow-wrap: anywhere; }
+/* One line, however long project or submitter are: they are cut with dots (the tooltip has the full text) */
+.ticket-table-staff .subject-meta { display: flex; flex-wrap: nowrap; align-items: center; column-gap: .85rem; margin-top: .1rem; }
+.ticket-table-staff :is(.subject-project, .subject-from) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-table-staff .subject-project { max-width: 14rem; }
+.ticket-table-staff .subject-from { max-width: 20rem; }
+.ticket-table-staff :is(.subject-id, .thread-size, .bi-eye) { flex-shrink: 0; }
+.ticket-table-staff .subject-id { font-variant-numeric: tabular-nums; }
 .ticket-table-staff .subject-project .bi-folder { display: inline-block; }
-.ticket-table-staff :is(.col-project, .col-submitter) { display: none; color: var(--bs-secondary-color); }
 .ticket-table-staff .assign-toggle { color: var(--bs-body-color); }
 /* status: a coloured dot and the word, no filled area */
 .ticket-table-staff td .badge.status-toggle { padding: 0; background: transparent !important; color: var(--bs-body-color) !important; }
@@ -1586,13 +1593,16 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
   .ticket-table-staff th, .ticket-table-staff td:not(.col-subject) { white-space: nowrap; }
   @container (min-width: 900px) {
     .ticket-table-staff :is(th, td) { padding-inline: .5rem; }
-    .ticket-table-staff :is(.col-project, .col-submitter) { display: table-cell; max-width: 11.5rem; overflow: hidden; text-overflow: ellipsis; }
-    .ticket-table-staff .col-project { max-width: 8rem; }
-    .ticket-table-staff .subject-meta { display: none; }
   }
 }
+/* On phones: the subject with its small line, below it status, assignee and age */
 @media (max-width: 767.98px) {
-  .ticket-table-staff.table > tbody > tr > td:is(.col-project, .col-submitter) { display: none; }
+  .ticket-table-staff tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "subject subject  subject"
+      "status  assignee age";
+  }
 }
 
 /* ── Recent activity on the dashboard: one line per entry ──────────────────── */
@@ -1654,3 +1664,14 @@ tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 .live-fill { display: block; height: 100%; width: 0; background: var(--bs-secondary-color); transition: width 1s linear; }
 @media (prefers-reduced-motion: reduce) { .live-fill { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .live-spin { animation: none; } }
+
+/* ── Dashboard actions: the heatmap link is plain text, "New ticket" is the one filled button ── */
+
+.page-actions .heatmap-toggle {
+  background: transparent;
+  border: 0;
+  padding: .35rem .5rem !important;
+  color: var(--bs-secondary-color) !important;
+  text-decoration: none;
+}
+.page-actions .heatmap-toggle:hover { background: transparent; color: var(--bs-body-color) !important; text-decoration: underline; }

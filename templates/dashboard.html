@@ -138,25 +138,12 @@
   </div>
   <div class="col-6 col-md-3">
     <a href="{{ url_for('dashboard', view=view, status=None if status_filter == 'open' else 'open') }}" class="text-decoration-none">
-      <div data-tone="warning" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-warning border-2' if status_filter == 'open' and not unassigned_filter and not resolved_week_filter }}">
+      <div data-tone="neutral" class="card stat-card {{ 'is-zero' if not stats.open }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'open' and not unassigned_filter and not resolved_week_filter }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
           <div class="stat-text">
             <span class="stat-value">{{ stats.open }}</span>
             <span class="stat-label">{{ _('Open') }}</span>
-          </div>
-        </div>
-      </div>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a href="{{ url_for('dashboard', view=view, status=None if status_filter == 'in_progress' else 'in_progress') }}" class="text-decoration-none">
-      <div data-tone="primary" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' and not unassigned_filter and not resolved_week_filter }}">
-        <div class="card-body">
-          <span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
-          <div class="stat-text">
-            <span class="stat-value">{{ stats.in_progress }}</span>
-            <span class="stat-label">{{ _('In Progress') }}</span>
           </div>
         </div>
       </div>
@@ -179,8 +166,21 @@
   </div>
   {% endif %}
   <div class="col-6 col-md-3">
+    <a href="{{ url_for('dashboard', view=view, status=None if status_filter == 'in_progress' else 'in_progress') }}" class="text-decoration-none">
+      <div data-tone="neutral" class="card stat-card {{ 'is-zero' if not stats.in_progress }} shadow-sm h-100 {{ 'border-primary border-2' if status_filter == 'in_progress' and not unassigned_filter and not resolved_week_filter }}">
+        <div class="card-body">
+          <span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+          <div class="stat-text">
+            <span class="stat-value">{{ stats.in_progress }}</span>
+            <span class="stat-label">{{ _('In Progress') }}</span>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
     <a href="{{ url_for('dashboard', view=view, resolved_week=None if resolved_week_filter else '1') }}" class="text-decoration-none">
-      <div data-tone="success" class="card stat-card {{ 'is-zero' if not stats.resolved_week }} shadow-sm h-100 {{ 'border-success border-2' if resolved_week_filter }}">
+      <div data-tone="neutral" class="card stat-card {{ 'is-zero' if not stats.resolved_week }} shadow-sm h-100 {{ 'border-primary border-2' if resolved_week_filter }}">
         <div class="card-body">
           <span class="stat-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
           <div class="stat-text">
@@ -365,16 +365,11 @@
 
       <div data-live-region="tickets">
       {% if tickets %}
-      {# the same columns whatever is filtered, as long as there are projects at all #}
-      {% set show_project = projects|length > 0 %}
       <div class="table-responsive ticket-list">
         <table class="table table-hover table-sm align-middle mb-0 ticket-table ticket-table-staff">
           <thead class="table-light">
             <tr>
-              <th class="text-center w-3rem">#</th>
               <th>{{ _('Subject') }}</th>
-              {% if show_project %}<th class="col-project">{{ _('Project') }}</th>{% endif %}
-              <th class="col-submitter">{{ _('Submitter') }}</th>
               <th>{{ _('Status') }}</th>
               <th>{{ _('Assignee') }}</th>
               <th class="text-nowrap text-end pe-3">{{ _('Age') }}</th>
@@ -383,7 +378,6 @@
           <tbody>
             {% for ticket in tickets %}
             <tr{% if ticket.is_internal %} class="ticket-internal"{% endif %}>
-              <td class="col-id text-muted small text-center">{{ ticket.id }}</td>
               {% set entries, from_contact = thread_sizes[ticket.id] %}
               {% set cust = contact_map.get(ticket.submitter_email.lower()) %}
               {% set emp = employee_map.get(ticket.submitter_email.lower()) %}
@@ -408,9 +402,6 @@
                       <i class="bi bi-reply-fill"></i><span class="visually-hidden">{{ _('Reply pending') }}</span>
                     </span>
                     {% endif %}
-                    {% if ticket.id in watched_ids %}
-                    <i class="bi bi-eye" title="{{ _('Watching') }}"></i>
-                    {% endif %}
                     {% if ticket.github_pr_url %}
                     {% set gh_ref = github_ref_label(ticket.github_pr_url) %}
                     <a href="{{ ticket.github_pr_url }}" target="_blank" rel="noopener" class="github-flag text-reset"
@@ -420,33 +411,26 @@
                     {% if ticket.id in has_attachment_ids %}
                     <i class="bi bi-paperclip" title="{{ _('Has attachments') }}"></i>
                     {% endif %}
-                    {% if entries > 1 %}
-                    <span class="thread-size" data-bs-toggle="tooltip"
-                          data-bs-title="{{ _('Entries in the thread: %(n)d (contact: %(c)d, team: %(t)d)', n=entries, c=from_contact, t=entries - from_contact) }}">
-                      <i class="bi bi-chat"></i> {{ entries }}
-                    </span>
-                    {% endif %}
                   </span>
                 </div>
-                {# the second line of a narrow list; a wide one has columns for this #}
+                {# the second line: number, project, submitter, comments, eye #}
                 <div class="subject-meta small text-muted">
-                  <span class="subject-from" title="{{ ticket.submitter_email }}"><i class="bi bi-{{ sender_icon }} me-1"></i>{{ sender_name }}</span>
+                  <span class="subject-id" title="{{ _('Ticket number') }}">#{{ ticket.id }}</span>
                   {% if ticket.project and not project_filter %}
                   <a href="{{ url_for('dashboard', view=view, project=ticket.project.name) }}"
-                     class="subject-project text-decoration-none text-muted" title="{{ _('Project') }}"><i class="bi bi-folder me-1"></i>{{ ticket.project.name }}</a>
+                     class="subject-project text-decoration-none text-muted" title="{{ ticket.project.name }}"><i class="bi bi-folder me-1"></i>{{ ticket.project.name }}</a>
+                  {% endif %}
+                  <span class="subject-from" title="{{ ticket.submitter_email }}"><i class="bi bi-{{ sender_icon }} me-1"></i>{{ sender_name }}</span>
+                  {% if entries > 1 %}
+                  <span class="thread-size" data-bs-toggle="tooltip"
+                        data-bs-title="{{ _('Entries in the thread: %(n)d (contact: %(c)d, team: %(t)d)', n=entries, c=from_contact, t=entries - from_contact) }}">
+                    <i class="bi bi-chat"></i> {{ entries }}
+                  </span>
+                  {% endif %}
+                  {% if ticket.id in watched_ids %}
+                  <i class="bi bi-eye" title="{{ _('Watching') }}"></i>
                   {% endif %}
                 </div>
-              </td>
-              {% if show_project %}
-              <td class="col-project small">
-                {% if ticket.project %}
-                <a href="{{ url_for('dashboard', view=view, project=ticket.project.name) }}"
-                   class="text-decoration-none text-muted" title="{{ ticket.project.name }}">{{ ticket.project.name }}</a>
-                {% endif %}
-              </td>
-              {% endif %}
-              <td class="col-submitter small" title="{{ ticket.submitter_email }}">
-                <i class="bi bi-{{ sender_icon }} me-1"></i>{{ sender_name }}
               </td>
               <td class="col-status">
                 <form method="post" class="dropdown mb-0 status-change"
