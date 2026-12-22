@@ -30,6 +30,12 @@ Klicken Sie auf das Stift-Symbol in der Zeile eines Kontakts, um Name, E-Mail, P
 
 Klicken Sie auf **Deaktivieren**, um eine Anmeldung zu verhindern, ohne den Kontakt oder seine Tickets zu löschen. Klicken Sie auf **Aktivieren**, um den Zugang wiederherzustellen.
 
+### Kontakt löschen
+
+Das Papierkorb-Symbol öffnet einen Dialog. Standardmäßig wird der Kontakt gelöscht, und sein Name und seine E-Mail-Adressen werden aus seinen Tickets und Antworten entfernt (die Tickets bleiben und zeigen einen Platzhalter wie `deleted-12@invalid`). Mit **Auch die Tickets dieses Kontakts löschen** werden zusätzlich die Tickets mit ihren Nachrichten und Anhängen gelöscht. Das lässt sich nicht rückgängig machen.
+
+Namen und Adressen, die jemand in Betreff oder Text eines Tickets geschrieben hat, werden nicht automatisch gefunden. Backups behalten die Daten, bis sie ablaufen (siehe Admin-Handbuch).
+
 ---
 
 ## 2. Projekte der Kontakte

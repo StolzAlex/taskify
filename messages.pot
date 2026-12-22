@@ -3026,3 +3026,19 @@ msgstr ""
 #: templates/base.html templates/submit.html
 msgid "Privacy policy"
 msgstr ""
+
+#: templates/manager/contacts.html
+msgid "Their name and address are removed from their tickets and replies; the tickets stay."
+msgstr ""
+
+#: templates/manager/contacts.html
+msgid "Also delete their tickets"
+msgstr ""
+
+#: templates/manager/contacts.html
+msgid "Names and addresses written into a text are not changed. Backups keep the data until they expire."
+msgstr ""
+
+#: templates/manager/contacts.html
+msgid "Delete contact?"
+msgstr ""

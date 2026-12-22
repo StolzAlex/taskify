@@ -49,7 +49,7 @@ app, db = taskify.app, taskify.db
 
 from flask import template_rendered                      # noqa: E402
 from flask_mail import email_dispatched                  # noqa: E402
-from models import (Assignment, Attachment, Contact, Employee, InlineImage, Message, Project, Ticket,  # noqa: E402
+from models import (Assignment, Attachment, Contact, ContactEmail, Employee, InlineImage, Message, Project, Ticket,  # noqa: E402
                     TicketEvent, TicketWatch)
 
 
@@ -1844,6 +1844,203 @@ class StaffFlagsAlignTest(unittest.TestCase):
         template = (self.root / 'templates' / 'dashboard.html').read_text()
         row = template[template.index('class="subject-row"'):template.index('col-status')]
         self.assertGreater(row.index('reply-pending'), row.index('subject-flags'))
+
+
+class ContactDeleteTest(unittest.TestCase):
+    """Deleting a contact anonymises their address and name in tickets and messages, or deletes their tickets.
+    Other contacts are not touched."""
+
+    def setUp(self):
+        with app.app_context():
+            suffix = uuid.uuid4().hex[:8]
+            self.suffix = suffix
+            manager = Employee(username=f'del-mgr-{suffix}', email=f'del-mgr-{suffix}@example.invalid', is_manager=True)
+            manager.set_password('x' * 12)
+            gone = Contact(name=f'Gone Person {suffix}', email=f'gone-{suffix}@example.invalid')
+            gone.set_password('x' * 12)
+            gone.other_emails = [ContactEmail(email=f'gone-private-{suffix}@example.invalid')]
+            stay = Contact(name=f'Stay Person {suffix}', email=f'gone-{suffix}x@example.invalid')   # a similar address
+            stay.set_password('x' * 12)
+            db.session.add_all([manager, gone, stay])
+            db.session.commit()
+            self.manager_id, self.gone_id, self.stay_id = manager.id, gone.id, stay.id
+            self.main, self.private, self.stay_mail = gone.email, f'gone-private-{suffix}@example.invalid', stay.email
+            self.tickets = {}
+            for key, email in (('main', self.main), ('private', self.private), ('stay', self.stay_mail)):
+                ticket = Ticket(submitter_email=email, subject=f'Ticket {key} {suffix}', body='<p>text</p>')
+                db.session.add(ticket)
+                db.session.commit()
+                self.tickets[key] = ticket.id
+            for key, email, name in (('main', self.main, f'Gone Person {suffix}'),
+                                     ('stay', self.stay_mail, f'Stay Person {suffix}')):
+                db.session.add(Message(ticket_id=self.tickets[key], body='<p>reply</p>', is_contact_reply=True,
+                                       sender_email=email, author_name=name))
+            db.session.commit()
+
+    def tearDown(self):
+        with app.app_context():
+            for ticket_id in self.tickets.values():
+                if db.session.get(Ticket, ticket_id):
+                    taskify._hard_delete_ticket(ticket_id)
+            for model, ident in ((Employee, self.manager_id), (Contact, self.gone_id), (Contact, self.stay_id)):
+                obj = db.session.get(model, ident)
+                if obj:
+                    db.session.delete(obj)
+            db.session.commit()
+
+    def client(self):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.manager_id), _fresh=True)
+        return client
+
+    def delete(self, **form):
+        return self.client().post(f'/manager/contacts/{self.gone_id}/delete', data=form)
+
+    def occurrences(self, text):
+        """Every text column of every table that holds the text."""
+        found = []
+        with app.app_context():
+            for table in db.metadata.tables.values():
+                for column in table.columns:
+                    if isinstance(column.type, (db.String, db.Text)) or column.type.__class__.__name__ == 'LongText':
+                        count = db.session.execute(
+                            db.select(db.func.count()).select_from(table).where(db.func.lower(column).like(f'%{text.lower()}%'))
+                        ).scalar()
+                        if count:
+                            found.append(f'{table.name}.{column.name}')
+        return found
+
+    def test_default_keeps_tickets_and_removes_the_person(self):
+        self.assertEqual(self.delete().status_code, 302)
+        for needle in (self.main, self.private, f'Gone Person {self.suffix}'):
+            self.assertEqual(self.occurrences(needle), [], needle)
+        with app.app_context():
+            self.assertIsNone(db.session.get(Contact, self.gone_id))
+            for key in ('main', 'private'):
+                ticket = db.session.get(Ticket, self.tickets[key])
+                self.assertIsNotNone(ticket)
+                self.assertEqual(ticket.submitter_email, f'deleted-{self.gone_id}@invalid')
+                self.assertEqual(ticket.body, '<p>text</p>')
+            message = Message.query.filter_by(ticket_id=self.tickets['main']).one()
+            self.assertEqual(message.sender_email, f'deleted-{self.gone_id}@invalid')
+            self.assertEqual(message.author_name, 'Deleted contact')
+
+    def test_other_contacts_are_not_touched(self):
+        self.delete()
+        with app.app_context():
+            self.assertEqual(db.session.get(Ticket, self.tickets['stay']).submitter_email, self.stay_mail)
+            message = Message.query.filter_by(ticket_id=self.tickets['stay']).one()
+            self.assertEqual((message.sender_email, message.author_name), (self.stay_mail, f'Stay Person {self.suffix}'))
+            self.assertIsNotNone(db.session.get(Contact, self.stay_id))
+
+    def test_option_deletes_their_tickets(self):
+        self.delete(delete_tickets='1')
+        with app.app_context():
+            self.assertIsNone(db.session.get(Ticket, self.tickets['main']))
+            self.assertIsNone(db.session.get(Ticket, self.tickets['private']))
+            self.assertIsNotNone(db.session.get(Ticket, self.tickets['stay']))
+            self.assertEqual(Message.query.filter_by(ticket_id=self.tickets['main']).count(), 0)
+        self.assertEqual(self.occurrences(self.main), [])
+
+    def test_anonymised_address_does_not_lead_to_a_new_contact(self):
+        self.delete()
+        with app.app_context():
+            again = Contact(name='Again', email=self.main)
+            again.set_password('x' * 12)
+            db.session.add(again)
+            db.session.commit()
+            try:
+                self.assertFalse(again.owns(db.session.get(Ticket, self.tickets['main']).submitter_email))
+            finally:
+                db.session.delete(again)
+                db.session.commit()
+
+    def test_bulk_delete_anonymises_too(self):
+        with app.app_context():
+            admin = Employee(username=f'del-adm-{self.suffix}', email=f'del-adm-{self.suffix}@example.invalid', is_admin=True)
+            admin.set_password('x' * 12)
+            db.session.add(admin)
+            db.session.commit()
+            admin_id = admin.id
+        try:
+            client = app.test_client()
+            with client.session_transaction() as session:
+                session.update(_user_id=str(admin_id), _fresh=True)
+            client.post('/admin/contacts/delete-bulk', data={'ids': [str(self.gone_id)]})
+            self.assertEqual(self.occurrences(self.main), [])
+            with app.app_context():
+                self.assertIsNotNone(db.session.get(Ticket, self.tickets['main']))
+        finally:
+            with app.app_context():
+                db.session.delete(db.session.get(Employee, admin_id))
+                db.session.commit()
+
+    def test_non_manager_may_not_delete(self):
+        with app.app_context():
+            plain = Employee(username=f'del-plain-{self.suffix}', email=f'del-plain-{self.suffix}@example.invalid')
+            plain.set_password('x' * 12)
+            db.session.add(plain)
+            db.session.commit()
+            plain_id = plain.id
+        try:
+            client = app.test_client()
+            with client.session_transaction() as session:
+                session.update(_user_id=str(plain_id), _fresh=True)
+            self.assertEqual(client.post(f'/manager/contacts/{self.gone_id}/delete').status_code, 403)
+            with app.app_context():
+                self.assertIsNotNone(db.session.get(Contact, self.gone_id))
+        finally:
+            with app.app_context():
+                db.session.delete(db.session.get(Employee, plain_id))
+                db.session.commit()
+
+
+class ContactDeleteDialogTest(unittest.TestCase):
+    """The delete dialogs of the contact page offer the choice and name the limits."""
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            manager = Employee(username='dlg-mgr', email='dlg-mgr@example.invalid', is_manager=True, is_admin=True)
+            manager.set_password('x' * 12)
+            contact = Contact(name='Dialog Person', email='dialog@example.invalid')
+            contact.set_password('x' * 12)
+            db.session.add_all([manager, contact])
+            db.session.commit()
+            cls.manager_id, cls.contact_id = manager.id, contact.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.delete(db.session.get(Contact, cls.contact_id))
+            db.session.delete(db.session.get(Employee, cls.manager_id))
+            db.session.commit()
+
+    def page(self):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.manager_id), _fresh=True)
+        return client.get('/manager/contacts').get_data(as_text=True)
+
+    def test_single_delete_opens_a_dialog_with_the_choice(self):
+        html = self.page()
+        self.assertIn('id="deleteContactModal"', html)
+        modal = html[html.index('id="deleteContactModal"'):]
+        modal = modal[:modal.index('<!--')] if '<!--' in modal else modal
+        self.assertIn('name="delete_tickets"', modal)
+        self.assertRegex(html, r'data-bs-target="#deleteContactModal"[^>]*data-delete-url="/manager/contacts/%d/delete"' % self.contact_id)
+
+    def test_bulk_dialog_has_the_choice_too(self):
+        html = self.page()
+        modal = html[html.index('id="bulkDeleteContactModal"'):]
+        self.assertIn('name="delete_tickets"', modal[:modal.index('<!-- Edit Contact Modal')])
+
+    def test_choice_is_off_by_default_and_limits_are_named(self):
+        html = self.page()
+        for match in re.finditer(r'<input[^>]*name="delete_tickets"[^>]*>', html):
+            self.assertNotIn('checked', match.group(0))
+        self.assertIn('Names and addresses written into a text are not changed', html)
 
 
 if __name__ == '__main__':

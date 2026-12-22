@@ -730,6 +730,41 @@ def _run_admin_tests():
         return _with_contact('people', body)
     check('Functional: Accounts', 'Assignee and watchers of a new ticket', new_ticket_people)
 
+    def contact_deletion():
+        steps = Steps()
+        cust, ticket_id = None, None
+        address = f'test-gone{SENTINEL_SUFFIX}'
+        try:
+            cust = Contact(name='Test gone', email=address, created_by_id=current_user.id)
+            cust.set_password(SENTINEL_PASSWORD)
+            db.session.add(cust)
+            db.session.commit()
+            ticket = Ticket(submitter_email=address, subject='Contact deletion self-test', body='Automated test.')
+            db.session.add(ticket)
+            db.session.commit()
+            ticket_id, cid = ticket.id, cust.id
+            steps.add(f'INSERT Contact #{cid} and Ticket #{ticket_id}')
+            core._delete_contact_record(cust)
+            db.session.commit()
+            db.session.expire_all()
+            kept = db.session.get(Ticket, ticket_id)
+            assert kept is not None, 'The ticket was deleted although it should stay'
+            assert kept.submitter_email == f'deleted-{cid}@invalid', kept.submitter_email
+            assert address not in kept.submitter_email
+            steps.add('The ticket stays, its address is replaced by a placeholder ✓')
+            return 'pass', 'Deleting a contact anonymises their tickets', steps
+        except Exception as e:
+            db.session.rollback()
+            steps.fail(e)
+            return 'fail', f'{type(e).__name__}: {e}', steps
+        finally:
+            if ticket_id:
+                core._hard_delete_ticket(ticket_id)
+            if cust is not None and db.session.get(Contact, cust.id):
+                _delete_obj(db.session.get(Contact, cust.id))
+            steps.cleanup('Sentinel contact and ticket deleted')
+    check('Functional: Accounts', 'Contact deletion anonymises', contact_deletion)
+
     def mail_heading_size():
         shown = str(mails._mail_message_html('<h1>Big</h1><h3 class="x">Small</h3><p>Text</p>'))
         assert '<h1 style=' in shown and '<h3 style=' in shown and shown.count('font-size:16px') == 2, shown

@@ -30,6 +30,12 @@ Click the pencil icon on any contact row to change their name, email, project as
 
 Click **Deactivate** to prevent a contact from logging in without deleting their tickets. Click **Activate** to restore access.
 
+### Deleting a contact
+
+The trash icon opens a dialog. By default the contact is deleted and their name and email addresses are removed from their tickets and replies (the tickets stay and show a placeholder such as `deleted-12@invalid`). Tick **Also delete their tickets** to delete the tickets with their messages and attachments as well. This cannot be undone.
+
+Names and addresses that someone wrote into the subject or text of a ticket are not found automatically. Backups keep the data until they expire (see the admin manual).
+
 ---
 
 ## 2. Contact Projects
