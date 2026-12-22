@@ -2897,3 +2897,19 @@ msgstr "Ticketnummer"
 #: templates/base.html templates/submit.html
 msgid "Privacy policy"
 msgstr "Datenschutzerklärung"
+
+#: templates/manager/contacts.html
+msgid "Their name and address are removed from their tickets and replies; the tickets stay."
+msgstr "Name und Adresse werden aus den Tickets und Antworten entfernt; die Tickets bleiben erhalten."
+
+#: templates/manager/contacts.html
+msgid "Also delete their tickets"
+msgstr "Auch die Tickets dieses Kontakts löschen"
+
+#: templates/manager/contacts.html
+msgid "Names and addresses written into a text are not changed. Backups keep the data until they expire."
+msgstr "Namen und Adressen, die in einen Text geschrieben wurden, werden nicht geändert. Backups behalten die Daten, bis sie ablaufen."
+
+#: templates/manager/contacts.html
+msgid "Delete contact?"
+msgstr "Kontakt löschen?"

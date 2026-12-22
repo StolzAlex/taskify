@@ -1724,8 +1724,23 @@ def _set_other_emails(contact, addresses):
     contact.other_emails = [rows.get(a) or ContactEmail(email=a) for a in addresses]
 
 
-def _delete_contact_record(contact):
-    """Delete a contact together with the rows that reference them."""
+def _delete_contact_record(contact, delete_tickets=False):
+    """Delete a contact together with the rows that reference them.
+
+    Their tickets stay, with the address and name replaced by a placeholder, or they are deleted
+    as well. Names and addresses that someone wrote into a text are not found by this.
+    """
+    addresses = [a.lower() for a in contact.all_emails]
+    placeholder = f'deleted-{contact.id}@invalid'
+    own_tickets = Ticket.query.filter(db.func.lower(Ticket.submitter_email).in_(addresses))
+    if delete_tickets:
+        for ticket_id in [t.id for t in own_tickets.with_entities(Ticket.id)]:
+            _hard_delete_ticket(ticket_id)
+    else:
+        own_tickets.update({'submitter_email': placeholder}, synchronize_session=False)
+    # replies of the contact, also in tickets of others (a project with shared tickets)
+    Message.query.filter(db.func.lower(Message.sender_email).in_(addresses)).update(
+        {'sender_email': placeholder, 'author_name': 'Deleted contact'}, synchronize_session=False)
     TicketWatch.query.filter_by(contact_id=contact.id).delete()
     contact.projects.clear()
     db.session.delete(contact)
@@ -1820,7 +1835,7 @@ def toggle_contact(cust_id):
 def delete_contact(cust_id):
     contact = db.session.get(Contact, cust_id) or abort(404)
     name = contact.name
-    _delete_contact_record(contact)
+    _delete_contact_record(contact, delete_tickets=request.form.get('delete_tickets') == '1')
     db.session.commit()
     flash(_('Contact "%(name)s" deleted.', name=name), 'success')
     return redirect(url_for('manager_contacts'))
@@ -1836,7 +1851,7 @@ def admin_contacts_delete_bulk():
         return redirect(url_for('manager_contacts'))
     deleted = 0
     for cust in Contact.query.filter(Contact.id.in_(ids)).all():
-        _delete_contact_record(cust)
+        _delete_contact_record(cust, delete_tickets=request.form.get('delete_tickets') == '1')
         deleted += 1
     db.session.commit()
     flash(_('%(n)d contact(s) deleted.', n=deleted), 'success')

@@ -43,7 +43,16 @@ document.getElementById('inviteForm')?.addEventListener('submit', function(event
   }, this);
 });
 
+document.querySelectorAll('.delete-contact-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.getElementById('deleteContactForm').action = this.dataset.deleteUrl;
+    document.getElementById('deleteContactName').textContent = this.dataset.name;
+    document.getElementById('deleteContactFormTickets').checked = false;
+  });
+});
+
 document.getElementById('bulkDeleteContactModal') && document.getElementById('bulkDeleteContactModal').addEventListener('show.bs.modal', function() {
+  document.getElementById('bulkContactFormTickets').checked = false;
   var list   = document.getElementById('bulkContactList');
   var inputs = document.getElementById('bulkContactInputs');
   list.innerHTML = '';
