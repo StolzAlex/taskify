@@ -61,7 +61,9 @@ Gelöste und geschlossene Tickets sind standardmäßig ausgeblendet. Wählen Sie
 
 ### Badge „Antwort ausstehend"
 
-Ein gelbes Badge in einer Ticketzeile bedeutet, dass der Kontakt geantwortet hat und auf eine Rückmeldung wartet.
+Ein gelbes Badge in einer Ticketzeile bedeutet, dass der Kontakt geantwortet hat und auf eine Rückmeldung wartet. Es erscheint nur bei offenen Tickets und bei Tickets in Bearbeitung: Setzt du ein Ticket auf *Gelöst* oder *Geschlossen*, verschwindet es. Schreibt der Kontakt danach erneut, wird das Ticket wieder geöffnet und neu markiert.
+
+Braucht eine Nachricht keine Antwort (zum Beispiel ein kurzes „Danke“), klicke im Kasten *Workflow* des Tickets auf **Keine Antwort nötig**. Das Badge verschwindet, und die nächste Nachricht des Kontakts bringt es zurück. Hatte diese Nachricht nur ein gelöstes Ticket wieder geöffnet, ist das Ticket danach erneut gelöst; der Kontakt erhält dazu keine E-Mail.
 
 Die Aktivitäts-Heatmap steht unter der Ticketliste. Auf dem Handy zeigt die Liste jedes Ticket als eigenen Block mit Status, Bearbeiter und Alter.
 

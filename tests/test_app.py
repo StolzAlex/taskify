@@ -12,6 +12,7 @@ import socket
 import tempfile
 import unittest
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
 SNAPSHOT = Path(__file__).with_name('snapshot.json')
@@ -1170,6 +1171,197 @@ class LiveBarTest(unittest.TestCase):
         script = (root / 'dashboard.js').read_text()
         self.assertIn("getElementById('liveFill')", script)
         self.assertIn('style.width', script)
+
+
+class ReplyPendingTest(unittest.TestCase):
+    """A ticket waits for an answer while the contact wrote last and it is still being worked on."""
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(AI_ENABLED=False)
+        with app.app_context():
+            staff = Employee(username='reply-staff', email='reply-staff@example.invalid')
+            staff.set_password('x' * 12)
+            contact = Contact(name='Reply Contact', email='reply-contact@example.invalid')
+            contact.set_password('x' * 12)
+            db.session.add_all([staff, contact])
+            db.session.commit()
+            cls.staff_id, cls.contact_id = staff.id, contact.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.delete(db.session.get(Contact, cls.contact_id))
+            db.session.commit()
+
+    def setUp(self):
+        self.made = []
+        self.clock = datetime(2026, 12, 1, 9, 0)
+
+    def tearDown(self):
+        with app.app_context():
+            for ticket_id in self.made:
+                taskify._hard_delete_ticket(ticket_id)
+
+    def tick(self):
+        self.clock += timedelta(minutes=5)
+        return self.clock
+
+    def ticket(self, status='open', last='contact'):
+        """A ticket with one message of the contact, or of staff when ``last`` is 'staff'."""
+        with app.app_context():
+            ticket = Ticket(submitter_email='reply-contact@example.invalid', subject='Reply', body='<p>x</p>',
+                            status=status, created_at=self.tick(), updated_at=self.tick())
+            db.session.add(ticket)
+            db.session.commit()
+            self.made.append(ticket.id)
+            if last == 'contact':
+                self.message(ticket.id, contact=True)
+            elif last == 'staff':
+                self.message(ticket.id, contact=False)
+            return ticket.id
+
+    def message(self, ticket_id, contact=True):
+        with app.app_context():
+            msg = Message(ticket_id=ticket_id, employee_id=None if contact else self.staff_id, body='<p>m</p>',
+                          is_contact_visible=not contact, is_contact_reply=contact, created_at=self.tick())
+            db.session.add(msg)
+            db.session.commit()
+            return msg.id
+
+    def staff(self):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        return client
+
+    def dashboard(self, query=''):
+        """The key figure, the tickets with the marker and the ones the filter lists."""
+        seen = {}
+
+        def rendered(sender, template, context, **extra):
+            if template.name == 'dashboard.html':
+                seen.update(stats=context['stats'], marked=set(context['awaiting_reply_ids']),
+                            listed={t.id for t in context['tickets']})
+        with template_rendered.connected_to(rendered, app):
+            self.assertEqual(self.staff().get('/dashboard?view=all&status=all' + query).status_code, 200)
+        return seen
+
+    def state(self, ticket_id):
+        with app.app_context():
+            ticket = db.session.get(Ticket, ticket_id)
+            return ticket.status, [e.event_type for e in ticket.events.order_by(TicketEvent.id)]
+
+    def dismiss(self, ticket_id, client=None):
+        return (client or self.staff()).post(f'/tickets/{ticket_id}/no-reply-needed')
+
+    def mail_reply(self, ticket_id):
+        with app.app_context():
+            ticket = db.session.get(Ticket, ticket_id)
+            taskify.inbound._add_inbound_reply(ticket, '<p>again</p>', received=self.tick(),
+                                               sender='reply-contact@example.invalid')
+            db.session.commit()
+
+    def resolve(self, ticket_id):
+        response = self.staff().post(f'/tickets/{ticket_id}/status', data={'status': 'resolved', 'notify_submitter': '0'})
+        self.assertIn(response.status_code, (200, 302))
+
+    def test_open_ticket_with_a_reply_waits(self):
+        waiting = self.ticket('open')
+        seen = self.dashboard('&awaiting=1')
+        self.assertIn(waiting, seen['marked'])
+        self.assertIn(waiting, seen['listed'])
+        self.assertGreaterEqual(seen['stats']['awaiting'], 1)
+
+    def test_staff_answer_ends_the_wait(self):
+        answered = self.ticket('open', last='staff')
+        self.assertNotIn(answered, self.dashboard()['marked'])
+
+    def test_resolved_ticket_does_not_wait(self):
+        waiting = self.ticket('open')
+        before = self.dashboard()['stats']['awaiting']
+        self.resolve(waiting)
+        seen = self.dashboard()
+        self.assertNotIn(waiting, seen['marked'])
+        self.assertNotIn(waiting, self.dashboard('&awaiting=1')['listed'])
+        self.assertEqual(seen['stats']['awaiting'], before - 1)
+
+    def test_resolved_ticket_with_a_last_reply_is_not_marked_in_the_list(self):
+        done = self.ticket('resolved')           # the state of old data: resolved after the reply
+        closed = self.ticket('closed')
+        seen = self.dashboard()
+        self.assertNotIn(done, seen['marked'])
+        self.assertNotIn(closed, seen['marked'])
+
+    def test_new_message_reopens_and_marks(self):
+        done = self.ticket('resolved', last='staff')
+        self.mail_reply(done)
+        self.assertEqual(self.state(done)[0], 'open')
+        seen = self.dashboard('&awaiting=1')
+        self.assertIn(done, seen['marked'])
+        self.assertIn(done, seen['listed'])
+
+    def test_no_reply_needed_removes_the_marker_only(self):
+        waiting = self.ticket('open')
+        before = self.dashboard()['stats']['awaiting']
+        self.assertEqual(self.dismiss(waiting).status_code, 302)
+        status, events = self.state(waiting)
+        self.assertEqual(status, 'open')
+        self.assertIn('no_reply_needed', events)
+        seen = self.dashboard()
+        self.assertNotIn(waiting, seen['marked'])
+        self.assertNotIn(waiting, self.dashboard('&awaiting=1')['listed'])
+        self.assertEqual(seen['stats']['awaiting'], before - 1)
+
+    def test_no_reply_needed_resolves_a_ticket_the_message_reopened(self):
+        done = self.ticket('resolved', last='staff')
+        self.mail_reply(done)
+        self.dismiss(done)
+        status, events = self.state(done)
+        self.assertEqual(status, 'resolved')
+        self.assertEqual(events[-2:], ['no_reply_needed', 'status'])
+        self.assertNotIn(done, self.dashboard()['marked'])
+
+    def test_no_reply_needed_leaves_a_ticket_staff_reopened(self):
+        done = self.ticket('resolved', last='staff')
+        self.mail_reply(done)
+        self.staff().post(f'/tickets/{done}/status', data={'status': 'in_progress', 'notify_submitter': '0'})
+        self.staff().post(f'/tickets/{done}/status', data={'status': 'open', 'notify_submitter': '0'})
+        self.dismiss(done)
+        self.assertEqual(self.state(done)[0], 'open')
+
+    def test_the_next_message_marks_the_ticket_again(self):
+        waiting = self.ticket('open')
+        self.dismiss(waiting)
+        self.message(waiting, contact=True)
+        self.assertIn(waiting, self.dashboard()['marked'])
+
+    def test_nothing_to_dismiss_changes_nothing(self):
+        answered = self.ticket('open', last='staff')
+        resolved = self.ticket('resolved')
+        for ticket_id in (answered, resolved):
+            before = self.state(ticket_id)
+            self.dismiss(ticket_id)
+            self.assertEqual(self.state(ticket_id), before)
+
+    def test_only_staff_may_dismiss(self):
+        waiting = self.ticket('open')
+        anonymous = app.test_client()
+        contact = app.test_client()
+        with contact.session_transaction() as session:
+            session['contact_id'] = self.contact_id
+        for client in (anonymous, contact):
+            self.assertIn(self.dismiss(waiting, client).status_code, (302, 401, 403))
+        self.assertNotIn('no_reply_needed', self.state(waiting)[1])
+        self.assertIn(waiting, self.dashboard()['marked'])
+
+    def test_ticket_page_offers_the_action_only_while_waiting(self):
+        waiting = self.ticket('open')
+        answered = self.ticket('open', last='staff')
+        url = '/tickets/%d/no-reply-needed'
+        self.assertIn(url % waiting, self.staff().get(f'/tickets/{waiting}').get_data(as_text=True))
+        self.assertNotIn(url % answered, self.staff().get(f'/tickets/{answered}').get_data(as_text=True))
 
 
 if __name__ == '__main__':

@@ -2064,7 +2064,10 @@ def dashboard():
         return (db.session.query(Message.ticket_id)
                 .join(latest, db.and_(Message.ticket_id == latest.c.ticket_id,
                                       Message.created_at == latest.c.latest))
-                .filter(Message.is_contact_reply == True))
+                .join(Ticket, Ticket.id == Message.ticket_id)
+                .filter(Message.is_contact_reply == True,
+                        db.or_(Ticket.reply_dismissed_message_id.is_(None),
+                               Ticket.reply_dismissed_message_id != Message.id)))
     # What the key figure and its filter count: replies on tickets still being worked on
     needs_reply = db.and_(
         Ticket.status.in_(['open', 'in_progress']),
@@ -2109,7 +2112,9 @@ def dashboard():
     # Rows marked with the eye icon (being the assignee alone does not count)
     watched_ids = {row[0] for row in db.session.query(Ticket.id)
                    .filter(Ticket.id.in_(ticket_ids), db.or_(*watch_conditions))}
-    awaiting_reply_ids = {row[0] for row in last_is_contacts(ticket_ids)}
+    # Only tickets still being worked on wait for an answer, as in the key figure
+    active_ids = {t.id for t in tickets if t.status in ('open', 'in_progress')}
+    awaiting_reply_ids = {row[0] for row in last_is_contacts(ticket_ids)} & active_ids
 
     # Build name lookups for the submitter column
     submitter_emails = [t.submitter_email.lower() for t in tickets]
@@ -2509,6 +2514,8 @@ def ticket_detail(ticket_id):
                          key=str.lower) if ticket.project else []
     timeline = _ticket_timeline(ticket.messages.all(), events)
     return render_template('ticket.html', may_edit=_may_edit_ticket(ticket), responsible=responsible, timeline=timeline,
+                           awaiting_reply=bool(_awaiting_message(ticket)),
+                           reopened_by_contact=_reopened_by_contact(ticket),
                            ticket=ticket, employees=employees,
                            status_choices=Ticket.STATUS_CHOICES, events=events,
                            is_watching=is_watching,
@@ -3493,6 +3500,50 @@ def _restore_ticket_counter(before):
         app.logger.warning('Could not restore the ticket counter', exc_info=True)
 
 
+def _awaiting_message(ticket):
+    """The message of a contact that the ticket waits an answer for, else None:
+    the ticket is being worked on, the latest message is a contact's, and staff
+    have not said that it needs no answer. The dashboard asks the same in SQL."""
+    if ticket.status not in ('open', 'in_progress'):
+        return None
+    last = ticket.messages.order_by(None).order_by(Message.created_at.desc(), Message.id.desc()).first()
+    if last and last.is_contact_reply and last.id != ticket.reply_dismissed_message_id:
+        return last
+    return None
+
+
+def _reopened_by_contact(ticket):
+    """Whether the last change of the status was a message of a contact that
+    reopened the resolved ticket (nobody of the staff did it)."""
+    last = ticket.events.filter_by(event_type='status').order_by(None).order_by(TicketEvent.id.desc()).first()
+    return bool(last and last.employee_id is None
+                and last.from_value == 'resolved' and last.to_value == 'open')
+
+
+@app.route('/tickets/<int:ticket_id>/no-reply-needed', methods=['POST'])
+@login_required
+def no_reply_needed(ticket_id):
+    ticket = db.session.get(Ticket, ticket_id) or abort(404)
+    back = _safe_next(url_for('ticket_detail', ticket_id=ticket_id))
+    message = _awaiting_message(ticket)
+    if not message:
+        flash(_('This ticket is not waiting for an answer.'), 'info')
+        return redirect(back)
+    resolve_again = _reopened_by_contact(ticket)
+    ticket.reply_dismissed_message_id = message.id
+    log_event(ticket, 'no_reply_needed', actor_id=current_user.id)
+    if resolve_again:
+        # the message only reopened it: it is done again, without a mail to the contact
+        log_event(ticket, 'status', from_value=ticket.status, to_value='resolved',
+                  actor_id=current_user.id)
+        ticket.status = 'resolved'
+    ticket.updated_at = datetime.utcnow()
+    db.session.commit()
+    flash(_('Marked as needing no answer; the ticket is resolved again.') if resolve_again
+          else _('Marked as needing no answer.'), 'success')
+    return redirect(back)
+
+
 @app.route('/tickets/<int:ticket_id>/delete', methods=['POST'])
 @login_required
 @admin_required
@@ -4299,6 +4350,7 @@ def _startup_checks():
         ('contacts',      'invited_at',       'DATETIME'),
         ('mail_domains',   'project_id',         'INTEGER REFERENCES {projects}(id)'),
         ('employees',      'ai_enabled',       'BOOLEAN NOT NULL DEFAULT TRUE'),
+        ('tickets',        'reply_dismissed_message_id', 'INTEGER'),
     ]:
         table = prefix + table
         defn = defn.format(projects=quote(prefix + 'projects'), contacts=quote(prefix + 'contacts'))

@@ -61,7 +61,9 @@ Resolved and closed tickets are hidden by default. Choose *All Statuses* to show
 
 ### Reply pending badge
 
-A yellow badge on a ticket row means the contact has replied and is waiting for a response from your team.
+A yellow badge on a ticket row means the contact has replied and is waiting for a response from your team. It only appears on open and in-progress tickets: once you set a ticket to *Resolved* or *Closed* it disappears. If the contact writes again after that, the ticket is opened again and marked anew.
+
+If a message needs no answer (for example a short "thank you"), click **No reply needed** in the *Workflow* box of the ticket. The badge disappears and the next message of the contact brings it back. If that message only reopened a resolved ticket, the ticket is resolved again; the contact gets no e-mail about it.
 
 The activity heatmap sits below the ticket list. On phones the list shows each ticket as its own block with status, assignee and age.
 

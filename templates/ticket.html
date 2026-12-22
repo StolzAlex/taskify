@@ -355,6 +355,12 @@
                 <i class="bi {{ 'bi-star-fill text-warning' if i <= ev.to_value|int else 'bi-star text-muted' }} fsz-08"></i>
                 {% endfor %}
               </span>
+            {% elif ev.event_type == 'no_reply_needed' %}
+              <i class="bi bi-reply text-secondary mt-1 flex-shrink-0"></i>
+              <span class="flex-grow-1 text-muted">
+                <strong>{{ ev.actor.username if ev.actor else _('System') }}</strong>
+                {{ _('marked the last message as needing no answer') }}
+              </span>
             {% elif ev.event_type == 'visibility' %}
               <i class="bi bi-lock text-secondary mt-1 flex-shrink-0"></i>
               <span class="flex-grow-1">
@@ -440,6 +446,15 @@
           </select>
           <noscript><button type="submit" class="btn btn-primary btn-sm w-100">{{ _('Update Status') }}</button></noscript>
         </form>
+
+        {% if awaiting_reply %}
+        <form method="post" action="{{ url_for('no_reply_needed', ticket_id=ticket.id) }}" class="mb-3"
+              data-confirm-submit="{{ (_('The contact\'s message only reopened this ticket. Mark it as needing no answer and resolve the ticket again? The contact gets no e-mail.') if reopened_by_contact else _('Mark the contact\'s last message as needing no answer?'))|plain }}">
+          <button type="submit" class="btn btn-outline-warning btn-sm w-100">
+            <i class="bi bi-reply me-1"></i>{{ _('No reply needed') }}
+          </button>
+        </form>
+        {% endif %}
 
         <label class="form-label small fw-semibold text-muted mb-1" for="projectSelect">
           {{ _('Project') }}

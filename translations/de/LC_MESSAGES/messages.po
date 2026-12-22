@@ -2861,3 +2861,31 @@ msgstr "s"
 #: templates/dashboard.html
 msgid "min"
 msgstr "min"
+
+#: app.py
+msgid "This ticket is not waiting for an answer."
+msgstr "Dieses Ticket wartet auf keine Antwort."
+
+#: app.py
+msgid "Marked as needing no answer; the ticket is resolved again."
+msgstr "Als „keine Antwort nötig“ markiert; das Ticket ist wieder gelöst."
+
+#: app.py
+msgid "Marked as needing no answer."
+msgstr "Als „keine Antwort nötig“ markiert."
+
+#: templates/ticket.html
+msgid "No reply needed"
+msgstr "Keine Antwort nötig"
+
+#: templates/ticket.html
+msgid "marked the last message as needing no answer"
+msgstr "hat die letzte Nachricht als „keine Antwort nötig“ markiert"
+
+#: templates/ticket.html
+msgid "The contact's message only reopened this ticket. Mark it as needing no answer and resolve the ticket again? The contact gets no e-mail."
+msgstr "Die Nachricht des Kontakts hat dieses Ticket nur wieder geöffnet. Als „keine Antwort nötig“ markieren und das Ticket erneut lösen? Der Kontakt erhält keine E-Mail."
+
+#: templates/ticket.html
+msgid "Mark the contact's last message as needing no answer?"
+msgstr "Die letzte Nachricht des Kontakts als „keine Antwort nötig“ markieren?"

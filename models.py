@@ -182,6 +182,8 @@ class Ticket(db.Model):
     mantis_id = db.Column(db.Integer, nullable=True)
     # For staff only: contacts neither see the ticket nor get mail about it
     is_internal = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
+    # The message of a contact that needs no answer: staff said so, the next message marks the ticket again
+    reply_dismissed_message_id = db.Column(db.Integer, nullable=True)
     github_pr_url = db.Column(db.String(500), nullable=True)
     github_pr_title = db.Column(db.String(500), nullable=True)
     created_at = db.Column(Timestamp, default=datetime.utcnow, nullable=False)
