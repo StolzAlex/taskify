@@ -2044,12 +2044,16 @@ class ContactDeleteDialogTest(unittest.TestCase):
 
 
 class ContainerWidthTest(unittest.TestCase):
-    """On big windows the page uses up to 1600 pixels instead of 1320; smaller windows are unchanged."""
+    """On big windows the page uses up to 1500 pixels instead of 1320, with 24 pixels of space at each side;
+    smaller windows are unchanged."""
 
     css = (Path(__file__).resolve().parent.parent / 'static' / 'style.css').read_text()
 
     def test_container_is_wider_from_1400_pixels(self):
-        self.assertRegex(self.css, r'@media \(min-width: 1400px\)\s*\{\s*\.container-xl\s*\{[^}]*max-width:\s*1600px')
+        self.assertRegex(self.css, r'@media \(min-width: 1400px\)\s*\{\s*\.container-xl\s*\{[^}]*max-width:\s*1500px')
+
+    def test_container_keeps_space_at_both_sides(self):
+        self.assertRegex(self.css, r'@media \(min-width: 1400px\)\s*\{\s*\.container-xl\s*\{[^}]*--bs-gutter-x:\s*3rem')
 
     def test_no_other_container_rule_narrows_it(self):
         self.assertEqual(len(re.findall(r'\.container-xl\s*\{', self.css)), 1)
