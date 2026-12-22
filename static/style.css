@@ -1648,4 +1648,9 @@ tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 .live-bar:not(.d-none) { display: flex; }
 .live-spin { display: inline-block; animation: live-spin 1s linear infinite; }
 @keyframes live-spin { to { transform: rotate(360deg); } }
+.live-track { display: inline-block; width: 3rem; height: 4px; vertical-align: middle; overflow: hidden;
+  border-radius: 2px; background: var(--bs-border-color); }
+.live-track.d-none { display: none; }
+.live-fill { display: block; height: 100%; width: 0; background: var(--bs-secondary-color); transition: width 1s linear; }
+@media (prefers-reduced-motion: reduce) { .live-fill { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .live-spin { animation: none; } }

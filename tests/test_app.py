@@ -1133,5 +1133,44 @@ class TicketNumberTest(unittest.TestCase):
         self.assertEqual(second, first + 1)
 
 
+class LiveBarTest(unittest.TestCase):
+    """The dashboard shows how long ago it was checked as a short bar that fills up."""
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='bar-staff', email='bar-staff@example.invalid')
+            staff.set_password('x' * 12)
+            db.session.add(staff)
+            db.session.commit()
+            cls.staff_id = staff.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def page(self):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        return client.get('/dashboard').get_data(as_text=True)
+
+    def test_status_holds_a_bar_with_its_fill(self):
+        html = self.page()
+        status = html[html.index('id="liveStatus"'):]
+        status = status[:status.index('</span>\n        </form>')]
+        self.assertIn('id="liveFill"', status)
+        self.assertRegex(status, r'class="live-track[^"]*"[^>]*>\s*<span id="liveFill" class="live-fill')
+
+    def test_bar_is_styled_and_driven_by_the_script(self):
+        root = Path(__file__).resolve().parent.parent / 'static'
+        self.assertIn('.live-fill', (root / 'style.css').read_text())
+        script = (root / 'dashboard.js').read_text()
+        self.assertIn("getElementById('liveFill')", script)
+        self.assertIn('style.width', script)
+
+
 if __name__ == '__main__':
     unittest.main()

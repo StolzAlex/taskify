@@ -15,6 +15,8 @@ if (PAGE_DATA.live) (() => {
   const status = document.getElementById('liveStatus');
   const text = document.getElementById('liveText');
   const icon = document.getElementById('liveIcon');
+  const track = document.getElementById('liveTrack');
+  const fill = document.getElementById('liveFill');
   const bar = document.getElementById('liveBar');
   let stamp = L.stamp, checkedAt = Date.now(), failed = false, working = false;
   const ago = () => {
@@ -23,7 +25,12 @@ if (PAGE_DATA.live) (() => {
   };
   const show = () => {
     status.classList.remove('d-none');
-    text.textContent = document.hidden ? T.paused : failed ? T.offline : T.updated.replace('__TIME__', ago());
+    // A bar that fills up until the next check; the words only say what is wrong, the exact age is its tooltip
+    const note = document.hidden ? T.paused : failed ? T.offline : '';
+    text.textContent = note;
+    track.classList.toggle('d-none', !!note);
+    status.title = note ? '' : T.updated.replace('__TIME__', ago());
+    fill.style.width = Math.min(100, (Date.now() - checkedAt) / (L.interval * 10)) + '%';
   };
   const offer = () => {                       // fall back to the manual way
     document.getElementById('liveBarText').textContent = T.changes;
@@ -92,7 +99,7 @@ if (PAGE_DATA.live) (() => {
   }
   document.addEventListener('visibilitychange', () => { show(); if (!document.hidden) check(); });
   setInterval(check, L.interval * 1000);
-  setInterval(show, 5000);
+  setInterval(show, 1000);
   show();
 })();
 
