@@ -1413,5 +1413,32 @@ class StatTilesTest(unittest.TestCase):
         self.assertRegex(css, r'\.stat-card\[data-tone="neutral"\]\s*\{')
 
 
+class DashboardHeatmapLinkTest(unittest.TestCase):
+    """"Show activity heatmap" above the dashboard is plain text; "New ticket" stays the one filled button."""
+
+    root = Path(__file__).resolve().parent.parent
+    css = (root / 'static' / 'style.css').read_text()
+    page = (root / 'templates' / 'dashboard.html').read_text()
+
+    def rule(self, selector):
+        found = re.findall(r'^' + re.escape(selector) + r'\s*\{([^}]*)\}', self.css, re.M)
+        self.assertTrue(found, selector)
+        return found[-1]
+
+    def test_new_ticket_is_the_only_filled_button(self):
+        actions = self.page[self.page.index('page-actions'):self.page.index('</div>\n</div>', self.page.index('page-actions'))]
+        self.assertEqual(actions.count('btn-primary'), 1)
+        self.assertIn('url_for(\'submit\')', actions)
+
+    def test_heatmap_button_is_plain_text(self):
+        rule = self.rule('.page-actions .heatmap-toggle')
+        self.assertIn('background: transparent', rule)
+        self.assertRegex(rule, r'border:\s*(0|none)')
+
+    def test_ai_button_keeps_its_look(self):
+        # the AI buttons are one family: the dashboard does not restyle its own
+        self.assertNotIn('.page-actions .btn.btn-ai', self.css)
+
+
 if __name__ == '__main__':
     unittest.main()

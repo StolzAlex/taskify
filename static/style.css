@@ -1657,3 +1657,14 @@ tr.ticket-internal > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 .live-fill { display: block; height: 100%; width: 0; background: var(--bs-secondary-color); transition: width 1s linear; }
 @media (prefers-reduced-motion: reduce) { .live-fill { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .live-spin { animation: none; } }
+
+/* ── Dashboard actions: the heatmap link is plain text, "New ticket" is the one filled button ── */
+
+.page-actions .heatmap-toggle {
+  background: transparent;
+  border: 0;
+  padding: .35rem .5rem !important;
+  color: var(--bs-secondary-color) !important;
+  text-decoration: none;
+}
+.page-actions .heatmap-toggle:hover { background: transparent; color: var(--bs-body-color) !important; text-decoration: underline; }
