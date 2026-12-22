@@ -1505,7 +1505,7 @@ class DashboardRowsTest(unittest.TestCase):
 
     def test_subject_line_keeps_only_the_marks(self):
         row = self.row()
-        flags = row[row.index('subject-flags'):row.index('subject-meta')]
+        flags = row[row.index('subject-flags'):row.index('</td>')]   # the marks are the last part of the cell
         self.assertNotIn('thread-size', flags)
         self.assertNotIn('bi-eye', flags)
 
@@ -1817,6 +1817,33 @@ class CardCornersTest(unittest.TestCase):
         self.assertIn('--bs-border-radius:    .375rem;', self.css)
         self.assertIn('--bs-border-radius-lg: .5rem;', self.css)
         self.assertGreaterEqual(self.css.count('border-radius: 50rem;'), 5)
+
+
+class StaffFlagsAlignTest(unittest.TestCase):
+    """In the staff list the marks (lock, stars, reply arrow, GitHub, paperclip) sit in the middle of the row,
+    level with the status, beside the subject and its small line."""
+
+    root = Path(__file__).resolve().parent.parent
+    css = (root / 'static' / 'style.css').read_text()
+
+    def test_row_is_a_centred_flex_box(self):
+        found = re.findall(r'^\.ticket-table-staff \.subject-row\s*\{([^}]*)\}', self.css, re.M)
+        self.assertTrue(found)
+        self.assertIn('display: flex', found[-1])
+        self.assertIn('align-items: center', found[-1])
+
+    def test_marks_follow_subject_and_small_line(self):
+        template = (self.root / 'templates' / 'dashboard.html').read_text()
+        row = template[template.index('class="subject-row"'):template.index('col-status')]
+        self.assertLess(row.index('subject-main'), row.index('subject-flags'))
+        main = row[row.index('subject-main'):row.index('subject-flags')]
+        self.assertIn('subject-line', main)
+        self.assertIn('subject-meta', main)
+
+    def test_reply_arrow_is_among_the_marks(self):
+        template = (self.root / 'templates' / 'dashboard.html').read_text()
+        row = template[template.index('class="subject-row"'):template.index('col-status')]
+        self.assertGreater(row.index('reply-pending'), row.index('subject-flags'))
 
 
 if __name__ == '__main__':
