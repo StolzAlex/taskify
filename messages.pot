@@ -2991,3 +2991,30 @@ msgid ""
 " Number: "
 msgstr ""
 
+#: app.py
+msgid "This ticket is not waiting for an answer."
+msgstr ""
+
+#: app.py
+msgid "Marked as needing no answer; the ticket is resolved again."
+msgstr ""
+
+#: app.py
+msgid "Marked as needing no answer."
+msgstr ""
+
+#: templates/ticket.html
+msgid "No reply needed"
+msgstr ""
+
+#: templates/ticket.html
+msgid "marked the last message as needing no answer"
+msgstr ""
+
+#: templates/ticket.html
+msgid "The contact's message only reopened this ticket. Mark it as needing no answer and resolve the ticket again? The contact gets no e-mail."
+msgstr ""
+
+#: templates/ticket.html
+msgid "Mark the contact's last message as needing no answer?"
+msgstr ""

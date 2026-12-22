@@ -649,6 +649,34 @@ def _run_admin_tests():
         return _with_ticket('Project list self-test', body)
     check('Tickets: Overview', 'Long project list', many_projects)
 
+    def reply_pending():
+        def body(t, steps):
+            def message():
+                m = Message(ticket_id=t.id, employee_id=None, body='<p>Automated test.</p>',
+                            is_contact_visible=False, is_contact_reply=True,
+                            created_at=datetime.utcnow() + timedelta(seconds=len(t.messages.all())))
+                db.session.add(m)
+                db.session.commit()
+                return m
+            first = message()
+            assert core._awaiting_message(t) == first, 'Open ticket with a reply is not waiting'
+            steps.add('Open ticket, contact wrote last → waits for an answer ✓')
+            t.status = 'resolved'
+            db.session.commit()
+            assert core._awaiting_message(t) is None, 'Resolved ticket still waits'
+            steps.add('Resolved → no longer waits ✓')
+            t.status = 'open'
+            t.reply_dismissed_message_id = first.id
+            db.session.commit()
+            assert core._awaiting_message(t) is None, '"No reply needed" does not end the wait'
+            steps.add('"No reply needed" → no longer waits ✓')
+            second = message()
+            assert core._awaiting_message(t) == second, 'A new message does not mark the ticket again'
+            steps.add('The next message of the contact marks it again ✓')
+            return 'pass', 'Reply pending: resolved, no reply needed and new messages', steps
+        return _with_ticket('Reply pending self-test', body)
+    check('Tickets: Overview', 'Reply pending', reply_pending)
+
     def new_ticket_people():
         from unittest.mock import patch
 
