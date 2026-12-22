@@ -1570,5 +1570,83 @@ class MetaLineTest(unittest.TestCase):
         self.assertRegex(meta, r'class="subject-project[^"]*"\s+title="Meta Project With A Rather Long Name"')
 
 
+class ContactRowsTest(unittest.TestCase):
+    """The contact list follows the staff list: subject first, below it small the number, project and replies;
+    status and age on the right. Contacts still see only their own tickets."""
+
+    root = Path(__file__).resolve().parent.parent
+    css = (root / 'static' / 'style.css').read_text()
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            mine = Contact(name='Rows Mine', email='rows-mine@example.invalid')
+            other = Contact(name='Rows Other', email='rows-other@example.invalid')
+            mine.set_password('x' * 12)
+            other.set_password('x' * 12)
+            project = Project(name='Rows Project')
+            db.session.add_all([mine, other, project])
+            db.session.commit()
+            cls.ids = []
+            for subject, email in (('Rows own ticket', mine.email), ('Rows foreign ticket', other.email)):
+                ticket = Ticket(submitter_email=email, subject=subject, body='<p>x</p>', project_id=project.id)
+                db.session.add(ticket)
+                db.session.commit()
+                cls.ids.append(ticket.id)
+            cls.mine_id, cls.other_id, cls.project_id = mine.id, other.id, project.id
+            cls.own_ticket_id = cls.ids[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            for ticket_id in cls.ids:
+                taskify._hard_delete_ticket(ticket_id)
+            db.session.delete(db.session.get(Project, cls.project_id))
+            db.session.delete(db.session.get(Contact, cls.mine_id))
+            db.session.delete(db.session.get(Contact, cls.other_id))
+            db.session.commit()
+
+    def page(self):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(contact_id=self.mine_id)
+        return client.get('/contact/dashboard?status=all').get_data(as_text=True)
+
+    def row(self):
+        html = self.page()
+        at = html.index('Rows own ticket')
+        return html[html.rindex('<tr', 0, at):html.index('</tr>', at)]
+
+    def test_columns_are_subject_status_age(self):
+        head = self.page()
+        head = head[head.index('<thead'):head.index('</thead>')]
+        self.assertEqual(re.findall(r'<th[^>]*>\s*([^<\s][^<]*?)\s*</th>', head), ['Subject', 'Status', 'Age'])
+
+    def test_small_line_has_number_and_project(self):
+        row = self.row()
+        meta = row[row.index('subject-meta'):]
+        self.assertIn(f'#{self.own_ticket_id}', meta)
+        self.assertIn('Rows Project', meta)
+        self.assertLess(meta.index(f'#{self.own_ticket_id}'), meta.index('Rows Project'))
+
+    def test_cells_carry_the_column_classes_for_phones(self):
+        row = self.row()
+        for name in ('col-subject', 'col-status', 'col-age'):
+            self.assertIn(name, row)
+
+    def test_contact_table_has_its_own_phone_layout(self):
+        self.assertRegex(self.css, r'\.ticket-table-contact tr\s*\{[^}]*grid-template-areas')
+
+    def test_small_line_stays_one_line(self):
+        found = re.findall(r'^\.ticket-table-contact \.subject-meta\s*\{([^}]*)\}', self.css, re.M)
+        self.assertTrue(found)
+        self.assertIn('flex-wrap: nowrap', found[-1])
+
+    def test_other_contacts_ticket_stays_hidden(self):
+        html = self.page()
+        self.assertNotIn('Rows foreign ticket', html)
+        self.assertNotIn('rows-other@example.invalid', html)
+
+
 if __name__ == '__main__':
     unittest.main()

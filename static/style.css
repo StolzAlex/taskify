@@ -1605,6 +1605,33 @@ a:hover > .stat-card { border-color: var(--tf-accent); }
   }
 }
 
+/* ── Contact ticket list: like the staff list, without assignee ───────────────── */
+.ticket-table-contact .subject-line { display: flex; align-items: baseline; gap: .75rem; }
+.ticket-table-contact .ticket-subject { min-width: 0; }
+.ticket-table-contact .subject-flags { display: flex; align-items: center; gap: .6rem; margin-left: auto; white-space: nowrap; }
+.ticket-table-contact .subject-meta { display: flex; flex-wrap: nowrap; align-items: center; column-gap: .85rem; margin-top: .1rem; }
+.ticket-table-contact :is(.subject-project, .subject-from) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-table-contact .subject-project { max-width: 14rem; }
+.ticket-table-contact .subject-from { max-width: 20rem; }
+.ticket-table-contact :is(.subject-id, .thread-size) { flex-shrink: 0; }
+.ticket-table-contact .subject-id { font-variant-numeric: tabular-nums; }
+@media (min-width: 768px) {
+  .ticket-table-contact tbody td { height: 2.75rem; padding-block: .4rem; }
+  .ticket-table-contact :is(th, td):first-child { padding-left: .75rem; }
+  .ticket-table-contact .col-subject { width: 100%; max-width: 0; }
+  .ticket-table-contact .ticket-subject { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ticket-table-contact th, .ticket-table-contact td:not(.col-subject) { white-space: nowrap; }
+}
+/* On phones: the subject with its small line, below it status and age */
+@media (max-width: 767.98px) {
+  .ticket-table-contact tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "subject subject subject"
+      "status  .       age";
+  }
+}
+
 /* ── Recent activity on the dashboard: one line per entry ──────────────────── */
 .dash-feed .activity-feed .feed-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dash-feed .activity-feed :is(time, .feed-number) { flex: 0 0 2.4rem; text-align: right; }

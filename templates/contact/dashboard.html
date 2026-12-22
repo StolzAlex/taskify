@@ -164,13 +164,11 @@
 
       {% if tickets %}
       <div class="table-responsive">
-        <table class="table table-hover table-sm align-middle mb-0 ticket-table">
+        <table class="table table-hover table-sm align-middle mb-0 ticket-table ticket-table-contact">
           <thead class="table-light">
             <tr>
-              <th class="text-center w-3rem">#</th>
               <th>{{ _('Subject') }}</th>
               <th>{{ _('Status') }}</th>
-              <th class="text-center">{{ _('Replies') }}</th>
               <th class="text-nowrap text-end pe-3">{{ _('Age') }}</th>
             </tr>
           </thead>
@@ -178,44 +176,47 @@
             {% for ticket in tickets %}
             {% set meta = ticket_meta[ticket.id] %}
             <tr>
-              <td class="text-muted small text-center">{{ ticket.id }}</td>
-              <td>
-                <div class="d-flex align-items-center flex-wrap gap-1">
+              <td class="col-subject">
+                <div class="subject-line">
                   <a href="{{ url_for('ticket_status', token=ticket.token) }}"
-                     class="ticket-subject text-decoration-none fw-semibold {{ 'text-muted' if ticket.status in ('resolved', 'closed') }}">
+                     class="ticket-subject text-decoration-none fw-semibold {{ 'text-muted' if ticket.status in ('resolved', 'closed') }}"
+                     title="{{ ticket.subject }}">
                     {{ ticket.subject }}
                   </a>
-                  {% if meta.has_attachment %}
-                  <i class="bi bi-paperclip text-muted" title="{{ _('Has attachments') }}"></i>
-                  {% endif %}
-                  {% if meta.awaiting_reply %}
-                  <span class="badge bg-warning text-dark">
-                    <i class="bi bi-chat-dots-fill me-1"></i>{{ _('Reply from support') }}
+                  <span class="subject-flags small text-muted">
+                    {% if meta.has_attachment %}
+                    <i class="bi bi-paperclip" title="{{ _('Has attachments') }}"></i>
+                    {% endif %}
+                    {% if meta.awaiting_reply %}
+                    <span class="badge bg-warning text-dark">
+                      <i class="bi bi-chat-dots-fill me-1"></i>{{ _('Reply from support') }}
+                    </span>
+                    {% endif %}
                   </span>
-                  {% endif %}
                 </div>
-                {% if view == 'projects' and not contact.owns(ticket.submitter_email) %}
-                {% set _name = submitter_map.get(ticket.submitter_email.lower()) %}
-                <div class="small text-muted mt-1">
-                  <i class="bi bi-person me-1"></i>
-                  {% if _name %}<strong>{{ _name }}</strong> &lt;{{ ticket.submitter_email }}&gt;
-                  {% else %}{{ ticket.submitter_email }}{% endif %}
-                </div>
-                {% endif %}
-                {% if ticket.project %}
-                <div class="small text-nowrap mt-1">
+                <div class="subject-meta small text-muted">
+                  <span class="subject-id" title="{{ _('Ticket number') }}">#{{ ticket.id }}</span>
+                  {% if ticket.project %}
                   <a href="{{ url_for('contact_dashboard', view='projects', q=q or None) }}"
-                     class="text-decoration-none text-muted">
+                     class="subject-project text-decoration-none text-muted" title="{{ ticket.project.name }}">
                     <i class="bi bi-folder me-1"></i>{{ ticket.project.name }}
                   </a>
+                  {% endif %}
+                  {% if view == 'projects' and not contact.owns(ticket.submitter_email) %}
+                  {% set _name = submitter_map.get(ticket.submitter_email.lower()) %}
+                  <span class="subject-from" title="{{ _name or ticket.submitter_email }}">
+                    <i class="bi bi-person me-1"></i>{{ _name or ticket.submitter_email }}
+                  </span>
+                  {% endif %}
+                  {% if meta.reply_count %}
+                  <span class="thread-size" title="{{ _('Replies') }}"><i class="bi bi-chat me-1"></i>{{ meta.reply_count }}</span>
+                  {% endif %}
                 </div>
-                {% endif %}
               </td>
-              <td>
+              <td class="col-status">
                 <span class="badge bg-{{ ticket.status_badge }}">{{ status_label(ticket.status) }}</span>
               </td>
-              <td class="text-center text-muted small">{{ meta.reply_count }}</td>
-              <td class="text-nowrap small text-end pe-3"
+              <td class="col-age text-nowrap small text-end pe-3"
                   title="{{ _('Updated') }}: {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') }}&#10;{{ _('Created') }}: {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}">
                 <span class="age">{% if ticket.status not in ('resolved', 'closed') %}<span class="{{ ticket.updated_at | age_class }}">●</span> {% endif %}{{ ticket.updated_at | age_label }}</span>
               </td>
