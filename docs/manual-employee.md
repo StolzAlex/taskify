@@ -65,7 +65,7 @@ A yellow badge on a ticket row means the contact has replied and is waiting for 
 
 If a message needs no answer (for example a short "thank you"), click **No reply needed** in the *Workflow* box of the ticket. The badge disappears and the next message of the contact brings it back. If that message only reopened a resolved ticket, the ticket is resolved again; the contact gets no e-mail about it.
 
-The activity heatmap sits below the ticket list. On phones the list shows each ticket as its own block with status, assignee and age.
+Each ticket in the list has its subject on the first line. Below it, in small type, are the ticket number, the project, the submitter, the number of messages and, if you watch the ticket, an eye. Status, assignee and age stand on the right. The activity heatmap sits below the ticket list. On phones the list shows each ticket as its own block with the same lines and, below them, status, assignee and age.
 
 ---
 

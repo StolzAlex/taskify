@@ -65,7 +65,7 @@ Ein gelbes Badge in einer Ticketzeile bedeutet, dass der Kontakt geantwortet hat
 
 Braucht eine Nachricht keine Antwort (zum Beispiel ein kurzes „Danke“), klicke im Kasten *Workflow* des Tickets auf **Keine Antwort nötig**. Das Badge verschwindet, und die nächste Nachricht des Kontakts bringt es zurück. Hatte diese Nachricht nur ein gelöstes Ticket wieder geöffnet, ist das Ticket danach erneut gelöst; der Kontakt erhält dazu keine E-Mail.
 
-Die Aktivitäts-Heatmap steht unter der Ticketliste. Auf dem Handy zeigt die Liste jedes Ticket als eigenen Block mit Status, Bearbeiter und Alter.
+Jedes Ticket der Liste hat den Betreff in der ersten Zeile. Darunter stehen klein die Ticketnummer, das Projekt, der Einsender, die Anzahl der Nachrichten und, wenn du das Ticket beobachtest, ein Auge. Status, Bearbeiter und Alter stehen rechts. Die Aktivitäts-Heatmap steht unter der Ticketliste. Auf dem Handy zeigt die Liste jedes Ticket als eigenen Block mit denselben Zeilen und darunter Status, Bearbeiter und Alter.
 
 ---
 

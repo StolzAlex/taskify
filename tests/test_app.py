@@ -1440,5 +1440,80 @@ class DashboardHeatmapLinkTest(unittest.TestCase):
         self.assertNotIn('.page-actions .btn.btn-ai', self.css)
 
 
+class DashboardRowsTest(unittest.TestCase):
+    """A ticket of the staff list: the subject, below it small number, project, submitter, comments and eye;
+    status, assignee and age on the right."""
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='rows-staff', email='rows-staff@example.invalid')
+            staff.set_password('x' * 12)
+            project = Project(name='Rows Project')
+            db.session.add_all([staff, project])
+            db.session.commit()
+            ticket = Ticket(submitter_email='rows@example.invalid', subject='Rowtest subject', body='<p>x</p>',
+                            project_id=project.id)
+            db.session.add(ticket)
+            db.session.commit()
+            for n in range(3):
+                db.session.add(Message(ticket_id=ticket.id, employee_id=None, body='<p>m</p>',
+                                       is_contact_reply=True, created_at=datetime(2026, 12, 1, 9, n)))
+            db.session.add(TicketWatch(ticket_id=ticket.id, employee_id=staff.id))
+            db.session.commit()
+            cls.staff_id, cls.project_id, cls.ticket_id = staff.id, project.id, ticket.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            taskify._hard_delete_ticket(cls.ticket_id)
+            db.session.delete(db.session.get(Project, cls.project_id))
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def html(self, query=''):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        return client.get('/dashboard?view=all&status=all' + query).get_data(as_text=True)
+
+    def row(self, query=''):
+        html = self.html(query)
+        at = html.index('Rowtest subject')
+        return html[html.rindex('<tr', 0, at):html.index('</tr>', at)]
+
+    def test_columns_are_subject_status_assignee_age(self):
+        html = self.html()
+        head = html[html.index('<thead'):html.index('</thead>')]
+        titles = [re.sub(r'<[^>]+>|\s+', ' ', t).strip() for t in re.findall(r'<th[^>]*>(.*?)</th>', head, re.S)]
+        self.assertEqual(titles, ['Subject', 'Status', 'Assignee', 'Age'])
+
+    def test_row_has_no_columns_for_number_project_or_submitter(self):
+        row = self.row()
+        for name in ('col-id', 'col-project', 'col-submitter'):
+            self.assertNotIn(name, row)
+
+    def test_meta_line_holds_number_project_submitter_comments_and_eye(self):
+        row = self.row()
+        meta = row[row.index('subject-meta'):]
+        meta = meta[:meta.index('</td>')]
+        self.assertIn(f'#{self.ticket_id}', meta)
+        self.assertLess(meta.index(f'#{self.ticket_id}'), meta.index('Rows Project'))
+        self.assertLess(meta.index('Rows Project'), meta.index('rows@example.invalid'))
+        self.assertLess(meta.index('rows@example.invalid'), meta.index('thread-size'))
+        self.assertLess(meta.index('thread-size'), meta.index('bi-eye'))
+
+    def test_subject_line_keeps_only_the_marks(self):
+        row = self.row()
+        flags = row[row.index('subject-flags'):row.index('subject-meta')]
+        self.assertNotIn('thread-size', flags)
+        self.assertNotIn('bi-eye', flags)
+
+    def test_project_is_left_out_while_one_project_is_chosen(self):
+        row = self.row('&project=Rows Project')
+        meta = row[row.index('subject-meta'):]
+        self.assertNotIn('Rows Project', meta[:meta.index('</td>')])
+
+
 if __name__ == '__main__':
     unittest.main()
