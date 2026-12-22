@@ -2043,5 +2043,137 @@ class ContactDeleteDialogTest(unittest.TestCase):
         self.assertIn('Names and addresses written into a text are not changed', html)
 
 
+class ContainerWidthTest(unittest.TestCase):
+    """On big windows the page uses up to 1600 pixels instead of 1320; smaller windows are unchanged."""
+
+    css = (Path(__file__).resolve().parent.parent / 'static' / 'style.css').read_text()
+
+    def test_container_is_wider_from_1400_pixels(self):
+        self.assertRegex(self.css, r'@media \(min-width: 1400px\)\s*\{\s*\.container-xl\s*\{[^}]*max-width:\s*1600px')
+
+    def test_no_other_container_rule_narrows_it(self):
+        self.assertEqual(len(re.findall(r'\.container-xl\s*\{', self.css)), 1)
+
+    def test_navbar_and_page_share_the_container(self):
+        base = (Path(__file__).resolve().parent.parent / 'templates' / 'base.html').read_text()
+        self.assertEqual(base.count('<div class="container-xl">'), 2)   # top bar and page: the same width
+
+
+class TodoBookmarkletContractTest(unittest.TestCase):
+    """The Todo app's bookmarklet reads the open ticket page: the number from the address, the title from
+    ``.ticket-main .card-header h5`` (or ``#internalTitleInput``) and the project from ``#projectSelect``.
+    If this page changes, the bookmarklet breaks without a message, so these are guarded here."""
+
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            staff = Employee(username='bm-staff', email='bm-staff@example.invalid', is_admin=True)
+            staff.set_password('x' * 12)
+            project = Project(name='Bookmarklet Project')
+            db.session.add_all([staff, project])
+            db.session.commit()
+            plain = Ticket(submitter_email='bm@example.invalid', subject='Bookmarklet subject', body='<p>x</p>',
+                           project_id=project.id)
+            titled = Ticket(submitter_email='bm@example.invalid', subject='Bookmarklet other', body='<p>x</p>',
+                            internal_title='Bookmarklet internal title')
+            db.session.add_all([plain, titled])
+            db.session.commit()
+            cls.staff_id, cls.project_id, cls.plain_id, cls.titled_id = staff.id, project.id, plain.id, titled.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            for ticket_id in (cls.plain_id, cls.titled_id):
+                taskify._hard_delete_ticket(ticket_id)
+            db.session.delete(db.session.get(Project, cls.project_id))
+            db.session.delete(db.session.get(Employee, cls.staff_id))
+            db.session.commit()
+
+    def page(self, ticket_id):
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(_user_id=str(self.staff_id), _fresh=True)
+        response = client.get(f'/tickets/{ticket_id}')
+        self.assertEqual(response.status_code, 200)
+        return response.get_data(as_text=True)
+
+    @staticmethod
+    def read(html):
+        """What the bookmarklet sees: heading text, value of #internalTitleInput, selected text of #projectSelect."""
+        from html.parser import HTMLParser
+
+        class Reader(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack, self.heading, self.internal, self.project = [], None, None, None
+                self.in_h5 = self.in_select = self.in_option = False
+                self.option_selected = False
+                self.select_found = self.input_found = False
+
+            def handle_starttag(self, tag, attrs):
+                a = dict(attrs)
+                classes = (a.get('class') or '').split()
+                if tag not in ('input', 'br', 'img', 'meta', 'link', 'hr'):
+                    self.stack.append((tag, classes))
+                if tag == 'h5' and self.heading is None and any('ticket-main' in c for _, c in self.stack) \
+                        and any('card-header' in c for _, c in self.stack):
+                    self.in_h5, self.heading = True, ''
+                if tag == 'input' and a.get('id') == 'internalTitleInput':
+                    self.input_found, self.internal = True, (a.get('value') or '').strip()
+                if tag == 'select' and a.get('id') == 'projectSelect':
+                    self.in_select, self.select_found, self.project = True, True, ''
+                if tag == 'option' and self.in_select:
+                    self.in_option, self.option_selected = True, 'selected' in a
+                    self.option_text = ''
+
+            def handle_endtag(self, tag):
+                if tag == 'h5':
+                    self.in_h5 = False
+                if tag == 'option' and self.in_select and self.in_option:
+                    if self.option_selected:
+                        self.project = self.option_text.strip()
+                    self.in_option = False
+                if tag == 'select':
+                    self.in_select = False
+                if self.stack and self.stack[-1][0] == tag:
+                    self.stack.pop()
+
+            def handle_data(self, data):
+                if self.in_h5:
+                    self.heading += data
+                if self.in_option:
+                    self.option_text += data
+
+        reader = Reader()
+        reader.feed(html)
+        return reader
+
+    def test_title_is_in_the_header_of_the_main_column(self):
+        reader = self.read(self.page(self.plain_id))
+        self.assertEqual(reader.heading.strip(), 'Bookmarklet subject')
+
+    def test_internal_title_field_exists_and_is_empty_without_one(self):
+        reader = self.read(self.page(self.plain_id))
+        self.assertTrue(reader.input_found)
+        self.assertEqual(reader.internal, '')
+
+    def test_internal_title_field_carries_the_title(self):
+        reader = self.read(self.page(self.titled_id))
+        self.assertEqual(reader.internal, 'Bookmarklet internal title')
+        self.assertEqual(reader.heading.strip(), 'Bookmarklet other')
+
+    def test_project_select_shows_the_chosen_project(self):
+        reader = self.read(self.page(self.plain_id))
+        self.assertTrue(reader.select_found)
+        self.assertEqual(reader.project, 'Bookmarklet Project')
+
+    def test_ticket_without_project_has_an_empty_value(self):
+        html = self.page(self.titled_id)
+        select = html[html.index('id="projectSelect"'):]
+        select = select[:select.index('</select>')]
+        self.assertNotRegex(select, r'<option value="\d+"\s+selected')
+        self.assertRegex(select, r'<option value="">')
+
+
 if __name__ == '__main__':
     unittest.main()
